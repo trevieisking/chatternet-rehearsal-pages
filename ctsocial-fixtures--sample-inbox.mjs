@@ -334,7 +334,7 @@ export function mountSampleInbox(doc,close,state){
     cancelMedia();
     if(searchView!==view||!dialog.open){searchView=view;query='';lastId=null;lastSentId=null;}
     const button=(text)=>Object.assign(make('button',text),{type:'button'});
-    const messageExpansions=new WeakMap();
+    const messageExpansions=new WeakMap(),revealForCopy=new WeakMap();
     function messageBody(text,id,card){
       const full=make('p',text);
       full.style.overflowWrap='anywhere';
@@ -359,6 +359,7 @@ export function mountSampleInbox(doc,close,state){
         manuallyExpanded=!(manuallyExpanded||searchExpanded);
         searchExpanded=false;paint();
       };
+      revealForCopy.set(card,()=>{manuallyExpanded=true;paint();return full;});
       messageExpansions.set(card,(query,visible)=>{
         searchExpanded=visible&&Boolean(query.trim())&&!matchesInboxMessage({text:snippet},query);
         paint();
@@ -897,10 +898,12 @@ export function mountSampleInbox(doc,close,state){
                 if(copyIsCurrent())copyStatus.textContent='Message copied.';
               }catch{
                 if(!copyIsCurrent())return;
-                const fullBody=doc.getElementById('sample-inbox-message-body-'+message.id);
-                copyStatus.textContent=fullBody&&card.contains(fullBody)&&fullBody.hidden
-                  ?'Copy unavailable. Choose Read more, then select the text.'
-                  :'Copy unavailable. You can select the text to copy it.';
+                const fullBody=revealForCopy.get(card)?.();
+                if(fullBody&&card.contains(fullBody)){
+                  copyStatus.textContent='Copy unavailable. The full message is shown so you can select and copy it.';
+                  fullBody.tabIndex=-1;
+                  fullBody.focus();
+                }else copyStatus.textContent='Copy unavailable. You can select the text to copy it.';
               }
             };
             messageActions.append(copyText,copyStatus);
