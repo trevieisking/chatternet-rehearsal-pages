@@ -99,7 +99,7 @@ export function makeSampleBlogs({now=()=>new Date(),canReadAuthor=()=>true}={}){
   };
 }
 
-export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,clock='24',shareBlog=()=>null}){
+export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,clock='24',shareBlog=()=>null,browse={query:'',scope:'all'},returnId=null}){
   const d=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -144,25 +144,41 @@ export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,c
     if(result.state!=='ready')section.append(make('p','Blogs aren’t available in this sample view.'));
     else{
       if(view==='owner')section.append(link(state.draft(view).title||state.draft(view).text?'Continue sample draft':'Write a sample blog','#blog-write'));
-      const search=Object.assign(make('input'),{type:'search',id:'find-sample-blog'});
+      const search=Object.assign(make('input'),{type:'search',id:'find-sample-blog',maxLength:120,value:browse.query});
       const label=Object.assign(make('label','Find a blog'),{htmlFor:search.id});
+      const scope=Object.assign(make('select'),{id:'blog-scope'});
+      for(const [value,name] of [['all','All blogs'],['community','Community blogs'],['group','Group blogs'],...(view==='owner'?[['private','Only me']]:[])])scope.add(new Option(name,value));
+      scope.value=browse.scope;
+      if(!scope.value)scope.value='all';
+      const scopeLabel=Object.assign(make('label','Blogs to show'),{htmlFor:scope.id});
+      const clear=Object.assign(make('button','Clear blog filters'),{type:'button'});
+      const controls=make('div');controls.className='profile-builder-field';
+      controls.setAttribute('role','group');controls.setAttribute('aria-label','Filter blogs');
+      controls.append(label,search,scopeLabel,scope,clear);
       const entries=make('div');
       const count=make('p');count.setAttribute('role','status');
       function draw(){
-        const rows=state.list(view,result,search.value);
-        count.textContent=search.value.trim()?rows.length+(rows.length===1?' matching blog.':' matching blogs.'):'';
+        browse.query=search.value;browse.scope=scope.value;
+        const rows=state.list(view,result,search.value).filter(article=>scope.value==='all'||
+          (scope.value==='community'&&!article.groupId&&article.audience==='Public')||
+          (scope.value==='group'&&Boolean(article.groupId))||
+          (scope.value==='private'&&article.audience==='Only me'));
+        count.textContent=rows.length===1?'1 blog shown.':rows.length+' blogs shown.';
         entries.replaceChildren();
         if(!rows.length)entries.append(make('p','No blogs found.'));
         for(const article of rows){
           const card=make('article');card.className='card';
-          const h=make('h3');h.append(link(article.title,'#blog='+article.id));
+          const h=make('h3'),open=link(article.title,'#blog='+article.id);
+          if(article.id===returnId)open.dataset.blogReturn='';
+          h.append(open);
           const excerpt=article.text.split(/\n+/)[0].slice(0,145);
           card.append(h,details(article),make('p',excerpt+(excerpt.length===145?'…':'')));
           entries.append(card);
         }
       }
-      search.addEventListener('input',draw);draw();
-      section.append(label,search,count,entries);
+      search.addEventListener('input',draw);scope.addEventListener('change',draw);
+      clear.onclick=()=>{search.value='';scope.value='all';draw();search.focus();};
+      draw();section.append(controls,count,entries);
     }
   }else if(route.kind==='blog'){
     const article=state.get(view,result,route.id);
@@ -274,4 +290,5 @@ export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,c
   if(route.kind!=='blogs')section.append(link('Back to Blogs','#blogs'));
   section.append(link('Back to Feed','#feed'));
   target.replaceChildren(section);
+  return section.querySelector('[data-blog-return]');
 }
