@@ -3,6 +3,7 @@ const GROUP_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function groupRoute(hash){
   if(hash==='#feed'||hash===''||hash==='#community-main') return {kind:'feed'};
+  if(hash==='#feed-friends')return {kind:'feed',scope:'friends'};
   if(hash==='#featured')return {kind:'feed',scope:'featured'};
   if(hash==='#my-group-posts')return {kind:'feed',scope:'joined-groups'};
   if(hash==='#groups') return {kind:'directory'};
@@ -45,7 +46,7 @@ export function rankVisibleFeaturedPosts(posts,scoreFor){
     .sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,5);
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -249,6 +250,12 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     chooseShares.onclick=()=>{sort='shares';featured.setSort(sort);draw();};
     feed.append(mode,notice,output);draw();target.replaceChildren(feed);return;
   }
+  if(route.scope==='friends'&&friendPosts){
+    feed.append(focusHeading('h2','Friends’ posts'),feedViewNav('friends'),
+      make('p','Newest posts from your friends that you can already see. Group posts stay in their own views.'));
+    appendFeedPosts(feed,friendPosts(result.posts),'feed','No visible posts from friends in this sample view.');
+    target.replaceChildren(feed);return;
+  }
   if(route.scope==='joined-groups'){
     const joined=selectJoinedGroupFeed(result,memberships);
     feed.append(focusHeading('h2','My group posts'),make('p','Posts you can see from groups you’ve joined. This doesn’t change your Feed or group membership.'));
@@ -341,7 +348,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     const nav=make('nav','');
     nav.className='community-returns';
     nav.setAttribute('aria-label','Feed views');
-    for(const [key,label,href] of [['all','All posts','#feed'],['joined-groups','My group posts','#my-group-posts'],...(featured?[['featured','Featured','#featured']]:[])]){
+    for(const [key,label,href] of [['all','All posts','#feed'],['joined-groups','My group posts','#my-group-posts'],...(friendPosts?[['friends','Friends’ posts','#feed-friends']]:[]),...(featured?[['featured','Featured','#featured']]:[])]){
       const a=backLink(label,href);
       if(key===selected)a.setAttribute('aria-current','page');
       nav.append(a);
