@@ -29,8 +29,16 @@ function questionnaireQuestion(source,kind){
   return kind==='quiz'&&!key?null:{prompt,format,options,key};
 }
 
-export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true}){
+export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true,includeSiteDemo=false}){
   const items=new Map();let number=0;
+  if(includeSiteDemo)items.set('sample-starter-quiz',{
+    id:'sample-starter-quiz',scope:'site',kind:'quiz',author:'demo',title:'Chatternet warm-up quiz',private:false,demo:true,responses:new Map(),
+    questions:[
+      {prompt:'Which page shows discussions in one place?',format:'single',options:['Feed','Music','Settings'],key:[0]},
+      {prompt:'Which two pages help you find people or communities?',format:'multiple',options:['Friends','Groups','Music'],key:[0,1]},
+      {prompt:'Complete the name: Chatter…',format:'typed',options:[],key:['net','chatternet']}
+    ]
+  });
   const enabled=(view,scope,kind)=>['poll','quiz'].includes(kind)&&canUse(view,scope,kind);
   const visible=(view,scope,kind,row)=>row?.scope===scope&&row?.kind===kind&&enabled(view,scope,kind)&&
     (!row.private||row.author===view)&&canSeeAuthor(view,row.author);
@@ -68,7 +76,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
       const reply=row.responses.get(view);
       const liveResponses=[...row.responses].filter(([actor])=>enabled(actor,scope,kind)&&(!row.private||actor===row.author)&&canSeeAuthor(actor,row.author));
       const poll=row.questions[0],isPoll=kind==='poll';
-      return {id:row.id,title:row.title,own:row.author===view,private:row.private,
+      return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,
         questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options]})),
         result:reply?.verdict?[...reply.verdict]:null,
         response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
@@ -97,6 +105,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
   const kindName=kind==='poll'?'poll':'quiz';
   const notice=make('p');notice.setAttribute('role','status');notice.tabIndex=-1;
   const listing=make('div');
+  if(kind==='quiz')panel.append(make('p','Try the sample quiz or make your own. Each sample viewer gets one attempt per quiz. Reloading clears this preview’s attempts and custom quizzes.'));
   function say(text){notice.textContent=text;notice.focus({preventScroll:true});}
   if(state.canCreate(view,scope,kind)){
     const create=make('details');create.append(make('summary','Create a '+kindName));
@@ -184,19 +193,24 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
     for(const row of rows){
       const card=make('article');card.className='card';card.append(make('h3',row.title));
       if(row.private)card.append(make('p','Only me'));
+      if(row.demo)card.append(make('p','Practice quiz · Three question formats'));
       if(row.result){
-        card.append(make('p','Your score: '+row.result.filter(Boolean).length+' of '+row.result.length));
+        const score=Object.assign(make('h4','Your score: '+row.result.filter(Boolean).length+' of '+row.result.length),{tabIndex:-1});
+        score.dataset.sampleQuizScore=row.id;
+        card.append(score);
         const results=make('ol');
         row.result.forEach((correct,i)=>results.append(make('li',row.questions[i].prompt+' · '+(correct?'Correct':'Incorrect'))));
         card.append(results);
       }else{
         const form=make('form');
+        const firstInputs=[];
         const read=row.questions.map((question,i)=>{
           const box=make('fieldset');box.className='questionnaire-item';
           box.append(make('legend',(kind==='quiz'?(i+1)+'. '+question.prompt+' · ':'')+questionnaireFormats[question.format]));
           form.append(box);
           if(question.format==='typed'){
             const reply=labelField(box,kind==='poll'?'Your written response':'Your answer to question '+(i+1),area(2,250));
+            firstInputs.push(reply);
             if(typeof row.response==='string')reply.value=row.response;
             return ()=>reply.value;
           }
@@ -205,13 +219,31 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             field.name=row.id+'-answer-'+i;field.checked=Array.isArray(row.response)&&row.response.includes(j);
             const label=make('label');label.className='questionnaire-option';label.append(field,d.createTextNode(answer));box.append(label);return field;
           });
+          firstInputs.push(choices[0]);
           return ()=>choices.flatMap((field,i)=>field.checked?[i]:[]);
         });
+        const values=()=>read.map(get=>get());
+        const answered=value=>typeof value==='string'?Boolean(value.trim()):value.length>0;
+        if(kind==='quiz'){
+          const progress=make('p');progress.setAttribute('role','status');
+          const update=()=>{progress.textContent=values().filter(answered).length+' of '+read.length+' questions answered';};
+          form.addEventListener('input',update);form.append(progress);update();
+        }
         form.append(button(kind==='poll'?'Save response':'Submit quiz','submit'));
         form.onsubmit=e=>{
           e.preventDefault();if(!here())return;
-          if(state.submit(view,scope,kind,row.id,read.map(get=>get()))){draw();say(kind==='poll'?'Response saved.':'Quiz marked. Your score is shown below.');}
-          else say('Answer each question before submitting.');
+          const answers=values();
+          if(kind==='quiz'){
+            const missing=answers.findIndex(value=>!answered(value));
+            if(missing!==-1){notice.textContent='Answer question '+(missing+1)+' before submitting.';firstInputs[missing]?.focus();return;}
+          }
+          if(state.submit(view,scope,kind,row.id,answers)){
+            draw();
+            if(kind==='quiz'){
+              notice.textContent='Quiz marked.';
+              listing.querySelector('[data-sample-quiz-score="'+row.id+'"]')?.focus();
+            }else say('Response saved.');
+          }else say('Answer each question before submitting.');
         };
         if(row.response!==null){
           const clear=button('Withdraw response');clear.onclick=()=>{if(here()&&state.withdraw(view,scope,row.id)){draw();say('Response withdrawn.');}};form.append(clear);
