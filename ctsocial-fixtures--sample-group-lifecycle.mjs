@@ -109,9 +109,65 @@ export function mountSampleGroupDiscovery(target,state,view){
     if(!list){area.querySelector('p')?.remove();list=doc.createElement('ul');area.append(list);}
     const item=doc.createElement('li'),link=doc.createElement('a'),text=doc.createElement('small');
     link.href='#group='+group.id+'&from=groups';link.textContent=group.name;
+    link.dataset.groupOrigin='groups:'+group.id;
     const labels={owner:'You manage this group',active:'Joined',pending:'Request pending',declined:'Request declined',resubmit:'Request needs updating',visitor:group.mode==='join'?'Open to join':'Request to join'};
     text.textContent=labels[group.role];item.append(link,text);list.append(item);
   }
+}
+// Filter only group rows already visible in the fixture's two directory sections.
+export function mountSampleGroupDirectoryFilters(target,{query='',scope='all',save=()=>{}}={}){
+  const doc=target.ownerDocument,make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const mine=target.querySelector('[aria-labelledby="my-groups-heading"]');
+  const discover=target.querySelector('[aria-labelledby="discover-groups-heading"]');
+  if(!mine||!discover)return;
+  const panel=make('section');panel.className='groups-filter';
+  panel.setAttribute('aria-label','Find groups');
+  const label=Object.assign(make('label','Search groups'),{htmlFor:'groups-search'});
+  const input=Object.assign(make('input'),{type:'search',id:'groups-search',maxLength:100,value:query});
+  input.placeholder='Group name or description';
+  input.setAttribute('aria-describedby','groups-filter-status');
+  const clear=Object.assign(make('button','Clear group search'),{type:'button'});
+  const row=make('div');row.className='groups-filter-search';row.append(input,clear);
+  const choose=make('div');choose.className='groups-filter-scopes';
+  choose.setAttribute('role','group');choose.setAttribute('aria-label','Groups to show');
+  const scopes=[['all','All groups'],['joined','Joined'],['discover','Discover']];
+  const controls=new Map();
+  for(const [value,title] of scopes){
+    const b=Object.assign(make('button',title),{type:'button'});
+    b.onclick=()=>{scope=value;draw();};controls.set(value,b);choose.append(b);
+  }
+  const status=make('p');status.id='groups-filter-status';status.setAttribute('role','status');
+  const feed=Object.assign(make('a','See posts from my groups'),{href:'#my-group-posts',className:'community-back'});
+  panel.append(label,row,choose,status,feed);
+  mine.before(panel);
+  function draw(){
+    const terms=input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const sections=[['joined',mine],['discover',discover]];
+    let hits=0;
+    for(const [side,section] of sections){
+      section.hidden=scope!=='all'&&scope!==side;
+      const rows=[...section.querySelectorAll(':scope > ul > li')];
+      let visible=0;
+      for(const entry of rows){
+        const source=entry.textContent.toLowerCase();
+        entry.hidden=terms.length>0&&!terms.every(term=>source.includes(term));
+        if(!entry.hidden)visible++;
+      }
+      let empty=section.querySelector('[data-groups-filter-empty]');
+      if(!empty){empty=make('p','No matching groups in this section.');empty.dataset.groupsFilterEmpty='';section.append(empty);}
+      empty.hidden=terms.length===0||visible>0;
+      const baseline=section.querySelector(':scope > p:not([data-groups-filter-empty])');
+      if(baseline)baseline.hidden=terms.length>0;
+      if(!section.hidden)hits+=visible;
+    }
+    for(const [value,b] of controls)b.setAttribute('aria-pressed',String(scope===value));
+    status.textContent=hits+' '+(terms.length?'matching ':'')+(hits===1?'group':'groups')+'.';
+    clear.disabled=!input.value;
+    save(input.value,scope);
+  }
+  input.addEventListener('input',draw);
+  clear.onclick=()=>{input.value='';draw();input.focus();};
+  draw();
 }
 export function renderSampleGroupLifecycle(target,state,view,id,{currentView,from,workspaceLinks=null}){
   const doc=target.ownerDocument,make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
@@ -171,9 +227,10 @@ export function renderSampleGroupLifecycle(target,state,view,id,{currentView,fro
     if(row.role==='active'){
       const controls=make('div');body.append(controls);
       controls.append(action('Leave group',()=>{
+        const stay=action('Stay in group',()=>{draw();title.focus();});
         controls.replaceChildren(make('p','Leave this sample group? You’ll lose access to member posts and give up any places you booked at its events.'),
-          action('Confirm leave',()=>{if(state.change(view,id,'leave')){draw('You left this sample group.');title.focus();}}),
-          action('Stay in group',()=>{draw();title.focus();}));
+          action('Confirm leave',()=>{if(state.change(view,id,'leave')){draw('You left this sample group.');title.focus();}}),stay);
+        stay.focus();
       }));
     }
     if(row.role==='owner'&&row.mode==='request'){

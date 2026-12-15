@@ -4,7 +4,7 @@ import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs'
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs';
 import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs';
-import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs';
+import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=groups-20261215';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
@@ -378,6 +378,7 @@ function samplePostActions(post){
 let returnOrigin;
 let returnPerson;
 let friendQuery="";
+let groupQuery="",groupScope="all";
 const feedQueries={all:"",joined:""};
 const expandedFeedPosts=new Set();
 let welcomeIntent=sampleWelcomeIntent('#feed');
@@ -668,7 +669,12 @@ function refresh({moveFocus=false,fromHash=null}={}){
       (scope.audience==='private'||eligibleGroups().some(group=>group.id===scope.groupId))
     });
   }
-  if(route.kind==='directory'&&result.state==='ready')mountSampleGroupDiscovery(target,groupLifecycle,key);
+  if(route.kind==='directory'&&result.state==='ready'){
+    mountSampleGroupDiscovery(target,groupLifecycle,key);
+    mountSampleGroupDirectoryFilters(target,{query:groupQuery,scope:groupScope,save:(query,scope)=>{
+      if(picker.value===key){groupQuery=query;groupScope=scope;}
+    }});
+  }
   const restrictions=adminControls.notices(key);
   if(restrictions.length){
     const note=Object.assign(document.createElement('p'),{className:'card',textContent:'Account restrictions: '+restrictions.join(' · ')+'. Viewing and safety tools are still available.'});
@@ -688,7 +694,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
   if(inboxRoute){renderInbox();return;}
   if(!moveFocus)return;
   const original=(route.kind==='feed'||route.kind==='directory'||route.kind==='home')&&returnOrigin
-    ? [...target.querySelectorAll('[data-group-origin]')].find(a=>a.dataset.groupOrigin===returnOrigin)
+    ? [...target.querySelectorAll('[data-group-origin]')].find(a=>a.dataset.groupOrigin===returnOrigin&&!a.closest('[hidden]'))
     : null;
   const friend=person?.kind==='friends'&&returnPerson
     ? [...target.querySelectorAll('[data-person-origin]')].find(a=>a.dataset.personOrigin===returnPerson)
@@ -724,7 +730,7 @@ picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
   returnPerson=undefined;inboxProfileReturn=null;
-  friendQuery='';
+  friendQuery='';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';expandedFeedPosts.clear();
   returnEvent=null;returnPoll=null;lastPhoto=null;lastVideo=null;
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
