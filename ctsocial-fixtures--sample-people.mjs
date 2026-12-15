@@ -189,6 +189,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
       }
       const panel=el('section','','card');
       panel.append(title('Profile pictures and links'),el('p','For a wide cover, try 1600 × 600. All of the photo stays visible. A square image works best for the small round avatar.'));
+      panel.append(el('p','Pictures and links are for this fictional preview only. Refreshing the page clears them.'));
       const form=el('form','','profile-builder-field');
       const draft={cover:art?.cover??null,avatar:art?.avatar??null,links:art?.links??[]};
       const status=el('p','');status.setAttribute('role','status');
@@ -260,7 +261,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
     inner.append(avatar,title(profile.id==='sample-meadow'?ownName:profile.name));
     if(custom&&ownsProfile){
       const actions=el('nav','','sample-profile-actions');actions.setAttribute('aria-label','Profile editing');
-      actions.append(link('#settings','Edit profile and privacy'),link('#profile=sample-meadow&tab=appearance','Edit pictures and links'),link('#profile-builder','20-question profile setup'));
+      actions.append(link('#settings','Edit profile and privacy'),link('#profile=sample-meadow&tab=appearance','Edit pictures and links'),link('#profile-builder=edit','Edit the 20 profile answers'));
       inner.append(actions);
     }
     const messageLink=profileMessage(doc,view,profile.id);
