@@ -38,7 +38,7 @@ export function selectJoinedGroupFeed(result,memberships){
   return {...result,groups,posts:result.posts.filter(post=>visibleGroups.has(post.groupId))};
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,feedBrowse=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,feedBrowse=null,homeEvents=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -95,6 +95,23 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       section.append(make('h3','Your groups'),list);
       if(myGroups.length>names.length)section.append(link('See all your groups','#groups'));
       home.append(section);
+    }
+    if(homeEvents?.length){
+      const upcoming=make('section','');
+      upcoming.className='card';
+      upcoming.setAttribute('aria-labelledby','home-events-heading');
+      const title=make('h3','Coming up');title.id='home-events-heading';
+      const list=make('ul','');
+      for(const event of homeEvents){
+        const item=make('li',''),entry=link(event.title,'#event='+event.id+'&from=home');
+        entry.dataset.homeEvent=event.id;
+        const when=Object.assign(make('time',event.when),{dateTime:event.start});
+        item.append(entry,make('p',''));
+        item.lastElementChild.append(when,doc.createTextNode(' · '+(event.groupName??'Community')));
+        list.append(item);
+      }
+      upcoming.append(title,list,link('See all events','#events'));
+      home.append(upcoming);
     }
     const latest=make('section','');
     latest.className='community-latest';
