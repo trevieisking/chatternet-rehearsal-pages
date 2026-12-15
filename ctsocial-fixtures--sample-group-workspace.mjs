@@ -11,6 +11,12 @@ const groupMenuStarters=new Map([
   ['activities',{label:'Activities first',order:['feed','events','polls','quizzes','members','media','messages']}],
   ['media',{label:'Media first',order:['feed','media','members','messages','events','polls','quizzes']}]
 ]);
+const groupPageStarters=new Map([
+  ['blank',{label:'Blank page',title:'',body:''}],
+  ['welcome',{label:'Welcome',title:'Welcome',body:'Welcome! Add a short introduction to your group here. Tell new members where to start and what to expect.'}],
+  ['rules',{label:'House rules',title:'House rules',body:'Write your group rules here. Explain what’s welcome and how members can get help.'}],
+  ['faq',{label:'FAQ',title:'FAQ',body:'Add the questions new members ask most often, followed by your answers.'}]
+]);
 const groupLayouts={classic:'Classic',compact:'Compact',feature:'Feature header',cards:'Card tabs',minimal:'Minimal'};
 const groupMenuOptions={topLeft:'Top · left',topCenter:'Top · centre',topRight:'Top · right',sideLeft:'Left-hand side',sideRight:'Right-hand side'};
 const groupTemplateMenus={
@@ -357,10 +363,18 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     form.append(colours,contrast,make('h4','Design preview'),visual,editDetails);
     const list=make('ol');list.className='group-tab-editor';
     const live=make('p');live.setAttribute('aria-live','polite');
+    const pageStarter=Object.assign(make('select'),{id:'group-page-starter'});
+    for(const [key,{label}] of groupPageStarters)pageStarter.append(Object.assign(make('option',label),{value:key}));
     const add=action('Add custom page',()=>{
       if(draft.custom.length>=8){live.textContent='This preview supports up to eight custom pages.';return;}
+      const template=groupPageStarters.get(pageStarter.value);if(!template)return;
       const key='custom-'+(++draft.highestCustom);
-      draft.custom.push({key,label:'',body:''});draft.tabOrder.push(key);drawTabs();list.querySelector('#group-title-'+key)?.focus();
+      const used=new Set([...Object.values(groupWorkspaceLabels),...draft.custom.map(row=>row.label)].map(label=>label.trim().toLowerCase()));
+      let label=template.title;
+      for(let suffix=2;used.has(label.toLowerCase())&&template.title;suffix++)label=template.title+' '+suffix;
+      draft.custom.push({key,label,body:template.body});draft.tabOrder.push(key);pageStarter.value='blank';
+      drawTabs();list.querySelector('#group-title-'+key)?.focus();
+      live.textContent='Draft page added. Edit it, then save group page settings to keep it.';
     });
     const starter=Object.assign(make('select'),{id:'group-menu-starter'});
     starter.append(Object.assign(make('option','Choose a template'),{value:''}));
@@ -375,7 +389,8 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     starter.onchange=()=>{applyStarter.disabled=!groupMenuStarters.has(starter.value);};
     form.append(make('h4','Tab order'),Object.assign(make('label','Menu template'),{htmlFor:starter.id}),starter,applyStarter,
       make('p','Templates reorder the built-in pages only. Custom pages stay where you put them, and hidden pages stay off.'),
-      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,add,live);
+      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,
+      Object.assign(make('label','New page template'),{htmlFor:pageStarter.id}),pageStarter,add,live);
     function tabName(key){return groupWorkspaceLabels[key]??(draft.custom.find(row=>row.key===key)?.label||'New custom page');}
     function renderVisual(){
       const readable=groupSafeTheme(draft.theme);
