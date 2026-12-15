@@ -297,7 +297,10 @@ export function renderSampleGroupEditor(target,state,view,id,{currentView,go}){
   const about=Object.assign(make('textarea'),{id:'sample-group-about',rows:5,maxLength:700,required:true,value:current?.about??''});
   const mode=Object.assign(make('select'),{id:'sample-group-mode'});
   mode.add(new Option('Open join','join'));mode.add(new Option('Owner approves requests','request'));
-  mode.value=current?.mode??'join';mode.disabled=!!id;
+  mode.value=current?.mode??'join';
+  const selectedMode=()=>current?.mode??mode.value;
+  const policyNote=make('p');
+  const readOnlyPolicy=make('p');
   function optionsBox(id,title,presets,saved,custom){
     const box=make('fieldset');box.className='sample-market-required';box.append(make('legend',title));
     const checks=[];
@@ -311,8 +314,22 @@ export function renderSampleGroupEditor(target,state,view,id,{currentView,go}){
   }
   const ruleBox=optionsBox('group-rules','Group rules',presetGroupRules,current?.rulePresets,current?.customRules);
   const questionBox=optionsBox('group-questions','Join questions for owner review',presetJoinQuestions,current?.questionPresets,current?.customQuestions);
-  function updatePolicyFields(){questionBox.box.hidden=mode.value!=='request';}
+  function updatePolicyFields(){
+    const request=selectedMode()==='request';
+    questionBox.box.hidden=!request;
+    policyNote.textContent=request
+      ?'The owner approves join requests. The cover, About us and group posts are members-only; the title and short Discover description can still be listed.'
+      :'People can join without owner approval. The cover and About us can be shown before joining; group posts are still members-only.';
+  }
   mode.onchange=updatePolicyFields;updatePolicyFields();
+  const membership=make('fieldset');membership.className='sample-market-required';membership.append(make('legend','Membership'));
+  if(current){
+    readOnlyPolicy.textContent='Membership is set when a group is created and cannot be changed in this preview.';
+    membership.append(make('p',selectedMode()==='request'?'Request to join':'Open join'),policyNote,readOnlyPolicy);
+  }else{
+    mode.setAttribute('aria-describedby','sample-group-policy-note');policyNote.id='sample-group-policy-note';
+    membership.append(label('Membership policy',mode.id),mode,policyNote);
+  }
   const file=Object.assign(make('input'),{type:'file',id:'sample-group-cover',accept:'image/png,image/jpeg,image/webp'});
   const save=Object.assign(make('button',id?'Save group changes':'Create sample group'),{type:'submit'});
   const notice=make('p');notice.setAttribute('role','status');
@@ -341,14 +358,13 @@ export function renderSampleGroupEditor(target,state,view,id,{currentView,go}){
   };
   form.onsubmit=e=>{
     e.preventDefault();if(!here()||reading)return;
-    const key=state.saveGroup(view,{name:title.value,description:summary.value,about:about.value,mode:mode.value,cover:chosen,rulePresets:ruleBox.selected(),customRules:ruleBox.custom(),
-      questionPresets:mode.value==='request'?questionBox.selected():[],customQuestions:mode.value==='request'?questionBox.custom():[]},id);
+    const key=state.saveGroup(view,{name:title.value,description:summary.value,about:about.value,mode:selectedMode(),cover:chosen,rulePresets:ruleBox.selected(),customRules:ruleBox.custom(),
+      questionPresets:selectedMode()==='request'?questionBox.selected():[],customQuestions:selectedMode()==='request'?questionBox.custom():[]},id);
     if(!key){notice.textContent='Check the title, About us and limits: up to eight rules and six questions, 180 characters each.';return;}
     go('#group='+key+'&from=groups');
   };
   form.append(label('Group title',title.id),title,label('Short description for Discover (optional)',summary.id),summary,
-    label('About us',about.id),about,label('Membership',mode.id),mode,
-    make('p','For request-only groups, the cover and About us are shown to approved members. The title and Discover description can still be listed.'),
+    label('About us',about.id),about,membership,
     ruleBox.box,questionBox.box,label('Group cover image (optional)',file.id),file,make('p','PNG, JPG or WebP up to 2 MB. Nothing uploads.'),images,save,notice);
   page.append(form,back);target.replaceChildren(page);refreshCover();
 }
