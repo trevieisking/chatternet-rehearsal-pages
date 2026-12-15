@@ -1,4 +1,4 @@
-import {sampleProfileAudienceValid,sampleProfileAudienceLabel,appendSampleProfileAudiences,renderSampleChosenProfiles} from './ctsocial-fixtures--sample-settings.mjs';
+import {sampleProfileAudienceValid,sampleProfileAudienceLabel,appendSampleProfileAudiences,renderSampleChosenProfiles} from './ctsocial-fixtures--sample-settings.mjs?v=profile-20261215';
 // Offline profile setup. These are new draft prompts, not recovered legacy text.
 const builderGroups=['Account basics','Introduce yourself','What you enjoy','Find your people'];
 export function sampleBuilderQuestions(){
@@ -17,14 +17,14 @@ export function sampleBuilderQuestions(){
 }
 function builderLimit(type,id){return id==='town'?60:type==='long'?(id==='bio'?320:150):80;}
 function cleanedBuilderValue(question,value){return typeof value==='string'?value.trim().slice(0,builderLimit(question.type,question.id)):'';}
-export function validateSampleBuilder(draft,step=null){
+export function validateSampleBuilder(draft,step=null,{editing=false}={}){
   const questions=sampleBuilderQuestions(), rows=step===null?questions:questions.slice(step*5,(step+1)*5);
   const errors={};
   for(const q of rows){
-    if(!q.required)continue;
+    if(!q.required||(editing&&q.id==='rules'))continue;
     const raw=draft[q.id];
     if(q.id==='name'&&(typeof raw!=='string'||!raw.trim()||raw.trim().length>40))errors[q.id]='Enter a display name up to 40 characters.';
-    if(q.id==='handle'&&(typeof raw!=='string'||!/^\w[\w-]{2,23}$/.test(raw.trim())))errors[q.id]='Use 3–24 letters, numbers, underscores or dashes.';
+    if(q.id==='handle'&&!(editing&&raw==='')&&(typeof raw!=='string'||!/^\w[\w-]{2,23}$/.test(raw.trim())))errors[q.id]='Use 3–24 letters, numbers, underscores or dashes.';
     if(q.id==='profile'&&!sampleProfileAudienceValid(raw))errors[q.id]='Choose who can open your profile.';
     if(q.id==='posts'&&!sampleProfileAudienceValid(raw))errors[q.id]='Choose a starting audience for new posts.';
     if(q.id==='rules'&&raw!==true)errors[q.id]='Confirm the sample rules before continuing.';
@@ -56,14 +56,14 @@ export function makeSampleProfileBuilder(settings){
   }
   function finish(view){
     const state=begin(view);
-    if(!state||Object.keys(validateSampleBuilder(state.draft)).length)return null;
+    if(!state||Object.keys(validateSampleBuilder(state.draft,null,{editing:activeMode==='edit'})).length)return null;
     const {draft,visible}=state;
     const optional=Object.fromEntries(sampleBuilderQuestions().filter(x=>!x.required).map(q=>[q.id,{label:q.label,value:cleanedBuilderValue(q,draft[q.id]),visible:visible[q.id]===true}]));
     const extra=Object.fromEntries(Object.entries(optional).filter(([key,row])=>!['bio','town','interests'].includes(key)&&row.value));
     const saved=settings.save(view,{profileName:draft.name,profileHandle:draft.handle.trim().toLowerCase(),profileAudience:draft.profile,profileSelected:draft.profileSelected,
       postAudience:draft.posts,postSelected:draft.postSelected,profileBio:optional.bio.value,profileTown:optional.town.value,profileInterests:optional.interests.value,
       bioVisible:optional.bio.visible,townVisible:optional.town.visible,interestsVisible:optional.interests.visible,profileExtras:extra});
-    if(saved){active=null;setupSaved=true;}
+    if(saved){active=null;if(activeMode==='setup')setupSaved=true;}
     return saved;
   }
   return {begin,set,finish,clear(view){if(view===owner)active=null;}};
@@ -75,8 +75,9 @@ export function renderSampleProfileBuilder(target,state,{view,currentView,finish
   const heading=make('h2',editing?'Edit your 20 profile answers':'20-question profile setup');heading.tabIndex=-1;
   const back=Object.assign(make('a',editing?'Back to Settings':'Back to Profile'),{href:editing?'#settings':'#profile',className:'community-back'});
   if(!state.begin(view,editing?'edit':'setup')){page.append(make('h2','Profile questions unavailable'),back);target.replaceChildren(page);return;}
+  if(editing)back.onclick=()=>state.clear(view);
   const content=make('div'),notice=make('p');notice.setAttribute('role','status');
-  page.append(heading,make('p',editing?'Review or change the answers on your sample profile.':'Stage 2 of 2 · Profile questions. You can change your answers later in Settings.'),make('p',editing?'Edits stay in this preview. No account is created or updated. Five questions are required; the rest can be skipped.':'Fictional signup rehearsal. It builds a profile in this tab, but never creates an account. Five questions are required; the rest can be skipped.'),notice,content,back);
+  page.append(heading,make('p',editing?'Review or change the answers on your sample profile.':'Stage 2 of 2 · Profile questions. You can change your answers later in Settings.'),make('p',editing?'Edits stay in this preview. No account is created or updated. Your optional answers can stay blank or visible only to you.':'Fictional signup rehearsal. It builds a profile in this tab, but never creates an account. Five questions are required; the rest can be skipped.'),notice,content,back);
   const stillHere=()=>currentView()===view&&target.contains(page);
   let step=0;
   function draw(){
@@ -84,21 +85,27 @@ export function renderSampleProfileBuilder(target,state,{view,currentView,finish
     content.replaceChildren();
     const sub=make('h3',step===4?'Review your profile':'Step '+(step+1)+' of 4 · '+builderGroups[step]);sub.tabIndex=-1;content.append(sub);
     if(step===4){
-      content.append(make('p','Profile: '+draft.name+' (@'+draft.handle+')'),make('p','Profile audience: '+sampleProfileAudienceLabel(draft.profile)+' · New post default: '+sampleProfileAudienceLabel(draft.posts)));
+      content.append(make('p','Profile: '+draft.name+(draft.handle?' (@'+draft.handle+')':'')),make('p','Profile audience: '+sampleProfileAudienceLabel(draft.profile)+' · New post default: '+sampleProfileAudienceLabel(draft.posts)));
       for(const q of sampleBuilderQuestions().filter(q=>!q.required)){
         const answer=cleanedBuilderValue(q,draft[q.id]);if(answer)content.append(make('p',q.label+': '+answer+' · '+(visible[q.id]?'Show on profile':'Only me')));
       }
+      if(editing)content.append(make('p','Only answers marked “Show on profile” can be seen by people allowed to open your profile.'));
       const apply=Object.assign(make('button',editing?'Save sample answers':'Save sample profile'),{type:'button'});
-      apply.onclick=()=>{if(stillHere()&&state.finish(view))finish();};
+      apply.onclick=()=>{if(!stillHere())return;if(state.finish(view))finish();else notice.textContent='Could not save these answers. Check them and try again.';};
       content.append(apply);
     }else{
       const form=make('form');form.noValidate=true;
       const rows=sampleBuilderQuestions().slice(step*5,(step+1)*5);
       rows.forEach((q,index)=>{
         const area=make('div');area.className='profile-builder-field';
+        if(editing&&q.id==='rules'){
+          area.append(make('p','5. Community rules apply to everyone. No new agreement is needed to edit your profile.'));
+          form.append(area);return;
+        }
+        const required=q.required&&!(editing&&q.id==='handle');
         const input=make(q.type==='profile'||q.type==='posts'?'select':q.type==='long'?'textarea':'input');
-        input.id='signup-'+q.id;input.required=q.required;
-        const label=Object.assign(make('label',String(step*5+index+1)+'. '+q.label+(q.required?' (required)':' (optional)')),{htmlFor:input.id});
+        input.id='signup-'+q.id;input.required=required;
+        const label=Object.assign(make('label',String(step*5+index+1)+'. '+q.label+(required?' (required)':' (optional)')),{htmlFor:input.id});
         if(q.type==='check'){
           input.type='checkbox';input.checked=!!draft[q.id];
           area.append(input,label,make('p','Treat people with respect. Don’t post scams or expose someone else’s private information.'));
@@ -131,7 +138,7 @@ export function renderSampleProfileBuilder(target,state,{view,currentView,finish
       const next=Object.assign(make('button',step===3?'Review answers':'Next'),{type:'submit'});
       form.append(next);form.onsubmit=e=>{
         e.preventDefault();if(!stillHere())return;
-        const errors=validateSampleBuilder(state.begin(view).draft,step);
+        const errors=validateSampleBuilder(state.begin(view).draft,step,{editing});
         const first=Object.keys(errors)[0];
         if(first){notice.textContent=errors[first];d.getElementById('signup-'+first)?.focus();return;}
         step++;notice.textContent='';draw();content.querySelector('h3')?.focus();
