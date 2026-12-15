@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=home-events-20261215';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-comments-20261215';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
@@ -391,7 +391,7 @@ let returnOrigin;
 let returnPerson;
 let friendQuery="",friendsScope="all";
 let groupQuery="",groupScope="all";
-const feedQueries={all:"",joined:""};
+const feedQueries={all:"",joined:""},feedComments={all:true,joined:true};
 const expandedFeedPosts=new Set();
 let welcomeIntent=sampleWelcomeIntent('#feed');
 let sampleUploadPanel=null;
@@ -645,6 +645,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
     feedBrowse:route.kind==='feed'&&!feedTag?{
       query:feedQueries[route.scope==='joined-groups'?'joined':'all'],
       setQuery:value=>{if(picker.value===key)feedQueries[route.scope==='joined-groups'?'joined':'all']=value;},
+      showComments:()=>feedComments[route.scope==='joined-groups'?'joined':'all'],
+      setShowComments:value=>{if(picker.value===key)feedComments[route.scope==='joined-groups'?'joined':'all']=value;},
       isExpanded:id=>expandedFeedPosts.has(id),
       setExpanded:(id,on)=>{if(picker.value===key){if(on)expandedFeedPosts.add(id);else expandedFeedPosts.delete(id);}}
     }:null,
@@ -768,7 +770,7 @@ picker.addEventListener('change',()=>{
   returnPerson=undefined;inboxProfileReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
-  feedQueries.all='';feedQueries.joined='';expandedFeedPosts.clear();
+  feedQueries.all='';feedQueries.joined='';feedComments.all=true;feedComments.joined=true;expandedFeedPosts.clear();
   returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';lastPhoto=null;lastVideo=null;
   for(const profile of Object.values(mediaBrowse))profile.query='';
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
