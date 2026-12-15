@@ -387,10 +387,11 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     });
     applyStarter.disabled=true;
     starter.onchange=()=>{applyStarter.disabled=!groupMenuStarters.has(starter.value);};
-    form.append(make('h4','Tab order'),Object.assign(make('label','Menu template'),{htmlFor:starter.id}),starter,applyStarter,
+    form.append(make('h4','Add a custom page'),Object.assign(make('label','New page template'),{htmlFor:pageStarter.id}),pageStarter,add,
+      make('p','Start blank or choose a template. New pages only show in the menu after you save.'),
+      make('h4','Arrange the menu'),Object.assign(make('label','Menu template'),{htmlFor:starter.id}),starter,applyStarter,
       make('p','Templates reorder the built-in pages only. Custom pages stay where you put them, and hidden pages stay off.'),
-      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,
-      Object.assign(make('label','New page template'),{htmlFor:pageStarter.id}),pageStarter,add,live);
+      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,live);
     function tabName(key){return groupWorkspaceLabels[key]??(draft.custom.find(row=>row.key===key)?.label||'New custom page');}
     function renderVisual(){
       const readable=groupSafeTheme(draft.theme);
