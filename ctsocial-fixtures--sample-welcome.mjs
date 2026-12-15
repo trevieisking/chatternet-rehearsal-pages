@@ -1,7 +1,7 @@
 // Fictional Welcome gate. No credentials, network handoff or account creation.
 const nextPages={
   '#feed':'Feed','#feed-tag=music':'Feed','#feed-tag=media':'Feed','#feed-tag=groups':'Feed',
-  '#my-group-posts':'My group posts',
+  '#my-group-posts':'My group posts','#feed-friends':'Friends’ posts',
   '#home':'Home','#groups':'Groups','#friends':'Friends','#events':'Events',
   '#polls':'Polls','#quizzes':'Quizzes','#blogs':'Blogs','#media':'Media','#videos':'Media',
   '#music':'Music','#music-videos':'Music','#market':'Chattermarket','#market-saved':'Chattermarket','#reports':'My Reports','#inbox':'Inbox','#inbox-unread':'Unread Inbox','#inbox-archived':'Inbox','#outbox':'Outbox'
