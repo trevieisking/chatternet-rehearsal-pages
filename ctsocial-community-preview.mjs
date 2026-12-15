@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-comments-20261215';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=featured-20261215';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
@@ -392,6 +392,9 @@ let returnPerson;
 let friendQuery="",friendsScope="all";
 let groupQuery="",groupScope="all";
 const feedQueries={all:"",joined:""},feedComments={all:true,joined:true};
+let featuredSort='likes';
+// Fictional data only. A preview link copy never records or proves a social share.
+const featuredSampleShares=Object.freeze({'dc36a2ec-a6ad-40cf-a7ef-8d1def82b6ff':3});
 const expandedFeedPosts=new Set();
 let welcomeIntent=sampleWelcomeIntent('#feed');
 let sampleUploadPanel=null;
@@ -642,7 +645,9 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(groupEditor)renderSampleGroupEditor(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,go:dest=>{location.hash=dest;}});
   else if(route.kind==='group'&&groupLifecycle.has(route.id))renderSampleGroupLifecycle(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,from:route.from,workspaceLinks:(doc,host,view,id,overview)=>appendSampleGroupWorkspaceLinks(doc,host,groupWorkspace,view,id,overview)});
   else renderCommunity(target,result,{route,navigation:true,feedViews:true,
-    feedBrowse:route.kind==='feed'&&!feedTag?{
+    featured:route.kind==='feed'?{sort:featuredSort,isPublic:previewPostIsPublic,
+      setSort:value=>{if(picker.value===key)featuredSort=value;},sampleShares:id=>featuredSampleShares[id]??0}:null,
+    feedBrowse:route.kind==='feed'&&!feedTag&&route.scope!=='featured'?{
       query:feedQueries[route.scope==='joined-groups'?'joined':'all'],
       setQuery:value=>{if(picker.value===key)feedQueries[route.scope==='joined-groups'?'joined':'all']=value;},
       showComments:()=>feedComments[route.scope==='joined-groups'?'joined':'all'],
@@ -770,7 +775,7 @@ picker.addEventListener('change',()=>{
   returnPerson=undefined;inboxProfileReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
-  feedQueries.all='';feedQueries.joined='';feedComments.all=true;feedComments.joined=true;expandedFeedPosts.clear();
+  feedQueries.all='';feedQueries.joined='';feedComments.all=true;feedComments.joined=true;featuredSort='likes';expandedFeedPosts.clear();
   returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';lastPhoto=null;lastVideo=null;
   for(const profile of Object.values(mediaBrowse))profile.query='';
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
