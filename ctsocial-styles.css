@@ -11,7 +11,7 @@
 
 
 /* Private Chatternet preview: keep the existing surface colours; change layout only. */
-.community-preview-doc{--community-header-height:72px;scroll-padding-top:calc(var(--community-header-height) + 10px)}
+.community-preview-doc{--community-header-height:72px;--community-menu-width:clamp(108px,16vw,208px);scroll-padding-top:calc(var(--community-header-height) + 10px)}
 .community-preview-doc .brandbar{position:sticky;top:0;z-index:5;background:var(--surface)}
 .community-preview-doc .skip{z-index:10}
 .community-preview-doc .community-layout{width:min(100% - 32px,1160px);display:grid;grid-template-columns:clamp(84px,13vw,144px) minmax(0,1fr);gap:clamp(12px,3.5vw,36px);align-items:start}
@@ -28,10 +28,10 @@
   .community-preview-doc #community-nav a{font-size:.875rem;padding-inline:4px}
 }
 
-/* Trev's sketch: wordmark left, personal shortcuts right, light rules. */
-.community-preview-doc .brandbar .header{position:relative;width:100%;padding:10px clamp(10px,2.7vw,42px);flex-wrap:nowrap;gap:12px}
-.community-preview-doc .brandbar .brand{min-width:0}
-.community-preview-doc .brandbar .brand img{width:260px;max-width:100%}
+/* The wordmark and side menu share one rail width; shortcuts keep their own space. */
+.community-preview-doc .brandbar .header{position:relative;width:100%;padding:10px clamp(10px,2.7vw,42px) 10px 0;flex-wrap:nowrap;gap:12px}
+.community-preview-doc .brandbar .brand{flex:0 0 var(--community-menu-width);width:var(--community-menu-width);min-width:0}
+.community-preview-doc .brandbar .brand img{width:100%;max-width:100%}
 .community-preview-doc .community-tools{display:flex;flex:none;align-items:center;gap:4px;color:var(--accent)}
 .community-preview-doc .community-tools summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;border-radius:10px}
 .community-preview-doc .community-tools summary::-webkit-details-marker{display:none}
@@ -40,13 +40,14 @@
 .community-preview-doc .community-tools svg{width:21px;height:21px}
 .community-preview-doc .community-tool-panel{position:absolute;right:clamp(10px,2.7vw,42px);top:calc(100% + 6px);width:min(18rem,calc(100vw - 20px));padding:.85rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 22px #28203d1a;color:var(--ink)}
 .community-preview-doc .community-tool-panel p{margin:.25rem 0 0;color:var(--muted)}
-.community-preview-doc .community-layout{width:100%;grid-template-columns:clamp(108px,16vw,208px) minmax(0,1fr);gap:clamp(16px,2.2vw,34px);padding-right:clamp(16px,3vw,44px)}
+.community-preview-doc .community-layout{width:100%;grid-template-columns:var(--community-menu-width) minmax(0,1fr);gap:clamp(16px,2.2vw,34px);padding-right:clamp(16px,3vw,44px)}
 .community-preview-doc .community-side{--menu-available:max(0px,calc(100dvh - var(--community-header-height)));top:var(--community-header-height);min-height:min(340px,var(--menu-available));max-height:var(--menu-available);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:#9a86b6 transparent;border-inline-end:1px solid var(--line)}
 .community-preview-doc #community-nav a{min-height:48px;padding-inline:clamp(10px,3vw,48px);border-bottom:1px solid var(--line)}
 @media(max-width:560px){
   .community-preview-doc .brandbar .header{gap:6px}
   .community-preview-doc .community-tools{gap:0}
-  .community-preview-doc .community-layout{grid-template-columns:64px minmax(0,1fr);gap:8px;padding-right:10px}
+  .community-preview-doc{--community-menu-width:64px}
+  .community-preview-doc .community-layout{grid-template-columns:var(--community-menu-width) minmax(0,1fr);gap:8px;padding-right:10px}
   .community-preview-doc #community-nav a{padding-inline:7px}
 }
 
