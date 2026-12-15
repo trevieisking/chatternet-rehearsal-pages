@@ -289,3 +289,6 @@
 
 /* Keep both the existing local file picker and the demo audience within narrow cards. */
 #community #local-video-file,#community #sample-upload-audience,#community #sample-upload-group{max-inline-size:100%}
+
+#community .home-joined-groups ul{display:flex;flex-wrap:wrap;gap:.5rem 1rem;list-style:none;margin:.5rem 0;padding:0}#community .home-joined-groups a{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}#community .community-latest>p{color:var(--muted)}
+#community .community-shortcut:last-child:nth-child(odd){grid-column:1/-1}

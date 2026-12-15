@@ -38,7 +38,7 @@ export function selectJoinedGroupFeed(result,memberships){
   return {...result,groups,posts:result.posts.filter(post=>visibleGroups.has(post.groupId))};
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -56,24 +56,55 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     welcome.className='card community-welcome';
     const flag=make('p','CHATTERNET HOME');
     flag.className='tag';
-    welcome.append(flag,focusHeading('h2','Welcome to Chatternet'),make('p','Catch up with the community, then jump straight into the Feed or your Groups.'));
+    welcome.append(flag,focusHeading('h2','Welcome to Chatternet'),make('p','Catch up on recent posts, return to your groups, or see what’s coming up.'));
     const shortcuts=make('nav','');
     shortcuts.className='community-shortcuts';
     shortcuts.setAttribute('aria-label','Home shortcuts');
-    for(const [label,description,href] of [['Open the Feed','Read the full conversation.','#feed'],['Explore Groups','Find My Groups and Discover.','#groups']]){
+    const items=[
+      ['Open the Feed','Read the full conversation.','#feed'],
+      ['Explore Groups','Find My Groups and Discover.','#groups'],
+    ];
+    if(result.state==='ready'){
+      items.push(['Find friends','Pick up a connection or discover someone new.','#friends'],
+        ['See events','Find upcoming community events.','#events']);
+      if(homeInbox)items.push(['Open Inbox',homeInbox.unread>0
+        ? homeInbox.unread+' unread '+(homeInbox.unread===1?'conversation':'conversations')+'.'
+        : 'See your conversations.','#inbox',homeInbox.launch]);
+    }
+    for(const [label,description,href,launch] of items){
       const tile=link('',href);
       tile.className='community-shortcut';
       tile.append(make('strong',label),make('span',description));
+      if(launch)tile.addEventListener('click',event=>{
+        if(event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)launch(tile,event);
+      });
       shortcuts.append(tile);
+    }
+    home.append(welcome,shortcuts);
+    const {myGroups}=splitVisibleGroups(result,memberships);
+    if(result.state==='ready'&&myGroups.length){
+      const section=make('section','');
+      section.className='card home-joined-groups';
+      const list=make('ul','');
+      const names=myGroups.slice(0,3);
+      for(const g of names){
+        const row=make('li','');
+        row.append(groupLink(g,'home-group-'+g.id,'home'));
+        list.append(row);
+      }
+      section.append(make('h3','Your groups'),list);
+      if(myGroups.length>names.length)section.append(link('See all your groups','#groups'));
+      home.append(section);
     }
     const latest=make('section','');
     latest.className='community-latest';
-    latest.append(make('h3','Latest Posts'));
+    latest.append(make('h3','Latest posts'),make('p','A quick look at up to three posts you can see.'));
     const posts=latestVisiblePosts(result);
     if(result.state!=='ready')latest.append(make('p','Posts aren’t available in this sample view.'));
     else if(!posts.length)latest.append(make('p','No posts to show.'));
     else for(const post of posts)latest.append(postCard(post,true,'home'));
-    home.append(welcome,shortcuts,latest);
+    if(posts.length)latest.append(link('See all posts in the Feed','#feed'));
+    home.append(latest);
     target.replaceChildren(home);
     return;
   }

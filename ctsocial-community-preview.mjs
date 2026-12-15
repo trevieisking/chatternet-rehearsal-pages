@@ -615,6 +615,13 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(groupEditor)renderSampleGroupEditor(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,go:dest=>{location.hash=dest;}});
   else if(route.kind==='group'&&groupLifecycle.has(route.id))renderSampleGroupLifecycle(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,from:route.from,workspaceLinks:(doc,host,view,id,overview)=>appendSampleGroupWorkspaceLinks(doc,host,groupWorkspace,view,id,overview)});
   else renderCommunity(target,result,{route,navigation:true,feedViews:true,
+    homeInbox:route.kind==='home'&&inboxState.canArchive(key)?{
+      unread:prefs?.messageAlerts===false?0:inboxState.dock(key).filter(row=>row.unread).length,
+      launch:(tile,event)=>{
+        if(picker.value!==key){event.preventDefault();return;}
+        rememberInboxScroll();enterSampleInbox(tile);
+      }
+    }:null,
     postPicture:samplePostPictureNode,
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
