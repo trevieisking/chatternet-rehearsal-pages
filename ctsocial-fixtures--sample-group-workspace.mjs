@@ -1,4 +1,4 @@
-import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
+import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=group-event-20261215';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quizzes-20261215';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
@@ -621,7 +621,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
   }else if(tab==='events'){
     const eventRoute=route.event?{kind:'event',id:route.event}:{kind:'events'};
     renderSampleEvents(main,state.eventsFor(id),state.eventResult(view,id),eventRoute,{
-      view,groupScope:id,current:()=>{const actor=currentView();return {view:actor,result:state.eventResult(actor,id)};}
+      view,groupScope:id,groupName:base.name,current:()=>{const actor=currentView();return {view:actor,result:state.eventResult(actor,id)};}
     });
   }else if(tab==='polls'||tab==='quizzes'){
     mountSampleQuestionnaires(main,state.questionnaires,{view,scope:id,kind:tab==='polls'?'poll':'quiz',currentView});
