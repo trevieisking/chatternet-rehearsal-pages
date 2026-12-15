@@ -16,7 +16,7 @@ import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLin
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
-import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs';
+import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs?v=music-20261215';
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=media-20261215';
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blogs-20261215';
@@ -176,7 +176,7 @@ const sampleMusic=gate(makeSampleMusic(),{add:{keys:['media'],deny:null,recheck:
 const sampleMedia=gate(makeSampleMedia({blogs:sampleBlogs,canReadAuthor:canReadPublished}),{canAdd:['media'],add:{keys:['media'],deny:null,recheck:4}});
 const sampleVideos=gate(makeSampleVideos({canReadAuthor:canReadPublished}),{addLocal:{keys:['media'],deny:null,recheck:4}});
 let lastPhoto=null,lastVideo=null;
-const mediaBrowse={photos:{query:''},mine:{query:''},videos:{query:''}};
+const mediaBrowse={photos:{query:''},mine:{query:''},videos:{query:''},audio:{query:''}};
 let returnEvent=null,returnPoll=null;
 const eventFilters={query:'',scope:'all'},pollFilters={query:'',scope:'all'},blogFilters={query:'',scope:'all'};
 const rememberPoll=id=>{returnPoll=id;};
@@ -589,7 +589,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
 
   else if(eventRoute)eventFocus=renderSampleEvents(target,sampleEvents,result,route,{view:key,clock:prefs?.clock??'24',onSelect:id=>{returnEvent=id;},restoreId:returnEvent,eventFilters,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)})});
   else if(musicVideo)renderSampleMusicVideos(target,sampleMusicVideos,result,musicVideo,{view:key,feedBack,currentView:()=>picker.value,go:hash=>{location.hash=hash;}});
-  else if(inMusic)renderSampleMusic(target,sampleMusic,result,{view:key,currentView:()=>picker.value});
+  else if(inMusic)renderSampleMusic(target,sampleMusic,result,{view:key,currentView:()=>picker.value,browse:mediaBrowse.audio});
   else if(videoRoute)eventFocus=renderSampleVideos(target,sampleVideos,result,route,{
     view:key,authorFor:id=>id==='sample-meadow'?ownName:sampleProfile('owner',id)?.name??'Sample author',
     feedBack,lastVideo,browse:mediaBrowse.videos,remember:id=>{lastVideo=id;},go:hash=>{location.hash=hash;},currentView:()=>picker.value
