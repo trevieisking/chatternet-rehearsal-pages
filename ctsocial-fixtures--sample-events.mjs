@@ -9,8 +9,8 @@ const eventExamples=[
 export function sampleEventsRoute(hash){
   if(hash==='#events')return {kind:'events'};
   if(!hash.startsWith('#event='))return null;
-  const id=hash.slice('#event='.length);
-  return {kind:'event',id:/^sample-(?:[a-z-]+|hosted-event-[1-9][0-9]*)$/.test(id)?id:null};
+  const match=/^#event=(sample-(?:[a-z-]+|hosted-event-[1-9][0-9]*))(&from=home)?$/.exec(hash);
+  return {kind:'event',id:match?.[1]??null,from:match?.[2]?'home':undefined};
 }
 // RFC 5545 text escaping and UTF-8 line folding. No provider is contacted.
 const calendarText=value=>String(value??'').replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/([,;])/g,'\\$1');
@@ -246,7 +246,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       else if(item.groupId&&state.isParticipant(view))screen.append(make('p','Join '+item.groupName+' to RSVP.'));
       else screen.append(make('p','RSVP is unavailable in this sample view.'));
     }
-    screen.append(link(groupScope?'Back to group events':'Back to Events',eventsHome));addFeedBack();
+    screen.append(link(groupScope?'Back to group events':route.from==='home'?'Back to Home':'Back to Events',route.from==='home'&&!groupScope?'#home':eventsHome));addFeedBack();
     target.replaceChildren(screen);
     return null;
   }
