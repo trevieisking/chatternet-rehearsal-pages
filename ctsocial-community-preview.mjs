@@ -2,8 +2,8 @@ import {makeSampleGroupAlerts,appendSampleGroupMute} from './ctsocial-fixtures--
 import {mountSampleVideoUpload} from './ctsocial-fixtures--sample-video-upload.mjs';
 import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs';
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
-import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs';
-import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=events-20261215';
+import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quizzes-20261215';
+import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=quizzes-20261215';
 import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=groups-20261215';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-20261215';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
@@ -165,6 +165,7 @@ const savedPosts=makeSampleSavedPosts(currentSampleFeed);
 const sampleEvents=gate(makeSampleEvents(sampleMemberships,()=>new Date(),(view,host)=>host!=='owner'||canReadPublished(view,'sample-meadow')),{create:{keys:['events'],deny:null},update:{keys:['events'],deny:null},canHost:['events']});
 const samplePolls=makeSamplePolls(sampleMemberships);
 const communityQuestions=makeSampleQuestionnaires({
+  includeSiteDemo:true,
   canUse:(view,scope)=>scope==='site'&&Object.hasOwn(views,view)&&views[view]?.state==='ready',
   canCreate:view=>['owner','member'].includes(view)&&adminControls.allowed(view,'activities'),
   canSeeAuthor:(view,author)=>author!=='owner'||canReadPublished(view,'sample-meadow')
