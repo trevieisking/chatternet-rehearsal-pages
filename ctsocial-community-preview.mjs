@@ -520,9 +520,18 @@ function refresh({moveFocus=false,fromHash=null}={}){
     const heading=make('h2',allowed?'Admin preview':'Admin unavailable');heading.tabIndex=-1;section.append(heading);
     if(allowed){
       section.append(make('p','Fictional moderator dashboard. No connected users or live controls.'));
-      const areas=[['Account restrictions','#admin-restrictions'],['Reports and moderation','#moderation'],['Dating and Chattermarket approvals','#approval-queue']];
+      const open=sampleReports.reviewQueue(key).filter(row=>row.decision==='open').length;
+      const pending=sampleApproval.list(key).filter(row=>row.status==='Pending').length;
+      const areas=[
+        ['Account restrictions','#admin-restrictions','Review what a fictional account is allowed to do.'],
+        ['Reports and moderation','#moderation',open+(open===1?' open sample report':' open sample reports')],
+        ['Dating and Chattermarket approvals','#approval-queue',pending+(pending===1?' sample submission waiting':' sample submissions waiting')]
+      ];
       const list=make('ul','');
-      for(const [label,href] of areas){const li=make('li','');li.append(Object.assign(make('a',label),{href,className:'community-back'}));list.append(li);}
+      for(const [label,href,description] of areas){
+        const li=make('li','');
+        li.append(Object.assign(make('a',label),{href,className:'community-back'}),make('p',description));list.append(li);
+      }
       section.append(list);
     }else section.append(make('p','This sample admin page is available only to the sample moderator.'));
     target.replaceChildren(section);
@@ -687,6 +696,10 @@ function refresh({moveFocus=false,fromHash=null}={}){
     const note=Object.assign(document.createElement('p'),{className:'card',textContent:'Account restrictions: '+restrictions.join(' · ')+'. Viewing and safety tools are still available.'});
     note.setAttribute('aria-label','Account restrictions summary');
     (target.querySelector('h2')??target.firstElementChild)?.after(note);
+  }
+  if(sampleApproval.isAdmin(key)&&(inRestrictions||inModeration||inApprovals)){
+    const adminBack=Object.assign(document.createElement('a'),{href:'#admin',className:'community-back',textContent:'Back to Admin overview'});
+    target.firstElementChild?.append(adminBack);
   }
   const section=inSettings||inProfileBuilder||inWelcome?null:inAdmin&&key==='moderator'?'#admin':inModeration&&key==='moderator'?'#moderation':reportsRoute?'#reports':marketRoute?'#market':datingRoute?'#dating':inMusic?'#music':(eventRoute||route.from==='events')?'#events':inQuizzes?'#quizzes':(pollRoute||route.from==='polls')?'#polls':blogRoute?'#blogs':(mediaRoute||videoRoute)?'#media':person?(person.kind==='friends'||person.kind==='friend-request'||person.from==='friends'?'#friends':person.id==='sample-meadow'&&key==='owner'?'#profile':null):route.kind==='home'||route.from==='home'?'#home':route.kind==='directory'||route.kind==='group-editor'||route.kind==='group-workspace'||route.from==='groups'?'#groups':'#feed';
   for(const link of document.querySelectorAll('#community-nav a')){
