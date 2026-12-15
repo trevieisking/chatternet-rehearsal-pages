@@ -47,7 +47,16 @@ async function boot(){
  button.addEventListener('click',async()=>{
   if(inProgress)return;inProgress=true;button.disabled=true;
   if(emailMode){
-   const requested=await flow.requestEmail(email.value.trim(),location.hash||'#feed');
+   const value=email.value.trim().toLowerCase();
+   if(!globalThis.crypto?.subtle||typeof config.testMailboxHash!=='string'){
+    status.textContent='Sign-in is off for this build.';inProgress=false;button.disabled=false;return;
+   }
+   const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
+   const digest=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+   if(digest!==config.testMailboxHash){
+    status.textContent='Use the approved rehearsal mailbox only.';inProgress=false;button.disabled=false;return;
+   }
+   const requested=await flow.requestEmail(value,location.hash||'#feed');
    status.textContent=requested?'If this account can sign in, a link will arrive. Open it in this tab.':'Sign-in link could not be requested.';
    inProgress=false;button.disabled=false;return;
   }
