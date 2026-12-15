@@ -475,9 +475,23 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
   }else if(custom){
     const body=make('p',custom.body||'This group page doesn’t have any text yet.');body.className='group-custom-body';main.append(body);
   }else if(tab==='members'){
-    const list=make('ul');
-    for(const row of state.members(view,id))list.append(make('li',row.label+' · '+(row.role==='owner'?'Owner':'Member')));
-    main.append(make('p','Only active members are listed. No private profile details are included.'),list);
+    const search=make('div');search.className='profile-builder-field';
+    const input=field(search,'Find a member in this group','group-member-search','search',100);
+    const result=make('p');result.setAttribute('role','status');
+    const list=make('ul');list.setAttribute('aria-label','Active group members');
+    const clear=action('Clear member search',()=>{input.value='';update();input.focus();});
+    function update(){
+      const query=input.value.trim().toLowerCase();
+      const rows=state.members(view,id).filter(row=>row.label.toLowerCase().includes(query));
+      list.replaceChildren(...rows.map(row=>make('li',row.label+' · '+(row.role==='owner'?'Owner':'Member'))));
+      result.textContent=query?(rows.length===0?'No matching members in this group.':rows.length===1?'1 matching member.':rows.length+' matching members.'):
+        (rows.length===1?'1 active member.':rows.length+' active members.');
+      clear.disabled=!input.value;
+    }
+    input.oninput=()=>{if(open())update();};
+    search.append(clear,result);
+    main.append(make('p','Only active members are listed. No private profile details are included.'),search,list);
+    update();
   }else if(tab==='messages'){
     main.append(make('p','This sample room is for active members of this exact group. Messages stay in this preview, not your personal Inbox.'));
     const thread=make('ul');
