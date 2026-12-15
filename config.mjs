@@ -1,1 +1,1 @@
-export default null;
+export default {"key":"sb_publishable_GZ17gkdxzSQQ1L_bbrNDPw_-D06nfss","provider":"email","callback":"https://trevieisking.github.io/chatternet-rehearsal-pages/index.html","testMailboxHash":"7afcb16e9f43e4b692ee71fb3f1205a9ff7b297c358d7770cc47c7d937a99119"};
