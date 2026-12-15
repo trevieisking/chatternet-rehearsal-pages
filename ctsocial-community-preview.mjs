@@ -3,9 +3,9 @@ import {mountSampleVideoUpload} from './ctsocial-fixtures--sample-video-upload.m
 import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs';
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs';
-import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs';
+import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=events-20261215';
 import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=groups-20261215';
-import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs';
+import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-20261215';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
 import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs';
@@ -20,14 +20,14 @@ import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixt
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs';
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs';
-import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs';
-import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs';
+import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
+import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs';
-import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs';
+import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-20261215';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
-import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-20261215';
+import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
 import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-20261215';
@@ -149,6 +149,7 @@ function refreshMessenger(view,ownName){
 }
 const sampleSettings=makeSampleSettings({isFriend:view=>view==='member'&&safety.stillFriends('owner','sample-robin-art'),isSubscriber:view=>view==='pending'});
 const profileBuilder=makeSampleProfileBuilder(sampleSettings);
+let profileAnswersSaved=false;
 const canReadPublished=(view,id)=>sampleSettings.mayReadPublication(view,id)&&safety.canOpenProfile(view,id);
 const sampleAppearance=makeSampleProfileAppearance((view,id)=>sampleSettings.mayOpenProfile(view,id)&&canReadPublished(view,id));
 const sampleApproval=makeSampleApprovalQueue();
@@ -175,6 +176,7 @@ const sampleMedia=gate(makeSampleMedia({blogs:sampleBlogs,canReadAuthor:canReadP
 const sampleVideos=gate(makeSampleVideos({canReadAuthor:canReadPublished}),{addLocal:{keys:['media'],deny:null,recheck:4}});
 let lastPhoto=null,lastVideo=null;
 let returnEvent=null,returnPoll=null;
+const eventFilters={query:'',scope:'all'},pollFilters={query:'',scope:'all'};
 const rememberPoll=id=>{returnPoll=id;};
 const notices=makeSampleNotifications();
 const groupAlerts=makeSampleGroupAlerts((view,id)=>{
@@ -499,14 +501,15 @@ function refresh({moveFocus=false,fromHash=null}={}){
   if(inWelcome)renderSampleWelcome(target,{signedOut:false,intent:welcomeIntent});
   else if(inProfileBuilder)renderSampleProfileBuilder(target,profileBuilder,{view:key,currentView:()=>picker.value,editing:editProfileAnswers,finish:()=>{
     if(!draftText&&!draftPostPicture&&!draftAudienceChanged){const next=sampleSettings.read(key);draftAudience=next?.postAudience??'Only me';draftPostMembers=next?.postSelected??[];}
+    profileAnswersSaved=editProfileAnswers;
     location.hash=editProfileAnswers?'#settings':'#profile';
   }});
   else if(inSettings&&key==='member'){const panel=sampleSafetySettings(document,key,safety,()=>{refreshMessenger(key,ownName);refreshNotices(key);});target.replaceChildren(panel);}
-  else if(inSettings)renderSampleSettings(target,{view:key,settings:sampleSettings,safetyPanel:sampleSafetySettings(document,key,safety,()=>refreshNotices(key)),onApplied:next=>{
+  else if(inSettings){renderSampleSettings(target,{view:key,settings:sampleSettings,answersSaved:profileAnswersSaved,safetyPanel:sampleSafetySettings(document,key,safety,()=>refreshNotices(key)),onApplied:next=>{
     if(!draftText&&!draftPostPicture&&!draftAudienceChanged){draftAudience=next.postAudience;draftPostMembers=[...next.postSelected];}
     target.style.fontSize=next.largeText?'1.125rem':'';
     refreshNotices(key);
-  }});
+  }});profileAnswersSaved=false;}
   else if(inRestrictions)renderSampleAdminControls(target,adminControls,key,()=>picker.value);
   else if(inAdmin){
     const section=Object.assign(document.createElement('section'),{className:'card'});
@@ -582,7 +585,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
       actionMessage.textContent=message;
     }),ownName,profileFields:sampleSettings.myProfileFields});
 
-  else if(eventRoute)eventFocus=renderSampleEvents(target,sampleEvents,result,route,{view:key,clock:prefs?.clock??'24',onSelect:id=>{returnEvent=id;},restoreId:returnEvent,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)})});
+  else if(eventRoute)eventFocus=renderSampleEvents(target,sampleEvents,result,route,{view:key,clock:prefs?.clock??'24',onSelect:id=>{returnEvent=id;},restoreId:returnEvent,eventFilters,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)})});
   else if(musicVideo)renderSampleMusicVideos(target,sampleMusicVideos,result,musicVideo,{view:key,feedBack,currentView:()=>picker.value,go:hash=>{location.hash=hash;}});
   else if(inMusic)renderSampleMusic(target,sampleMusic,result,{view:key,currentView:()=>picker.value});
   else if(videoRoute)eventFocus=renderSampleVideos(target,sampleVideos,result,route,{
@@ -602,7 +605,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }
   });
   else if(pollRoute){
-    eventFocus=renderSamplePolls(target,samplePolls,result,route,{view:key,onSelect:rememberPoll,returnId:returnPoll});
+    eventFocus=renderSamplePolls(target,samplePolls,result,route,{view:key,onSelect:rememberPoll,returnId:returnPoll,filters:pollFilters});
     if(route.kind==='polls'&&result.state==='ready'){
       const section=target.firstElementChild;
       const title=Object.assign(document.createElement('h3'),{textContent:'Create and answer polls'});
@@ -705,7 +708,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
   const exactFeedOpener=route.kind==='feed'&&fromFeedMedia?.feed===normalizedFeed
     ? [...target.querySelectorAll('[data-feed-item-href]')].find(a=>a.dataset.feedItemHref===fromHash)
     : null;
-  (exactFeedOpener||original||friend||eventFocus||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
+  (exactFeedOpener||original||friend||eventFocus||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
 }
 document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault();
@@ -731,9 +734,10 @@ picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
   returnPerson=undefined;inboxProfileReturn=null;
+  if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';expandedFeedPosts.clear();
-  returnEvent=null;returnPoll=null;lastPhoto=null;lastVideo=null;
+  returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';lastPhoto=null;lastVideo=null;
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
     location.hash='#moderation';
   }else{

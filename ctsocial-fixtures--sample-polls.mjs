@@ -49,7 +49,7 @@ export function makeSamplePolls(memberships=()=>new Set()){
   return {list,get,isParticipant,canVote,vote,ballot,totals};
 }
 
-export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{},returnId=null}={}){
+export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{},returnId=null,filters={query:'',scope:'all'}}={}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
@@ -60,17 +60,34 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
     section.append(heading('Polls'),make('p','Choose a sample poll. Votes stay in this preview until you refresh.'));
     const rows=state.list(result);
     if(result?.state!=='ready')section.append(make('p','Polls are unavailable in this sample view.'));
-    else if(!rows.length)section.append(make('p','No polls to show.'));
     else{
-      const list=make('ul');
-      for(const p of rows){
-        const item=make('li'),entry=link(p.title,'#poll='+p.id);
-        entry.addEventListener('click',()=>onSelect(p.id));
-        if(returnId===p.id)focus=entry;
-        item.append(entry,make('p',(p.groupName??'Community')+(p.open?' · Open':' · Closed')));
-        list.append(item);
+      const list=make('ul'),count=make('p');
+      list.setAttribute('aria-label','Matching polls');
+      count.setAttribute('role','status');
+      const search=Object.assign(make('input'),{type:'search',id:'poll-search',maxLength:100,value:filters.query});
+      const scope=Object.assign(make('select'),{id:'poll-scope'});
+      for(const [value,name] of [['all','All polls'],['open','Open polls'],['closed','Closed polls']])scope.add(new Option(name,value));
+      scope.value=filters.scope;
+      const clear=Object.assign(make('button','Clear poll filters'),{type:'button'});
+      const controls=make('div');controls.className='profile-builder-field';controls.setAttribute('role','group');controls.setAttribute('aria-label','Filter polls');
+      controls.append(Object.assign(make('label','Find a poll'),{htmlFor:search.id}),search,Object.assign(make('label','Polls to show'),{htmlFor:scope.id}),scope,clear);
+      function draw(){
+        filters.query=search.value;filters.scope=scope.value;
+        const query=filters.query.trim().toLocaleLowerCase('en-GB');
+        const matches=rows.filter(p=>(filters.scope==='all'||p.open===(filters.scope==='open'))&&[p.title,p.groupName??'Community'].some(t=>t.toLocaleLowerCase('en-GB').includes(query)));
+        list.replaceChildren();
+        for(const p of matches){
+          const item=make('li'),entry=link(p.title,'#poll='+p.id);
+          entry.addEventListener('click',()=>onSelect(p.id));
+          if(returnId===p.id)focus=entry;
+          item.append(entry,make('p',(p.groupName??'Community')+(p.open?' · Open':' · Closed')));
+          list.append(item);
+        }
+        count.textContent=matches.length===0?'No matching polls.':matches.length===1?'1 poll shown.':matches.length+' polls shown.';
       }
-      section.append(list);
+      search.oninput=draw;scope.onchange=draw;
+      clear.onclick=()=>{search.value='';scope.value='all';draw();search.focus();};
+      draw();section.append(controls,count,list);
     }
   }else{
     const p=state.get(result,route.id);
@@ -102,19 +119,28 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
         const clear=Object.assign(make('button','Withdraw vote'),{type:'button'});
         clear.disabled=!state.ballot(view,result,p.id);
         const buttons=make('div');buttons.className='row';buttons.append(submit,clear);
-        form.append(fields,buttons);
+        const ballotHint=make('p');ballotHint.setAttribute('role','status');
+        function drawBallot(){
+          const chosen=form.querySelector('input:checked')?.value??null;
+          const saved=state.ballot(view,result,p.id);
+          const label=p.options.find(o=>o.id===saved)?.label;
+          submit.disabled=!chosen||chosen===saved;
+          ballotHint.textContent=label?'Saved vote: '+label+(chosen!==saved?'. New choice not saved yet.':'.'):(chosen?'Choice selected. Save to cast your sample vote.':'No vote saved. Results appear after you vote.');
+        }
+        form.append(fields,ballotHint,buttons);
+        form.onchange=drawBallot;drawBallot();
         form.addEventListener('submit',event=>{
           event.preventDefault();
           const option=new FormData(form).get('sample-poll-choice');
           if(typeof option==='string'&&state.vote(view,result,p.id,option)){
-            clear.disabled=false;status.textContent='Sample vote saved. You can change or withdraw it.';drawResults();
+            clear.disabled=false;status.textContent='Sample vote saved. You can change or withdraw it.';drawBallot();drawResults();clear.focus();
           }
         });
         clear.addEventListener('click',()=>{
           if(!state.vote(view,result,p.id,null))return;
           form.reset();
           for(const item of form.querySelectorAll('input'))item.checked=false;
-          clear.disabled=true;status.textContent='Sample vote withdrawn.';drawResults();
+          clear.disabled=true;status.textContent='Sample vote withdrawn.';drawBallot();drawResults();
           fields.querySelector('input')?.focus();
         });
         section.append(form,status);

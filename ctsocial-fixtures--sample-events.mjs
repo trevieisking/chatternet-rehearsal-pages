@@ -115,7 +115,7 @@ export function makeSampleEvents(memberships=()=>new Set(),now=()=>new Date(),ca
   };
 }
 
-export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,current=()=>({view,result}),groupScope=null}={}){
+export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
@@ -202,7 +202,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
                 target.querySelector('h2')?.focus();
               }
             };
-            controls.replaceChildren(make('p','Cancel this event? It stays listed as cancelled, but nobody can RSVP or download a new calendar copy.'),confirm,keep);confirm.focus();
+            controls.replaceChildren(make('p','Cancel this event? It stays listed as cancelled, but nobody can RSVP or download a new calendar copy.'),confirm,keep);keep.focus();
           };
           controls.append(cancel);screen.append(controls);
         }
@@ -255,6 +255,39 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
   let focus=null;
   const rows=state.list(result,view);
   if(state.canHost(view,result))screen.append(editor());
+  if(eventFilters&&result.state==='ready'){
+    const list=make('ul'),count=make('p');
+    count.setAttribute('role','status');
+    list.setAttribute('aria-label','Matching events');
+    const search=Object.assign(make('input'),{type:'search',id:'event-search',maxLength:100,value:eventFilters.query});
+    const label=Object.assign(make('label','Find an event'),{htmlFor:search.id});
+    const scope=Object.assign(make('select'),{id:'event-scope'});
+    for(const [value,name] of [['all','All events'],['going','I’m going'],['hosted','I’m hosting']])scope.add(new Option(name,value));
+    scope.value=eventFilters.scope;
+    const clear=Object.assign(make('button','Clear event filters'),{type:'button'});
+    function draw(){
+      const query=search.value.trim().toLocaleLowerCase('en-GB');
+      const matched=rows.filter(item=>
+        (scope.value==='all'||(scope.value==='going'&&state.going(view,result,item.id))||(scope.value==='hosted'&&item.owned))&&
+        [item.title,item.groupName,item.location].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
+      list.replaceChildren();
+      count.textContent=matched.length===0?'No matching events.':matched.length===1?'1 event shown.':matched.length+' events shown.';
+      for(const item of matched){
+        const row=make('li'),entry=link(item.title,entryHref(item.id));
+        entry.addEventListener('click',()=>onSelect(item.id));if(restoreId===item.id)focus=entry;
+        const detail=make('p');detail.append(dateLine(item),doc.createTextNode((item.location?' · '+item.location:'')+(item.cancelled?' · Cancelled':item.audience==='only-me'?' · Only me':'')));
+        row.append(entry,detail);
+        if(state.going(view,result,item.id))row.append(make('p','You’re going in this sample.'));
+        list.append(row);
+      }
+    }
+    const controls=make('div');controls.className='profile-builder-field';controls.setAttribute('role','group');controls.setAttribute('aria-label','Filter events');
+    controls.append(label,search,Object.assign(make('label','Events to show'),{htmlFor:scope.id}),scope,clear);
+    const update=()=>{eventFilters.query=search.value;eventFilters.scope=scope.value;draw();};
+    search.oninput=update;scope.onchange=update;
+    clear.onclick=()=>{search.value='';scope.value='all';update();search.focus();};
+    draw();screen.append(controls,count,list);addFeedBack();target.replaceChildren(screen);return focus;
+  }
   const own=rows.filter(row=>row.owned);
   if(own.length){
     const mine=make('details');mine.className='event-host-editor';
