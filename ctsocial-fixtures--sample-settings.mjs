@@ -89,7 +89,7 @@ export function makeSampleSettings({isFriend=view=>view==='member',isSubscriber=
   };
 }
 
-export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel=null}){
+export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel=null,answersSaved=false}){
   const d=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const section=make('section');
@@ -105,6 +105,10 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   }
   const ownerLine=make('p',data.profileName+' · Fictional account');
   section.append(ownerLine,make('p','Changes stay in this preview until you refresh. No real account is connected.'));
+  const editor=Object.assign(make('a','Edit the 20 profile answers'),{href:'#profile-builder=edit',className:'community-back',id:'setting-profile-answers'});
+  const confirmation=make('p',answersSaved?'Profile answers saved in this preview.':'');
+  confirmation.setAttribute('role','status');
+  section.append(editor,confirmation);
   const form=make('form');
   form.setAttribute('aria-label','Sample privacy settings');
   const audienceLabel=Object.assign(make('label','Default audience for new posts'),{htmlFor:'setting-audience'});
@@ -221,6 +225,6 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
     onApplied(restored);
     notice.textContent='Default settings restored in this preview.';
   });
-  section.append(form,Object.assign(make('a','Edit the 20 profile answers'),{href:'#profile-builder=edit',className:'community-back'}),back);
+  section.append(form,back);
   target.replaceChildren(section,...(safetyPanel?[safetyPanel]:[]),renderSettingsCatalog(d));
 }
