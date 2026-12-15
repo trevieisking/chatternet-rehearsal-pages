@@ -1,4 +1,4 @@
-import {readBlogImage,blogImageMax} from './ctsocial-fixtures--sample-blogs.mjs';
+import {readBlogImage,blogImageMax} from './ctsocial-fixtures--sample-blogs.mjs?v=blogs-20261215';
 import {sampleMediaArt} from './ctsocial-fixtures--sample-media-art.mjs';
 
 const photoSeeds=[
@@ -50,7 +50,22 @@ export function sampleMediaTabs(doc,active){
   return nav;
 }
 
-export function renderSampleMedia(target,state,result,route,{view,go,authorFor,lastPhoto=null,remember=()=>{},currentView=()=>view,feedBack=null}){
+export function sampleMediaSearch(doc,name,browse,draw){
+  const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const controls=make('div');controls.className='profile-builder-field';
+  const search=Object.assign(make('input'),{id:'find-sample-'+name,type:'search',maxLength:120,value:browse.query});
+  const label=Object.assign(make('label','Find a '+name),{htmlFor:search.id});
+  const clear=Object.assign(make('button','Clear '+name+' search'),{type:'button'});
+  const count=make('p');count.setAttribute('role','status');
+  const update=()=>{browse.query=search.value;const n=draw(search.value.trim().toLocaleLowerCase('en-GB'));count.textContent=n+' '+name+(n===1?'':'s')+' shown.';clear.disabled=!search.value;};
+  search.oninput=update;
+  clear.onclick=()=>{search.value='';update();search.focus();};
+  controls.append(label,search,clear,count);
+  update();
+  return controls;
+}
+
+export function renderSampleMedia(target,state,result,route,{view,go,authorFor,lastPhoto=null,remember=()=>{},currentView=()=>view,feedBack=null,browse={query:''}}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const head=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -92,15 +107,20 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
         filters.append(all,mine);h.append(filters);
       }
       const list=make('div');
-      if(!rows.length)list.append(make('p','No photos to show.'));
-      for(const p of rows){
-        const figure=make('figure');figure.className='card';
-        const caption=make('figcaption');
-        const entry=photoLink(p.title,p.id);
-        if(lastPhoto===p.id)focus=entry;
-        caption.append(entry,make('p',p.scope));figure.append(picture(p,true),caption);list.append(figure);
+      function draw(query){
+        list.replaceChildren();
+        const filtered=rows.filter(p=>[p.title,p.alt,p.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
+        if(!filtered.length)list.append(make('p','No matching photos.'));
+        for(const p of filtered){
+          const figure=make('figure');figure.className='card';
+          const caption=make('figcaption');
+          const entry=photoLink(p.title,p.id);
+          if(lastPhoto===p.id)focus=entry;
+          caption.append(entry,make('p',p.scope));figure.append(picture(p,true),caption);list.append(figure);
+        }
+        return filtered.length;
       }
-      h.append(list);
+      h.append(sampleMediaSearch(doc,'photo',browse,draw),list);
       if(state.canAdd(view)){
         const add=make('form');
         const title=Object.assign(make('input'),{id:'sample-photo-title',placeholder:'Photo title',maxLength:96,required:true});

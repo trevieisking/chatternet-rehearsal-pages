@@ -17,8 +17,8 @@ import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures-
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
 import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs';
-import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs';
-import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs';
+import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=media-20261215';
+import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blogs-20261215';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
@@ -176,6 +176,7 @@ const sampleMusic=gate(makeSampleMusic(),{add:{keys:['media'],deny:null,recheck:
 const sampleMedia=gate(makeSampleMedia({blogs:sampleBlogs,canReadAuthor:canReadPublished}),{canAdd:['media'],add:{keys:['media'],deny:null,recheck:4}});
 const sampleVideos=gate(makeSampleVideos({canReadAuthor:canReadPublished}),{addLocal:{keys:['media'],deny:null,recheck:4}});
 let lastPhoto=null,lastVideo=null;
+const mediaBrowse={photos:{query:''},mine:{query:''},videos:{query:''}};
 let returnEvent=null,returnPoll=null;
 const eventFilters={query:'',scope:'all'},pollFilters={query:'',scope:'all'},blogFilters={query:'',scope:'all'};
 const rememberPoll=id=>{returnPoll=id;};
@@ -591,11 +592,11 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(inMusic)renderSampleMusic(target,sampleMusic,result,{view:key,currentView:()=>picker.value});
   else if(videoRoute)eventFocus=renderSampleVideos(target,sampleVideos,result,route,{
     view:key,authorFor:id=>id==='sample-meadow'?ownName:sampleProfile('owner',id)?.name??'Sample author',
-    feedBack,lastVideo,remember:id=>{lastVideo=id;},go:hash=>{location.hash=hash;},currentView:()=>picker.value
+    feedBack,lastVideo,browse:mediaBrowse.videos,remember:id=>{lastVideo=id;},go:hash=>{location.hash=hash;},currentView:()=>picker.value
   });
   else if(mediaRoute)eventFocus=renderSampleMedia(target,sampleMedia,result,route,{
     view:key,go:hash=>{location.hash=hash;},authorFor:id=>id==='sample-meadow'?ownName:sampleProfile('owner',id)?.name??'Sample author',
-    feedBack,lastPhoto,remember:id=>{lastPhoto=id;},currentView:()=>picker.value
+    feedBack,lastPhoto,browse:mediaBrowse[route.mine?'mine':'photos'],remember:id=>{lastPhoto=id;},currentView:()=>picker.value
   });
   else if(blogRoute)eventFocus=renderSampleBlogs(target,sampleBlogs,result,route,{
     view:key,clock:prefs?.clock??'24',go:hash=>{location.hash=hash;},browse:blogFilters,
@@ -740,6 +741,7 @@ picker.addEventListener('change',()=>{
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';expandedFeedPosts.clear();
   returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';lastPhoto=null;lastVideo=null;
+  for(const profile of Object.values(mediaBrowse))profile.query='';
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
     location.hash='#moderation';
   }else{
