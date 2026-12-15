@@ -3,6 +3,7 @@ const GROUP_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function groupRoute(hash){
   if(hash==='#feed'||hash===''||hash==='#community-main') return {kind:'feed'};
+  if(hash==='#featured')return {kind:'feed',scope:'featured'};
   if(hash==='#my-group-posts')return {kind:'feed',scope:'joined-groups'};
   if(hash==='#groups') return {kind:'directory'};
   if(hash==='#home') return {kind:'home'};
@@ -38,7 +39,13 @@ export function selectJoinedGroupFeed(result,memberships){
   return {...result,groups,posts:result.posts.filter(post=>visibleGroups.has(post.groupId))};
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,feedBrowse=null,homeEvents=null}={}){
+export function rankVisibleFeaturedPosts(posts,scoreFor){
+  return posts.map((post,index)=>({post,index,score:scoreFor(post)}))
+    .filter(row=>Number.isSafeInteger(row.score)&&row.score>0)
+    .sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,5);
+}
+
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,feedBrowse=null,homeEvents=null,featured=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -195,6 +202,36 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     groupList.append(item);
   }
   const feed=make('section','');
+  if(route.scope==='featured'&&featured){
+    feed.append(focusHeading('h2','Featured'),feedViewNav('featured'),
+      make('p','A separate view of public posts in this fictional preview. Your normal Feed order does not change.'));
+    const mode=make('div','');mode.setAttribute('role','group');mode.setAttribute('aria-label','Featured ranking');mode.className='row';
+    const chooseLikes=Object.assign(make('button','Most liked'),{type:'button'});
+    const chooseShares=Object.assign(make('button','Most shared'),{type:'button'});
+    mode.append(chooseLikes,chooseShares);
+    const notice=make('p','');notice.setAttribute('role','status');
+    const output=make('section','');output.setAttribute('aria-label','Featured posts');
+    let sort=featured.sort;
+    function draw(){
+      chooseLikes.setAttribute('aria-pressed',String(sort==='likes'));
+      chooseShares.setAttribute('aria-pressed',String(sort==='shares'));
+      const rows=rankVisibleFeaturedPosts(result.posts.filter(featured.isPublic),
+        post=>sort==='shares'?featured.sampleShares(post.id):post.reactionCount);
+      notice.textContent=sort==='shares'
+        ?'Showing fictional share counts. Copying a link does not count as a share.'
+        :'Ranked by likes in this preview. Ties keep the existing Feed order.';
+      output.replaceChildren();
+      if(!rows.length)output.append(make('p',sort==='shares'?'No public preview posts have sample shares.':'No public preview posts have likes.'));
+      for(const {post,score} of rows){
+        const card=postCard(post,false,'featured');
+        if(sort==='shares')card.append(make('p',score+(score===1?' sample share':' sample shares')));
+        output.append(card);
+      }
+    }
+    chooseLikes.onclick=()=>{sort='likes';featured.setSort(sort);draw();};
+    chooseShares.onclick=()=>{sort='shares';featured.setSort(sort);draw();};
+    feed.append(mode,notice,output);draw();target.replaceChildren(feed);return;
+  }
   if(route.scope==='joined-groups'){
     const joined=selectJoinedGroupFeed(result,memberships);
     feed.append(focusHeading('h2','My group posts'),make('p','Posts you can see from groups you’ve joined. This doesn’t change your Feed or group membership.'));
@@ -287,7 +324,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     const nav=make('nav','');
     nav.className='community-returns';
     nav.setAttribute('aria-label','Feed views');
-    for(const [key,label,href] of [['all','All posts','#feed'],['joined-groups','My group posts','#my-group-posts']]){
+    for(const [key,label,href] of [['all','All posts','#feed'],['joined-groups','My group posts','#my-group-posts'],...(featured?[['featured','Featured','#featured']]:[])]){
       const a=backLink(label,href);
       if(key===selected)a.setAttribute('aria-current','page');
       nav.append(a);
