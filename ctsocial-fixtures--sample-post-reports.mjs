@@ -59,7 +59,13 @@ export function renderSampleReports(target,state,result,route,{view,current,go})
   if(view==='signedOut'||result?.state!=='ready'){
     page.append(heading('Reports unavailable'),make('p','Sign in with an eligible account to report a post.'),link('Back to Feed','#feed'));
   }else if(route.kind==='list'){
-    page.append(heading('My Reports'),make('p','These are your sample reports in this view. Nothing is sent to staff, and refreshing clears them.'));
+    const emailGuide=make('section');emailGuide.className='card';
+    emailGuide.append(make('h3','Report a real concern by email'),
+      make('p','This opens a blank email draft. Include only what the team needs to understand your concern. Don’t share passwords, payment details or other people’s private messages.'),
+      link('Open report email draft','mailto:info@chatterfriendsstreambandit.co.uk?subject=Chatternet%20report'));
+    page.append(heading('My Reports'),emailGuide,
+      make('h3','Sample reports'),
+      make('p','These are practice reports in this view only. Nothing is sent to staff, and refreshing clears them.'));
     const rows=state.list(view,result);
     if(!rows.length)page.append(make('p','No reports in this sample view. To try it, choose Active group member, then select Report post on a Feed post.'));
     else{
