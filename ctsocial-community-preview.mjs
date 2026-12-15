@@ -21,7 +21,7 @@ import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} 
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blogs-20261215';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
-import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
+import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=home-events-20261215';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notices-20261215';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=inbox-20261215';
@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-20261215';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=home-events-20261215';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
@@ -655,6 +655,12 @@ function refresh({moveFocus=false,fromHash=null}={}){
         rememberInboxScroll();enterSampleInbox(tile);
       }
     }:null,
+    homeEvents:route.kind==='home'&&result.state==='ready'?sampleEvents.list(result,key).filter(event=>
+      !event.cancelled&&event.audience!=='only-me'&&(!event.groupId||joinedGroups.has(event.groupId))&&
+      Date.parse(event.start)>Date.now()).slice(0,2).map(event=>{
+      const format=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:prefs?.clock==='12'?'h12':'h23'});
+      return {id:event.id,title:event.title,start:event.start,when:format.format(new Date(event.start))+' UTC',groupName:event.groupName};
+    }):null,
     postPicture:samplePostPictureNode,
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
@@ -732,7 +738,9 @@ function refresh({moveFocus=false,fromHash=null}={}){
   const exactFeedOpener=route.kind==='feed'&&fromFeedMedia?.feed===normalizedFeed
     ? [...target.querySelectorAll('[data-feed-item-href]')].find(a=>a.dataset.feedItemHref===fromHash)
     : null;
-  (exactFeedOpener||original||friend||eventFocus||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
+  const fromHomeEvent=fromHash&&route.kind==='home'?sampleEventsRoute(fromHash):null;
+  const homeEventReturn=fromHomeEvent?.from==='home'?[...target.querySelectorAll('[data-home-event]')].find(link=>link.dataset.homeEvent===fromHomeEvent.id):null;
+  (exactFeedOpener||original||friend||eventFocus||homeEventReturn||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
 }
 document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault();
