@@ -4,7 +4,7 @@ import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs'
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quizzes-20261215';
 import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=quizzes-20261215';
-import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=groups-20261215';
+import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=group-requests-20261215';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-20261215';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';

@@ -111,6 +111,7 @@ export function mountSampleGroupDiscovery(target,state,view){
     link.href='#group='+group.id+'&from=groups';link.textContent=group.name;
     link.dataset.groupOrigin='groups:'+group.id;
     const labels={owner:'You manage this group',active:'Joined',pending:'Request pending',declined:'Request declined',resubmit:'Request needs updating',visitor:group.mode==='join'?'Open to join':'Request to join'};
+    item.dataset.sampleGroupRole=group.role;
     text.textContent=labels[group.role];item.append(link,text);list.append(item);
   }
 }
@@ -130,7 +131,7 @@ export function mountSampleGroupDirectoryFilters(target,{query='',scope='all',sa
   const row=make('div');row.className='groups-filter-search';row.append(input,clear);
   const choose=make('div');choose.className='groups-filter-scopes';
   choose.setAttribute('role','group');choose.setAttribute('aria-label','Groups to show');
-  const scopes=[['all','All groups'],['joined','Joined'],['discover','Discover']];
+  const scopes=[['all','All groups'],['joined','Joined'],['discover','Discover'],['requests','My requests']];
   const controls=new Map();
   for(const [value,title] of scopes){
     const b=Object.assign(make('button',title),{type:'button'});
@@ -144,24 +145,29 @@ export function mountSampleGroupDirectoryFilters(target,{query='',scope='all',sa
     const terms=input.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const sections=[['joined',mine],['discover',discover]];
     let hits=0;
+    const requests=scope==='requests';
+    const discoverTitle=discover.querySelector('#discover-groups-heading');
+    if(discoverTitle)discoverTitle.textContent=requests?'Your group requests':'Discover';
     for(const [side,section] of sections){
-      section.hidden=scope!=='all'&&scope!==side;
+      section.hidden=scope!=='all'&&(requests?side!=='discover':scope!==side);
       const rows=[...section.querySelectorAll(':scope > ul > li')];
       let visible=0;
       for(const entry of rows){
         const source=entry.textContent.toLowerCase();
-        entry.hidden=terms.length>0&&!terms.every(term=>source.includes(term));
+        const requested=['pending','declined','resubmit'].includes(entry.dataset.sampleGroupRole);
+        entry.hidden=(requests&&!requested)||(terms.length>0&&!terms.every(term=>source.includes(term)));
         if(!entry.hidden)visible++;
       }
       let empty=section.querySelector('[data-groups-filter-empty]');
       if(!empty){empty=make('p','No matching groups in this section.');empty.dataset.groupsFilterEmpty='';section.append(empty);}
-      empty.hidden=terms.length===0||visible>0;
+      empty.textContent=requests?(terms.length?'No matching requests.':'You have no group requests in this preview.'):'No matching groups in this section.';
+      empty.hidden=(!requests&&terms.length===0)||visible>0;
       const baseline=section.querySelector(':scope > p:not([data-groups-filter-empty])');
-      if(baseline)baseline.hidden=terms.length>0;
+      if(baseline)baseline.hidden=requests||terms.length>0;
       if(!section.hidden)hits+=visible;
     }
     for(const [value,b] of controls)b.setAttribute('aria-pressed',String(scope===value));
-    status.textContent=hits+' '+(terms.length?'matching ':'')+(hits===1?'group':'groups')+'.';
+    status.textContent=hits+' '+(terms.length?'matching ':'')+(requests?(hits===1?'request':'requests'):(hits===1?'group':'groups'))+'.';
     clear.disabled=!input.value;
     save(input.value,scope);
   }
