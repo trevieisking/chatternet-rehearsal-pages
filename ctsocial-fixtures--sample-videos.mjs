@@ -1,5 +1,5 @@
 import {sampleVideoClips} from './ctsocial-fixtures--sample-video-clips.mjs';
-import {sampleMediaTabs} from './ctsocial-fixtures--sample-media.mjs';
+import {sampleMediaTabs,sampleMediaSearch} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 
 const videoExamples=[
   {id:'sample-video-garden',title:'A few seconds in the community garden',authorId:'sample-meadow',groupId:null,description:'A little purple light follows an illustrated garden path.'},
@@ -49,7 +49,7 @@ export function makeSampleVideos({canReadAuthor=()=>true}={}){
   }};
 }
 
-export function renderSampleVideos(target,state,result,route,{view,authorFor,remember=()=>{},lastVideo=null,go=()=>{},currentView=()=>view,feedBack=null}){
+export function renderSampleVideos(target,state,result,route,{view,authorFor,remember=()=>{},lastVideo=null,go=()=>{},currentView=()=>view,feedBack=null,browse={query:''}}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -61,17 +61,22 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
     screen.append(heading('Videos'),sampleMediaTabs(doc,'videos'),
       make('p','Open a clip, then press Play. The sample clips work offline.'));
     if(result?.state!=='ready')screen.append(make('p','Videos are unavailable in this sample view.'));
-    else if(!rows.length)screen.append(make('p','No videos to show.'));
     else{
       const list=make('ul');
-      for(const item of rows){
-        const row=make('li'),entry=link(item.title,'#video='+item.id);
-        entry.addEventListener('click',()=>remember(item.id));
-        if(lastVideo===item.id)focus=entry;
-        row.append(entry,make('p',authorFor(item.authorId)+' · '+item.groupName+(item.local?' · On this device':' · 4 seconds')));
-        list.append(row);
+      function draw(query){
+        list.replaceChildren();
+        const filtered=rows.filter(item=>[item.title,item.description,item.groupName].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
+        if(!filtered.length){const empty=make('li','No matching videos.');list.append(empty);}
+        for(const item of filtered){
+          const row=make('li'),entry=link(item.title,'#video='+item.id);
+          entry.addEventListener('click',()=>remember(item.id));
+          if(lastVideo===item.id)focus=entry;
+          row.append(entry,make('p',authorFor(item.authorId)+' · '+item.groupName+(item.local?' · On this device':' · 4 seconds')));
+          list.append(row);
+        }
+        return filtered.length;
       }
-      screen.append(list);
+      screen.append(sampleMediaSearch(doc,'video',browse,draw),list);
     }
     if(view==='owner'&&result?.state==='ready'){
       const form=make('form');
