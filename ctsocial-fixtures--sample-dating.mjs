@@ -265,12 +265,20 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       }
       const pause=button('Pause Dating preview');
       pause.onclick=()=>{if(currentView()!==view||!target.contains(page))return;state.pause(view);status.textContent='Dating paused. Your sample profile can be resumed.';draw();heading.focus();};
-      const leave=button('Leave Dating preview');
+      const leave=button('Leave Dating preview'),departure=make('div');
+      departure.append(leave);
       leave.onclick=()=>{
         if(currentView()!==view||!target.contains(page))return;
-        state.leave(view);status.textContent='Left the preview and cleared your sample profile and matches. Blocks stay in place for this tab.';draw();heading.focus();
+        const keep=button('Keep my sample profile'),confirm=button('Clear profile and leave');
+        keep.onclick=()=>{departure.replaceChildren(leave);leave.focus();};
+        confirm.onclick=()=>{
+          if(currentView()!==view||!target.contains(confirm)||!state.leave(view))return;
+          status.textContent='Left the preview and cleared your sample profile and matches. Blocks stay in place for this tab.';draw();heading.focus();
+        };
+        departure.replaceChildren(make('p','Leaving clears your sample profile, matches and private starters. Use Pause to keep them.'),keep,confirm);
+        keep.focus();
       };
-      content.append(form,reviews,pause,leave);return;
+      content.append(form,reviews,pause,departure);return;
     }
     if(!route.matches)content.append(make('p','Browsing '+state.profile(view,result).area+' · Change your area or optional answers under My Dating profile.'));
     const current=state.rows(view,result,route.matches);
