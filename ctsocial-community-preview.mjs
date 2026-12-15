@@ -9,7 +9,7 @@ import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fi
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
 import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs';
-import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs';
+import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-20261215';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs';
 import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs';
@@ -536,7 +536,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }
   }
   else if(datingRoute)renderSampleDating(target,sampleDating,result,datingRoute,{view:key,currentView:()=>picker.value});
-  else if(marketRoute)renderSampleMarket(target,sampleMarket,result,marketRoute,{view:key,currentView:()=>picker.value,go:hash=>{location.hash=hash;},shareListing:(doc,item)=>samplePublicationShare(doc,'listing',item.id,()=>picker.value===key&&item.own&&item.review==='Approved'&&!item.sold&&(key==='member'||sampleSettings.maySharePublication(key)))});
+  else if(marketRoute)eventFocus=renderSampleMarket(target,sampleMarket,result,marketRoute,{view:key,currentView:()=>picker.value,go:hash=>{location.hash=hash;},returnId:marketRoute.kind==='list'&&fromHash?sampleMarketRoute(fromHash)?.id:null,shareListing:(doc,item)=>samplePublicationShare(doc,'listing',item.id,()=>picker.value===key&&item.own&&item.review==='Approved'&&!item.sold&&(key==='member'||sampleSettings.maySharePublication(key)))});
   else if(reportsRoute)renderSampleReports(target,sampleReports,result,reportsRoute,{
     view:key,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)}),go:hash=>{location.hash=hash;}
   });
