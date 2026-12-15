@@ -45,6 +45,7 @@ if(typeof ResizeObserver==='function'){
   window.addEventListener('resize',syncHeaderHeight,{passive:true});
 }
 const tools=document.querySelector('.community-tools');
+const profileShortcut=tools.querySelector('summary[aria-label="Profile"]').parentElement;
 document.addEventListener('keydown',event=>{
   const open=tools.querySelector('details[open]');
   if(event.key!=='Escape'||!open)return;
@@ -387,6 +388,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
   refreshMessenger(key,ownName);
   target.style.fontSize=prefs?.largeText?'1.125rem':'';
   settingsShortcut.hidden=key!=='owner';
+  profileShortcut.hidden=key!=='owner';
+  if(key!=='owner')profileShortcut.open=false;
   const signedOut=key==='signedOut';
   tools.hidden=signedOut;
   if(signedOut){
@@ -450,7 +453,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
   stopSampleMusicVideo(target);
   backgroundHash=hash;
   const inSettings=hash==='#settings';
-  const inProfileBuilder=hash==='#profile-builder';
+  const editProfileAnswers=hash==='#profile-builder=edit';
+  const inProfileBuilder=hash==='#profile-builder'||editProfileAnswers;
   const inWelcome=hash==='#welcome';
   const reportsRoute=sampleReportsRoute(hash);
   const marketRoute=sampleMarketRoute(hash);
@@ -462,7 +466,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
   const inAdmin=hash==='#admin'||inRestrictions;
   const inApprovals=hash==='#approval-queue';
   const inModeration=hash==='#moderation'||inApprovals;
-  const person=peopleRoute(hash);
+  const person=hash==='#profile'&&key!=='owner'?{kind:'profile',id:null,from:'feed'}:peopleRoute(hash);
   if(inboxProfileReturn&&(inboxProfileReturn.view!==key||(!inboxRoute&&(person?.kind!=='profile'||person.id!==inboxProfileReturn.profileId))))inboxProfileReturn=null;
   const eventRoute=sampleEventsRoute(hash);
   const pollRoute=samplePollsRoute(hash),inQuizzes=hash==='#quizzes';
@@ -490,9 +494,9 @@ function refresh({moveFocus=false,fromHash=null}={}){
   if(sharedPost&&result.state==='ready')result={...result,posts:result.posts.filter(p=>p.id===route.id&&previewPostIsPublic(p))};
   let eventFocus=null;
   if(inWelcome)renderSampleWelcome(target,{signedOut:false,intent:welcomeIntent});
-  else if(inProfileBuilder)renderSampleProfileBuilder(target,profileBuilder,{view:key,currentView:()=>picker.value,finish:()=>{
+  else if(inProfileBuilder)renderSampleProfileBuilder(target,profileBuilder,{view:key,currentView:()=>picker.value,editing:editProfileAnswers,finish:()=>{
     if(!draftText&&!draftPostPicture&&!draftAudienceChanged){const next=sampleSettings.read(key);draftAudience=next?.postAudience??'Only me';draftPostMembers=next?.postSelected??[];}
-    location.hash='#profile';
+    location.hash=editProfileAnswers?'#settings':'#profile';
   }});
   else if(inSettings&&key==='member'){const panel=sampleSafetySettings(document,key,safety,()=>{refreshMessenger(key,ownName);refreshNotices(key);});target.replaceChildren(panel);}
   else if(inSettings)renderSampleSettings(target,{view:key,settings:sampleSettings,safetyPanel:sampleSafetySettings(document,key,safety,()=>refreshNotices(key)),onApplied:next=>{

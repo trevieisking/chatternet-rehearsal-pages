@@ -32,13 +32,15 @@ export function validateSampleBuilder(draft,step=null){
   return errors;
 }
 export function makeSampleProfileBuilder(settings){
-  let active=null,setupSaved=false;
+  let active=null,setupSaved=false,activeMode='setup';
   const owner='owner';
-  function begin(view){
+  function begin(view,mode=activeMode){
     if(view!==owner)return null;
+    if(mode!==activeMode){active=null;activeMode=mode;}
+    const useCurrent=setupSaved||mode==='edit';
     if(!active){
       const current=settings.read(view);
-      active={draft:{name:current.profileName,handle:current.profileHandle??'',profile:setupSaved?current.profileAudience:'',profileSelected:[...current.profileSelected],posts:setupSaved?current.postAudience:'',postSelected:[...current.postSelected],rules:setupSaved,bio:current.profileBio,town:current.profileTown,interests:current.profileInterests},visible:{bio:current.bioVisible,town:current.townVisible,interests:current.interestsVisible}};
+      active={draft:{name:current.profileName,handle:current.profileHandle??'',profile:useCurrent?current.profileAudience:'',profileSelected:[...current.profileSelected],posts:useCurrent?current.postAudience:'',postSelected:[...current.postSelected],rules:setupSaved,bio:current.profileBio,town:current.profileTown,interests:current.profileInterests},visible:{bio:current.bioVisible,town:current.townVisible,interests:current.interestsVisible}};
       for(const [id,row] of Object.entries(current.profileExtras??{})){active.draft[id]=row.value;active.visible[id]=row.visible;}
     }
     return {draft:{...active.draft,profileSelected:[...active.draft.profileSelected],postSelected:[...active.draft.postSelected]},visible:{...active.visible}};
@@ -66,15 +68,15 @@ export function makeSampleProfileBuilder(settings){
   }
   return {begin,set,finish,clear(view){if(view===owner)active=null;}};
 }
-export function renderSampleProfileBuilder(target,state,{view,currentView,finish}){
+export function renderSampleProfileBuilder(target,state,{view,currentView,finish,editing=false}){
   const d=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const page=make('section');page.className='card';
-  const heading=make('h2','20-question profile setup');heading.tabIndex=-1;
-  const back=Object.assign(make('a','Back to Profile'),{href:'#profile',className:'community-back'});
-  if(!state.begin(view)){page.append(make('h2','Profile setup unavailable'),back);target.replaceChildren(page);return;}
+  const heading=make('h2',editing?'Edit your 20 profile answers':'20-question profile setup');heading.tabIndex=-1;
+  const back=Object.assign(make('a',editing?'Back to Settings':'Back to Profile'),{href:editing?'#settings':'#profile',className:'community-back'});
+  if(!state.begin(view,editing?'edit':'setup')){page.append(make('h2','Profile questions unavailable'),back);target.replaceChildren(page);return;}
   const content=make('div'),notice=make('p');notice.setAttribute('role','status');
-  page.append(heading,make('p','Stage 2 of 2 · Profile questions. You can change your answers later in Settings.'),make('p','Fictional signup rehearsal. It builds a profile in this tab, but never creates an account. Five questions are required; the rest can be skipped.'),notice,content,back);
+  page.append(heading,make('p',editing?'Review or change the answers on your sample profile.':'Stage 2 of 2 · Profile questions. You can change your answers later in Settings.'),make('p',editing?'Edits stay in this preview. No account is created or updated. Five questions are required; the rest can be skipped.':'Fictional signup rehearsal. It builds a profile in this tab, but never creates an account. Five questions are required; the rest can be skipped.'),notice,content,back);
   const stillHere=()=>currentView()===view&&target.contains(page);
   let step=0;
   function draw(){
@@ -86,7 +88,7 @@ export function renderSampleProfileBuilder(target,state,{view,currentView,finish
       for(const q of sampleBuilderQuestions().filter(q=>!q.required)){
         const answer=cleanedBuilderValue(q,draft[q.id]);if(answer)content.append(make('p',q.label+': '+answer+' · '+(visible[q.id]?'Show on profile':'Only me')));
       }
-      const apply=Object.assign(make('button','Save sample profile'),{type:'button'});
+      const apply=Object.assign(make('button',editing?'Save sample answers':'Save sample profile'),{type:'button'});
       apply.onclick=()=>{if(stillHere()&&state.finish(view))finish();};
       content.append(apply);
     }else{

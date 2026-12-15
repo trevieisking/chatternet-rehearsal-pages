@@ -221,6 +221,6 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
     onApplied(restored);
     notice.textContent='Default settings restored in this preview.';
   });
-  section.append(form,Object.assign(make('a','Edit the 20 profile answers'),{href:'#profile-builder',className:'community-back'}),back);
+  section.append(form,Object.assign(make('a','Edit the 20 profile answers'),{href:'#profile-builder=edit',className:'community-back'}),back);
   target.replaceChildren(section,...(safetyPanel?[safetyPanel]:[]),renderSettingsCatalog(d));
 }
