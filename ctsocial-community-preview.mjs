@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=featured-20261215';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=home-start-20261215';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
@@ -67,6 +67,17 @@ const explanation={
   moderator:'Simulated moderator: manage fictional accounts and review sample reports.'
 };
 const viewerKey='chatternet-fictional-view';
+const homeStarterSeen=new Set();
+const homeStarterKey=view=>'chatternet-preview-home-starter-'+view;
+function shouldShowHomeStarter(view){
+  if(!['owner','member'].includes(view)||homeStarterSeen.has(view))return false;
+  try{return sessionStorage.getItem(homeStarterKey(view))!=='done';}catch{return true;}
+}
+function finishHomeStarter(view){
+  if(picker.value!==view)return;
+  homeStarterSeen.add(view);
+  try{sessionStorage.setItem(homeStarterKey(view),'done');}catch{}
+}
 try{
   const saved=sessionStorage.getItem(viewerKey);
   if(Object.hasOwn(views,saved))picker.value=saved;
@@ -655,6 +666,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
       isExpanded:id=>expandedFeedPosts.has(id),
       setExpanded:(id,on)=>{if(picker.value===key){if(on)expandedFeedPosts.add(id);else expandedFeedPosts.delete(id);}}
     }:null,
+    homeStarter:route.kind==='home'&&result.state==='ready'&&shouldShowHomeStarter(key)?{onDone:()=>finishHomeStarter(key)}:null,
     homeInbox:route.kind==='home'&&inboxState.canArchive(key)?{
       unread:prefs?.messageAlerts===false?0:inboxState.dock(key).filter(row=>row.unread).length,
       launch:(tile,event)=>{
