@@ -89,7 +89,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
   const managed=(view,id)=>groups.canManage(view,id);
   const eligibleOwnerContent=(view,id)=>accessible(view,id)&&canReadAuthor(view,groups.groupOwner(id));
   const state=id=>{
-    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],polls:[],messages:[]});
+    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],pinnedPost:null,polls:[],messages:[]});
     return records.get(id);
   };
   function settings(view,id){
@@ -154,6 +154,21 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
         image:withPhotos&&row.image?{...row.image}:null,
       attachment:withPhotos&&attachment?{kind:attachment.kind,title:attachment.title}:null};
     });
+  }
+  function canPinAnnouncement(view,id){
+    return accessible(view,id)&&managed(view,id)&&allows(view,'posting');
+  }
+  function toggleAnnouncement(view,id,postId){
+    if(!canPinAnnouncement(view,id)||!readPosts(view,id,false).some(row=>row.id===postId))return false;
+    const group=state(id);
+    group.pinnedPost=group.pinnedPost===postId?null:postId;
+    return true;
+  }
+  function groupFeed(view,id){
+    const posts=readPosts(view,id);
+    if(!posts.length)return posts;
+    const pinned=posts.find(row=>row.id===state(id).pinnedPost);
+    return pinned?[{...pinned,pinned:true},...posts.filter(row=>row!==pinned)]:posts;
   }
   function groupEngagement(view,id,postId){
     if(!readPosts(view,id,false).some(row=>row.id===postId))return null;
@@ -237,7 +252,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     canUse:(view,id,kind)=>accessible(view,id)&&state(id).pages[kind==='poll'?'polls':'quizzes'],
     canCreate:(view,id)=>allows(view,'activities')&&managed(view,id),canSeeAuthor:canReadAuthor
   });
-  return {questionnaires,accessible,managed,settings,configure,canPost,post,readPosts,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
+  return {questionnaires,accessible,managed,settings,configure,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
     members:(view,id)=>accessible(view,id)?groups.groupRoster(view,id):[]};
 }
 export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overview=null){
@@ -517,14 +532,27 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
         finally{if(open()){reading=file.disabled=send.disabled=false;file.value='';}}
       };
     }else main.append(make('p','Only this group’s owner can post here right now.'));
-    const posts=state.readPosts(view,id).filter(item=>!sharedPost||item.id===sharedPost);
+    const posts=state.groupFeed(view,id).filter(item=>!sharedPost||item.id===sharedPost);
     if(!posts.length)main.append(make('p','No group posts yet.'));
     for(const item of posts){
       const article=make('article');article.className='card';
+      if(item.pinned)article.append(make('strong','Pinned announcement'));
       if(item.text)article.append(make('p',item.text));
       if(item.image){const img=make('img');img.src=item.image.src;img.alt=item.image.alt;img.className='sample-post-picture';article.append(img);}
       const control=mediaControl(item,'feed');if(control)article.append(control);
       const actions=make('div');actions.className='group-feed-actions';
+      if(!sharedPost&&state.canPinAnnouncement(view,id)){
+        const label=item.pinned?'Unpin announcement':'Pin as announcement';
+        const pin=action(label,()=>{
+          if(!state.toggleAnnouncement(view,id,item.id))return;
+          redraw();
+          const note=target.querySelector('[role=status]');
+          if(note)note.textContent=item.pinned?'Announcement unpinned.':'Announcement pinned to this group.';
+          [...target.querySelectorAll('[data-announcement-post]')].find(button=>button.dataset.announcementPost===item.id)?.focus();
+        });
+        pin.dataset.announcementPost=item.id;
+        actions.append(pin);
+      }
       const like=action((item.liked?'Unlike':'Like')+' · '+item.likeCount,()=>{if(state.toggleLike(view,id,item.id))redraw();});
       like.setAttribute('aria-pressed',String(item.liked));
       const comments=make('details');comments.open=Boolean(item.comments.length);
