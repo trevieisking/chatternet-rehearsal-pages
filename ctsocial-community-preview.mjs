@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?home=1f28e59';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
