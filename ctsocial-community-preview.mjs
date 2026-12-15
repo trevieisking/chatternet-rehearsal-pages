@@ -27,7 +27,7 @@ import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixt
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
-import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs';
+import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
 import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-20261215';
@@ -377,7 +377,7 @@ function samplePostActions(post){
 }
 let returnOrigin;
 let returnPerson;
-let friendQuery="";
+let friendQuery="",friendsScope="all";
 let groupQuery="",groupScope="all";
 const feedQueries={all:"",joined:""};
 const expandedFeedPosts=new Set();
@@ -535,7 +535,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(reportsRoute)renderSampleReports(target,sampleReports,result,reportsRoute,{
     view:key,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)}),go:hash=>{location.hash=hash;}
   });
-  else if(person)renderPeople(target,key,person,{queryText:friendQuery,
+  else if(person)renderPeople(target,key,person,{queryText:friendQuery,friendsScope,
+    setFriendsScope:value=>{if(picker.value===key)friendsScope=value;},
     setQuery:value=>{friendQuery=value;},
     allowProfile:id=>sampleSettings.mayOpenProfile(key,id)&&safety.canOpenProfile(key,id),
     stillFriends:safety.stillFriends,contacts:safety,requestScope:friendRequestScope,contactChanged:message=>{
@@ -730,7 +731,7 @@ picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
   returnPerson=undefined;inboxProfileReturn=null;
-  friendQuery='';groupQuery='';groupScope='all';
+  friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';expandedFeedPosts.clear();
   returnEvent=null;returnPoll=null;lastPhoto=null;lastVideo=null;
   if(picker.value==='moderator'&&location.hash!=='#moderation'){

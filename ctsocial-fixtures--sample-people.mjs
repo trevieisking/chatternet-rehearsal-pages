@@ -128,7 +128,7 @@ export function sampleFriends(view){
   return {friends:profiles.filter(p=>p.id==='sample-robin-art'),discover:profiles.filter(p=>p.id!=='sample-robin-art')};
 }
 
-export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},allowProfile=()=>true,stillFriends=()=>true,profileMessage=()=>null,profileActions=()=>null,ownName=people['sample-meadow'].name,profileFields=()=>null,profileTabs=()=>({posts:[],media:[],friends:null}),contacts=null,contactChanged=()=>{},requestScope='',appearance=null,currentView=()=>view,clock='24'}={}){
+export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},friendsScope="all",setFriendsScope=()=>{},allowProfile=()=>true,stillFriends=()=>true,profileMessage=()=>null,profileActions=()=>null,ownName=people['sample-meadow'].name,profileFields=()=>null,profileTabs=()=>({posts:[],media:[],friends:null}),contacts=null,contactChanged=()=>{},requestScope='',appearance=null,currentView=()=>view,clock='24'}={}){
   const doc=target.ownerDocument;
   const el=(tag,text,cls)=>Object.assign(doc.createElement(tag),{textContent:text,className:cls??''});
   const link=(href,label)=>Object.assign(el('a',label),{href,className:'community-back'});
@@ -145,7 +145,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},all
           const confirmBox=el('div',''),yes=Object.assign(el('button','Confirm '+text.toLowerCase()),{type:'button'}),no=Object.assign(el('button','Cancel'),{type:'button'});
           yes.onclick=()=>{if(yes.isConnected&&currentView()===view&&allowProfile(profile.id)&&action())contactChanged(notice);};
           no.onclick=()=>{confirmBox.remove();b.hidden=false;b.focus();};
-          confirmBox.append(el('p',confirmText),yes,no);box.append(confirmBox);b.hidden=true;yes.focus();
+          confirmBox.append(el('p',confirmText),yes,no);box.append(confirmBox);b.hidden=true;no.focus();
         }else if(action())contactChanged(notice);
       };
       box.append(b);
@@ -365,18 +365,30 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},all
   const search=el('input','','');
   search.type='search';
   search.value=queryText;
-  search.id='group-search'; // Reuse the same field styling as Groups; only one page is rendered at a time.
+  search.id='friend-search';search.maxLength=100;
+  search.placeholder='Name or shared interest';
+  search.setAttribute('aria-describedby','friends-results-status');
   const label=el('label','Find a person','groupFilter');
   label.htmlFor=search.id;
   const matches=el('p','');
-  matches.setAttribute('role','status');
+  matches.id='friends-results-status';matches.setAttribute('role','status');
   const results=el('div','');
+  const filters=el('div','','friends-scope-controls');filters.setAttribute('role','group');filters.setAttribute('aria-label','People to show');
+  const scopes=[['all','All people'],['friends','Friends only'],['discover','Discover people'],...(mayAct?[['requests','Requests']]:[])];
+  let scope=scopes.some(([id])=>id===friendsScope)?friendsScope:'all';
+  const clear=Object.assign(el('button','Clear people search'),{type:'button'});
+  const activeButtons=new Map();
+  for(const [id,name] of scopes){
+    const b=Object.assign(el('button',name),{type:'button'});
+    b.onclick=()=>{if(currentView()!==view)return;scope=id;setFriendsScope(id);fill();};
+    filters.append(b);activeButtons.set(id,b);
+  }
   const fill=()=>{
     const query=search.value.trim().toLowerCase();
-    const buckets=[['My Friends',friends],['Discover',discover]];
-    if(mayAct)buckets.push(['People you may know',discover.filter(p=>reasons.has(p.id))],['Received requests',everyone.filter(p=>state(p)==='received')],['Sent requests',everyone.filter(p=>state(p)==='sent')]);
+    const buckets=[['My Friends',friends,'friends'],['Discover',discover,'discover']];
+    if(mayAct)buckets.push(['People you may know',discover.filter(p=>reasons.has(p.id)),'discover'],['Received requests',everyone.filter(p=>state(p)==='received'),'requests'],['Sent requests',everyone.filter(p=>state(p)==='sent'),'requests']);
     let total=0;
-    results.replaceChildren(...buckets.map(([name,collection])=>{
+    results.replaceChildren(...buckets.filter(row=>scope==='all'||row[2]===scope).map(([name,collection])=>{
       const area=el('section','');
       area.setAttribute('aria-label',name);
       const list=el('ul','');
@@ -384,7 +396,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},all
         const row=el('li','');
         const profileLink=Object.assign(el('a','','person'),{href:'#profile='+p.id+'&from=friends'});
         profileLink.append(sampleAvatar(doc,p),el('span',p.name));
-        profileLink.dataset.personOrigin=p.id;
+        profileLink.dataset.personOrigin=name+':'+p.id;
         profileLink.setAttribute('aria-label',p.name+' · '+p.interest);
         row.append(profileLink,el('small',p.interest));
         if(mayAct&&name==='People you may know'){
@@ -401,11 +413,15 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},all
       area.append(el('h3',name),list.childElementCount?list:el('p',query?'No matching people.':'No people to show in this sample view.'));
       return area;
     }));
-    matches.textContent=query?total+' matching '+(total===1?'person':'people')+'.':'';
+    for(const [id,b] of activeButtons)b.setAttribute('aria-pressed',String(id===scope));
+    clear.disabled=!search.value;
+    matches.textContent=total+(query?' matching ':' ')+(total===1?'person':'people')+'.';
   };
   search.addEventListener('input',()=>{setQuery(search.value);fill();});
+  clear.onclick=()=>{if(currentView()!==view)return;search.value='';setQuery('');fill();search.focus();};
   fill();
-  page.append(label,search,matches);
+  const searchRow=el('div','','friends-search-controls');searchRow.append(search,clear);
+  page.append(label,searchRow,filters,matches);
   if(mayAct){
     const toggle=Object.assign(el('input',''),{type:'checkbox',id:'friends-suggestions-toggle',checked:contacts.recommendationsEnabled(view)});
     const opt=Object.assign(el('label','Show suggestions and let others see me in suggestions'),{htmlFor:toggle.id});
