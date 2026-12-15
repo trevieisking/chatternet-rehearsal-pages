@@ -45,7 +45,7 @@ export function rankVisibleFeaturedPosts(posts,scoreFor){
     .sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,5);
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,feedBrowse=null,homeEvents=null,featured=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -87,7 +87,24 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       });
       shortcuts.append(tile);
     }
-    home.append(welcome,shortcuts);
+    home.append(welcome);
+    if(homeStarter){
+      const start=make('section','');start.className='card';start.setAttribute('aria-labelledby','home-start-heading');
+      const title=make('h3','New here?');title.id='home-start-heading';
+      const choices=make('nav','');choices.className='community-shortcuts';choices.setAttribute('aria-label','First steps');
+      for(const [label,href] of [['Find a group','#groups'],['Find someone you know','#friends']]){
+        const choice=link(label,href);choice.className='community-shortcut';
+        choice.addEventListener('click',event=>{
+          if(event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)homeStarter.onDone();
+        });
+        choices.append(choice);
+      }
+      const skip=Object.assign(make('button','Skip for now'),{type:'button'});
+      skip.onclick=()=>{homeStarter.onDone();start.remove();shortcuts.querySelector('a')?.focus();};
+      start.append(title,make('p','Choose a place to start. You can always find both pages in the menu.'),choices,skip);
+      home.append(start);
+    }
+    home.append(shortcuts);
     const {myGroups}=splitVisibleGroups(result,memberships);
     if(result.state==='ready'&&myGroups.length){
       const section=make('section','');
