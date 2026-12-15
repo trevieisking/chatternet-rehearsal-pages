@@ -230,7 +230,10 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     const row=make('div','');
     row.className='feed-search-controls';
     row.append(input,clear);
-    panel.append(label,row,status);
+    const commentControl=make('label','');
+    const comments=Object.assign(make('input',''),{type:'checkbox',checked:feedBrowse.showComments?.()!==false});
+    commentControl.append(comments,doc.createTextNode(' Show comment previews'));
+    panel.append(label,row,commentControl,status);
     const output=make('section','');
     output.setAttribute('aria-label','Feed results');
     parent.append(panel,output);
@@ -248,6 +251,10 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       status.textContent=terms.length?matching.length+' matching '+(matching.length===1?'post':'posts')+'.':'Search posts already visible in this view.';
     };
     input.addEventListener('input',search);
+    comments.addEventListener('change',()=>{
+      feedBrowse.setShowComments?.(comments.checked);
+      for(const list of output.querySelectorAll('[data-feed-comments]'))list.hidden=!comments.checked;
+    });
     clear.addEventListener('click',()=>{input.value='';search();input.focus();});
     search();
   }
@@ -364,7 +371,13 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       stats.className='status';
       card.append(stats);
     }
-    if(displayedComments)card.append(displayedComments);
+    if(displayedComments){
+      if(feedBrowse&&['feed','my-group-posts'].includes(from)){
+        displayedComments.dataset.feedComments='';
+        displayedComments.hidden=feedBrowse.showComments?.()===false;
+      }
+      card.append(displayedComments);
+    }
     const actions=postActions?.(post);if(actions)card.append(actions);
     const report=postReport?.(doc,post,from);
     if(report)card.append(report);
