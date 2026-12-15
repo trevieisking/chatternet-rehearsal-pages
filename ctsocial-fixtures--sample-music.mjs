@@ -1,3 +1,4 @@
+import {sampleMediaSearch} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 import {sampleMusicTabs} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleMusicAudio} from './ctsocial-fixtures--sample-music-audio.mjs';
 
@@ -35,7 +36,7 @@ export function makeSampleMusic(){
   return {list,add,source,remove};
 }
 
-export function renderSampleMusic(target,state,result,{view,currentView}){
+export function renderSampleMusic(target,state,result,{view,currentView,browse={query:''}}){
   stopSampleMusic(target);
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
@@ -57,10 +58,13 @@ export function renderSampleMusic(target,state,result,{view,currentView}){
   }
   const list=make('ul');
   list.setAttribute('aria-label','Audio tracks');
-  function showTracks(){
+  function showTracks(query=browse.query.trim().toLocaleLowerCase('en-GB')){
     list.replaceChildren();
-    for(const item of state.list(view,result)){
+    const tracks=state.list(view,result).filter(item=>[item.title,item.description,item.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
+    if(!tracks.length)list.append(make('li','No matching tracks.'));
+    for(const item of tracks){
       const li=make('li'),play=button('Play '+item.title);
+      play.dataset.sampleTrack=item.id;
       li.append(make('h3',item.title),make('p',item.scope),play);
       if(item.description)li.insertBefore(make('p',item.description),play);
       play.onclick=()=>{
@@ -78,7 +82,12 @@ export function renderSampleMusic(target,state,result,{view,currentView}){
         const controls=make('section');controls.setAttribute('aria-label','Now playing');
         controls.append(make('h3',item.title),audio,close);
         player.append(controls);
-        close.onclick=()=>{const origin=opener;stop();note.textContent='Player closed.';(origin?.isConnected?origin:heading).focus();};
+        close.onclick=()=>{
+          const origin=opener;
+          const currentTrack=[...list.querySelectorAll('[data-sample-track]')].find(btn=>btn.dataset.sampleTrack===playingId);
+          stop();note.textContent='Player closed.';
+          (origin?.isConnected?origin:currentTrack??section.querySelector('#find-sample-track')??heading).focus();
+        };
         const failed=()=>{if(audio===handle)note.textContent='This audio could not play. Try a different MP3 or WAV.';};
         audio.addEventListener('error',failed);
         note.textContent='Selected '+item.title+'.';
@@ -90,15 +99,17 @@ export function renderSampleMusic(target,state,result,{view,currentView}){
         remove.onclick=()=>{
           if(currentView()!==view||!state.remove(view,item.id))return;
           if(playingId===item.id)stop();
-          showTracks();heading.focus();note.textContent='Removed from this preview. The original file is unchanged.';
+          searchControls.querySelector('input').dispatchEvent(new Event('input'));heading.focus();note.textContent='Removed from this preview. The original file is unchanged.';
         };
         li.append(remove);
       }
       list.append(li);
     }
+    return tracks.length;
   }
   active.set(target,()=>{stop();active.delete(target);});
-  showTracks();section.append(note,player,list);
+  const searchControls=sampleMediaSearch(doc,'track',browse,query=>showTracks(query));
+  section.append(note,player,searchControls,list);
   if(view==='owner'){
     const form=make('form');
     const title=Object.assign(make('input'),{placeholder:'Audio title',required:true,maxLength:96});
@@ -119,7 +130,7 @@ export function renderSampleMusic(target,state,result,{view,currentView}){
           return;
         }
         if(!stillHere())return;
-        form.reset();showTracks();note.textContent='Added to your private audio. Press Play to listen.';
+        form.reset();searchControls.querySelector('input').value='';searchControls.querySelector('input').dispatchEvent(new Event('input'));note.textContent='Added to your private audio. Press Play to listen.';
         list.querySelector('button')?.focus();
       }catch{if(stillHere())note.textContent='Could not open that audio file.';}
       finally{add.disabled=false;}
