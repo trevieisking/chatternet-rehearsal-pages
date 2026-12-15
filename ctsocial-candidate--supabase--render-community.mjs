@@ -38,7 +38,7 @@ export function selectJoinedGroupFeed(result,memberships){
   return {...result,groups,posts:result.posts.filter(post=>visibleGroups.has(post.groupId))};
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,feedBrowse=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -182,8 +182,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     const joined=selectJoinedGroupFeed(result,memberships);
     feed.append(focusHeading('h2','My group posts'),make('p','Posts you can see from groups you’ve joined. This doesn’t change your Feed or group membership.'));
     if(feedViews)feed.append(feedViewNav('joined-groups'));
-    for(const post of joined.posts)feed.append(postCard(post,true,'my-group-posts'));
-    if(!joined.posts.length)feed.append(make('p','No posts from groups you’ve joined are available in this view.'));
+    appendFeedPosts(feed,joined.posts,'my-group-posts','No posts from groups you’ve joined are available in this view.');
     target.replaceChildren(feed);return;
   }
   feed.append(navigation?focusHeading('h2','Recent posts'):make('h2','Recent posts'));
@@ -191,9 +190,74 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
   if(feedTag){feedExtras?.(feed);target.replaceChildren(feed);return;}
   if(compose)feed.append(compose);
   feedExtras?.(feed);
-  for(const post of result.posts)feed.append(postCard(post,true));
-  if(!result.posts.length)feed.append(make('p','No posts to show.'));
+  appendFeedPosts(feed,result.posts,'feed','No posts to show.');
   target.replaceChildren(make('h2','Groups'),groupList,feed);
+
+  function appendFeedPosts(parent, posts, from, empty){
+    if(!feedBrowse){
+      for(const post of posts)parent.append(postCard(post,true,from));
+      if(!posts.length)parent.append(make('p',empty));
+      return;
+    }
+    const panel=make('section','');
+    panel.className='feed-search';
+    panel.setAttribute('aria-label','Find posts in this feed');
+    const label=Object.assign(make('label','Search this feed'),{htmlFor:'feed-post-search'});
+    const input=Object.assign(make('input',''),{type:'search',id:'feed-post-search',maxLength:120,value:feedBrowse.query??''});
+    input.placeholder='Post text or group name';
+    input.setAttribute('aria-describedby','feed-search-status');
+    const clear=Object.assign(make('button','Clear search'),{type:'button'});
+    const status=make('p','');
+    status.id='feed-search-status';
+    status.setAttribute('role','status');
+    const row=make('div','');
+    row.className='feed-search-controls';
+    row.append(input,clear);
+    panel.append(label,row,status);
+    const output=make('section','');
+    output.setAttribute('aria-label','Feed results');
+    parent.append(panel,output);
+    const search=()=>{
+      const query=input.value;
+      feedBrowse.setQuery(query);
+      const terms=query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matching=terms.length?posts.filter(post=>{
+        const haystack=[post.text??'',groups.get(post.groupId)??''].join(' ').toLowerCase();
+        return terms.every(term=>haystack.includes(term));
+      }):posts;
+      output.replaceChildren(...matching.map(post=>postCard(post,true,from)));
+      if(!matching.length)output.append(make('p',terms.length?'No visible posts match your search.':empty));
+      clear.disabled=!query;
+      status.textContent=terms.length?matching.length+' matching '+(matching.length===1?'post':'posts')+'.':'Search posts already visible in this view.';
+    };
+    input.addEventListener('input',search);
+    clear.addEventListener('click',()=>{input.value='';search();input.focus();});
+    search();
+  }
+
+  function postBody(card,post,from){
+    const body=make('p',post.text);
+    card.append(body);
+    if(!feedBrowse||!['feed','my-group-posts'].includes(from))return;
+    const letters=Array.from(post.text);
+    if(letters.length<=360)return;
+    body.id='feed-post-body-'+post.id;
+    const prefix=letters.slice(0,360).join('');
+    const stop=prefix.lastIndexOf(' ');
+    const short=(stop>=250?prefix.slice(0,stop):prefix).trimEnd()+'…';
+    let expanded=feedBrowse.isExpanded(post.id);
+    const toggle=Object.assign(make('button',''),{type:'button',className:'feed-read-more'});
+    toggle.setAttribute('aria-controls',body.id);
+    const paint=()=>{
+      body.textContent=expanded?post.text:short;
+      toggle.textContent=expanded?'Show less':'Read more';
+      toggle.setAttribute('aria-expanded',String(expanded));
+    };
+    toggle.addEventListener('click',()=>{
+      expanded=!expanded;feedBrowse.setExpanded(post.id,expanded);paint();
+    });
+    card.append(toggle);paint();
+  }
 
   function feedViewNav(selected){
     const nav=make('nav','');
@@ -250,7 +314,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       else heading.textContent=name??'Group post';
       card.append(heading);
     }
-    if(post.text)card.append(make('p',post.text));
+    if(post.text)postBody(card,post,from);
     const picture=postPicture?.(doc,post.image);
     if(picture)card.append(picture);
     if(!byline&&post.reactionCount)card.append(make('p',post.reactionCount+(post.reactionCount===1?' reaction':' reactions')));

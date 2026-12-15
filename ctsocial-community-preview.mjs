@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?home=1f28e59';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-20261215';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
@@ -378,6 +378,8 @@ function samplePostActions(post){
 let returnOrigin;
 let returnPerson;
 let friendQuery="";
+const feedQueries={all:"",joined:""};
+const expandedFeedPosts=new Set();
 let welcomeIntent=sampleWelcomeIntent('#feed');
 let sampleUploadPanel=null;
 function refresh({moveFocus=false,fromHash=null}={}){
@@ -615,6 +617,12 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(groupEditor)renderSampleGroupEditor(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,go:dest=>{location.hash=dest;}});
   else if(route.kind==='group'&&groupLifecycle.has(route.id))renderSampleGroupLifecycle(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,from:route.from,workspaceLinks:(doc,host,view,id,overview)=>appendSampleGroupWorkspaceLinks(doc,host,groupWorkspace,view,id,overview)});
   else renderCommunity(target,result,{route,navigation:true,feedViews:true,
+    feedBrowse:route.kind==='feed'&&!feedTag?{
+      query:feedQueries[route.scope==='joined-groups'?'joined':'all'],
+      setQuery:value=>{if(picker.value===key)feedQueries[route.scope==='joined-groups'?'joined':'all']=value;},
+      isExpanded:id=>expandedFeedPosts.has(id),
+      setExpanded:(id,on)=>{if(picker.value===key){if(on)expandedFeedPosts.add(id);else expandedFeedPosts.delete(id);}}
+    }:null,
     homeInbox:route.kind==='home'&&inboxState.canArchive(key)?{
       unread:prefs?.messageAlerts===false?0:inboxState.dock(key).filter(row=>row.unread).length,
       launch:(tile,event)=>{
@@ -717,6 +725,7 @@ picker.addEventListener('change',()=>{
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
   returnPerson=undefined;inboxProfileReturn=null;
   friendQuery='';
+  feedQueries.all='';feedQueries.joined='';expandedFeedPosts.clear();
   returnEvent=null;returnPoll=null;lastPhoto=null;lastVideo=null;
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
     location.hash='#moderation';
