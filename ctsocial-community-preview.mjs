@@ -10,7 +10,7 @@ import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ct
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
 import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs?v=dating-20261215';
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-20261215';
-import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs';
+import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs';
 import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=contact-20261215';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=home-start-20261215';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-friends-20261215';
 
 const picker=document.getElementById('sample-view');
 const status=document.getElementById('sample-status');
@@ -402,7 +402,7 @@ let returnOrigin;
 let returnPerson;
 let friendQuery="",friendsScope="all";
 let groupQuery="",groupScope="all";
-const feedQueries={all:"",joined:""},feedComments={all:true,joined:true};
+const feedQueries={all:"",joined:"",friends:""},feedComments={all:true,joined:true,friends:true};
 let featuredSort='likes';
 // Fictional data only. A preview link copy never records or proves a social share.
 const featuredSampleShares=Object.freeze({'dc36a2ec-a6ad-40cf-a7ef-8d1def82b6ff':3});
@@ -656,13 +656,14 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(groupEditor)renderSampleGroupEditor(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,go:dest=>{location.hash=dest;}});
   else if(route.kind==='group'&&groupLifecycle.has(route.id))renderSampleGroupLifecycle(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,from:route.from,workspaceLinks:(doc,host,view,id,overview)=>appendSampleGroupWorkspaceLinks(doc,host,groupWorkspace,view,id,overview)});
   else renderCommunity(target,result,{route,navigation:true,feedViews:true,
+    friendPosts:route.kind==='feed'?posts=>safety.stillFriends(key,'sample-meadow')?sampleProfileTimeline('sample-meadow',posts):[]:null,
     featured:route.kind==='feed'?{sort:featuredSort,isPublic:previewPostIsPublic,
       setSort:value=>{if(picker.value===key)featuredSort=value;},sampleShares:id=>featuredSampleShares[id]??0}:null,
     feedBrowse:route.kind==='feed'&&!feedTag&&route.scope!=='featured'?{
-      query:feedQueries[route.scope==='joined-groups'?'joined':'all'],
-      setQuery:value=>{if(picker.value===key)feedQueries[route.scope==='joined-groups'?'joined':'all']=value;},
-      showComments:()=>feedComments[route.scope==='joined-groups'?'joined':'all'],
-      setShowComments:value=>{if(picker.value===key)feedComments[route.scope==='joined-groups'?'joined':'all']=value;},
+      query:feedQueries[route.scope==='joined-groups'?'joined':route.scope==='friends'?'friends':'all'],
+      setQuery:value=>{if(picker.value===key)feedQueries[route.scope==='joined-groups'?'joined':route.scope==='friends'?'friends':'all']=value;},
+      showComments:()=>feedComments[route.scope==='joined-groups'?'joined':route.scope==='friends'?'friends':'all'],
+      setShowComments:value=>{if(picker.value===key)feedComments[route.scope==='joined-groups'?'joined':route.scope==='friends'?'friends':'all']=value;},
       isExpanded:id=>expandedFeedPosts.has(id),
       setExpanded:(id,on)=>{if(picker.value===key){if(on)expandedFeedPosts.add(id);else expandedFeedPosts.delete(id);}}
     }:null,
@@ -787,7 +788,7 @@ picker.addEventListener('change',()=>{
   returnPerson=undefined;inboxProfileReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
-  feedQueries.all='';feedQueries.joined='';feedComments.all=true;feedComments.joined=true;featuredSort='likes';expandedFeedPosts.clear();
+  feedQueries.all='';feedQueries.joined='';feedQueries.friends='';feedComments.all=true;feedComments.joined=true;feedComments.friends=true;featuredSort='likes';expandedFeedPosts.clear();
   returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';lastPhoto=null;lastVideo=null;
   for(const profile of Object.values(mediaBrowse))profile.query='';
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
