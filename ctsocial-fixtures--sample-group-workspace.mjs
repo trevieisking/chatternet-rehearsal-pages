@@ -1,4 +1,4 @@
-import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs';
+import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
