@@ -263,7 +263,7 @@ function marketSaleSummary(row){
   if(row.delivery)summary.push('Delivery: '+marketDeliveries[row.delivery]);
   return summary;
 }
-export function renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing=()=>null}){
+export function renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing=()=>null,returnId=null}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(text,href)=>Object.assign(make('a',text),{href,className:'community-back'});
@@ -759,7 +759,9 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(!items.length)list.append(make('p',route.mine?'You have no listings in this preview.':route.saved?'No saved listings yet.':'No listings match your search.'));
       for(const row of items){
         const card=make('article');card.className='card';
-        const name=make('h3');name.append(link(row.name,'#listing='+row.id+(route.saved?'&from=saved':'')));
+        const name=make('h3'),open=link(row.name,'#listing='+row.id+(route.saved?'&from=saved':''));
+        if(row.id===returnId)open.dataset.marketReturn='';
+        name.append(open);
         const change=saveButton(row,(saved,button)=>{
           if(route.saved){draw();tab.querySelector('[aria-current]')?.focus();return;}
           button.textContent=saved?'Remove from saved':'Save listing';
@@ -776,9 +778,17 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     }
     function update(){if(!route.mine&&!route.shop&&!route.saved)state.setFilter(view,{query:box.value.slice(0,100),category:category.value});draw();}
     box.maxLength=100;box.oninput=category.onchange=section.onchange=update;
-    if(!route.saved&&!route.mine)page.append(box,category);
-    if(design?.sections.length)page.append(section);
+    if(!route.saved&&!route.mine){
+      const filters=make('div');filters.className='profile-builder-field';
+      filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter listings');
+      const clear=Object.assign(make('button','Clear listing filters'),{type:'button'});
+      clear.onclick=()=>{box.value='';category.value='';section.value='';update();box.focus();};
+      filters.append(box,category);
+      if(design?.sections.length)filters.append(section);
+      filters.append(clear);page.append(filters);
+    }
     page.append(status,count,list);draw();
   }
   target.replaceChildren(page);
+  return page.querySelector('[data-market-return]');
 }
