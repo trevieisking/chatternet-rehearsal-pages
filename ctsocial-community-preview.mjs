@@ -24,7 +24,7 @@ import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notices-20261215';
-import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs';
+import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=inbox-20261215';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-20261215';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-20261215';
