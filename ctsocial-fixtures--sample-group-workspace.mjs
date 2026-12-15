@@ -6,6 +6,11 @@ import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.m
 const groupWorkspaceLabels={feed:'Group Feed',members:'Members',events:'Events',polls:'Polls',quizzes:'Quizzes',media:'Media',messages:'Messages',settings:'Group page settings'};
 const groupCoreTabs=['feed','members','events','polls','quizzes','media','messages'];
 const groupOptionalTabs=groupCoreTabs.slice(2);
+const groupMenuStarters=new Map([
+  ['community',{label:'Community',order:groupCoreTabs}],
+  ['activities',{label:'Activities first',order:['feed','events','polls','quizzes','members','media','messages']}],
+  ['media',{label:'Media first',order:['feed','media','members','messages','events','polls','quizzes']}]
+]);
 const groupLayouts={classic:'Classic',compact:'Compact',feature:'Feature header',cards:'Card tabs',minimal:'Minimal'};
 const groupMenuOptions={topLeft:'Top · left',topCenter:'Top · centre',topRight:'Top · right',sideLeft:'Left-hand side',sideRight:'Right-hand side'};
 const groupTemplateMenus={
@@ -357,7 +362,20 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       const key='custom-'+(++draft.highestCustom);
       draft.custom.push({key,label:'',body:''});draft.tabOrder.push(key);drawTabs();list.querySelector('#group-title-'+key)?.focus();
     });
-    form.append(make('h4','Tab order'),make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,add,live);
+    const starter=Object.assign(make('select'),{id:'group-menu-starter'});
+    starter.append(Object.assign(make('option','Choose a template'),{value:''}));
+    for(const [key,{label}] of groupMenuStarters)starter.append(Object.assign(make('option',label),{value:key}));
+    const applyStarter=action('Apply to draft menu',()=>{
+      const choice=groupMenuStarters.get(starter.value);if(!choice)return;
+      let index=0;
+      draft.tabOrder=draft.tabOrder.map(key=>groupCoreTabs.includes(key)?choice.order[index++]:key);
+      dragging=null;drawTabs();live.textContent=choice.label+' applied to your draft. Save group page settings to keep it.';
+    });
+    applyStarter.disabled=true;
+    starter.onchange=()=>{applyStarter.disabled=!groupMenuStarters.has(starter.value);};
+    form.append(make('h4','Tab order'),Object.assign(make('label','Menu template'),{htmlFor:starter.id}),starter,applyStarter,
+      make('p','Templates reorder the built-in pages only. Custom pages stay where you put them, and hidden pages stay off.'),
+      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,add,live);
     function tabName(key){return groupWorkspaceLabels[key]??(draft.custom.find(row=>row.key===key)?.label||'New custom page');}
     function renderVisual(){
       const readable=groupSafeTheme(draft.theme);
