@@ -269,7 +269,7 @@ export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overvie
   }
   target.append(nav);return nav;
 }
-export function renderSampleGroupWorkspace(target,state,groups,view,route,currentView){
+export function renderSampleGroupWorkspace(target,state,groups,view,route,currentView,groupQuery=''){
   stopSampleGroupMedia(target);
   const doc=target.ownerDocument,make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const page=make('section');page.className='card';
@@ -290,7 +290,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
   appendSampleGroupWorkspaceLinks(doc,page,state,view,id);
   const status=make('p');status.setAttribute('role','status');
   const main=make('div');main.className='group-builder-content';page.append(status,main,groupLink);
-  const redraw=()=>renderSampleGroupWorkspace(target,state,groups,view,route,currentView);
+  const redraw=()=>renderSampleGroupWorkspace(target,state,groups,view,route,currentView,groupQuery);
   function formFor(){
     const form=make('form');form.className='profile-builder-field';main.append(form);return form;
   }
@@ -535,10 +535,36 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       };
     }else main.append(make('p','Only this group’s owner can post here right now.'));
     const posts=state.groupFeed(view,id).filter(item=>!sharedPost||item.id===sharedPost);
+    const searchable=[];
+    let refreshSearch=()=>{};
+    if(!sharedPost){
+      const search=make('div');search.className='profile-builder-field';
+      const input=field(search,'Search this group’s posts','group-post-search','search',100);
+      input.value=groupQuery;
+      const result=make('p');result.setAttribute('role','status');
+      const clear=action('Clear group post search',()=>{input.value='';refreshSearch();input.focus();});
+      refreshSearch=(userEdited=true)=>{
+        if(userEdited&&!open())return;
+        const query=input.value.trim().toLowerCase();
+        if(userEdited&&input.value!==groupQuery)stopSampleGroupMedia(target);
+        groupQuery=input.value;
+        let count=0;
+        for(const [card,body] of searchable){
+          card.hidden=Boolean(query)&&!body.includes(query);
+          if(!card.hidden)count++;
+        }
+        clear.disabled=!input.value;
+        result.textContent=query?(count===0?'No matching posts in this group.':count===1?'1 matching post.':count+' matching posts.'):'';
+      };
+      input.oninput=()=>refreshSearch();
+      search.append(clear,result);
+      main.prepend(search);
+    }
     if(!posts.length)main.append(make('p','No group posts yet.'));
     for(const item of posts){
       const article=make('article');article.className='card';
       if(item.pinned)article.append(make('strong','Pinned announcement'));
+      searchable.push([article,item.text.toLowerCase()]);
       if(item.text)article.append(make('p',item.text));
       if(item.image){const img=make('img');img.src=item.image.src;img.alt=item.image.alt;img.className='sample-post-picture';article.append(img);}
       const control=mediaControl(item,'feed');if(control)article.append(control);
@@ -577,6 +603,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       article.append(comments);
       main.append(article);
     }
+    refreshSearch(false);
   }else if(tab==='events'){
     const eventRoute=route.event?{kind:'event',id:route.event}:{kind:'events'};
     renderSampleEvents(main,state.eventsFor(id),state.eventResult(view,id),eventRoute,{
