@@ -23,7 +23,7 @@ import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fix
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=events-20261215';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
-import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs';
+import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notices-20261215';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-20261215';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
@@ -190,18 +190,26 @@ const getRequestAlerts=view=>sampleFriendRequestAlerts(view,safety,id=>sampleSet
 const getSampleActivity=view=>[...getRequestAlerts(view),...groupAlerts.list(view)];
 const alertPanel=tools.querySelector('[data-sample-notifications]');
 const bellTrigger=tools.querySelector('summary[aria-label="Notifications"]');
-function refreshNotices(view=picker.value){
+function refreshNotices(view=picker.value,feedback=''){
   const prefs=sampleSettings.read(view)??{};
   const data=notices.list(view,inboxState.list(view,{all:true}),prefs,getSampleActivity(view));
   renderSampleNotifications(alertPanel,data,{
+    feedback,
     openInbox:()=>{
       rememberInboxScroll();
       enterSampleInbox(bellTrigger);
     },
     markRead:id=>{
       if(picker.value===view&&notices.markRead(view,id,prefs,getSampleActivity(view))){
-        refreshNotices(view);
-        (alertPanel.querySelector('button')??bellTrigger).focus({preventScroll:true});
+        refreshNotices(view,'Activity marked as read.');
+        (alertPanel.querySelector('[data-sample-mark-read]')??alertPanel.querySelector('a[href="#inbox"]')??bellTrigger).focus({preventScroll:true});
+      }
+    },
+    markActivityRead:()=>{
+      if(picker.value!==view)return;
+      if(notices.markActivityRead(view,prefs,getSampleActivity(view))){
+        refreshNotices(view,'Community activity marked as read. Your Inbox was not changed.');
+        (alertPanel.querySelector('a[href="#inbox"]')??bellTrigger).focus({preventScroll:true});
       }
     }
   });
