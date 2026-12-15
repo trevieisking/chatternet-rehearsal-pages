@@ -1,0 +1,729 @@
+import {makeSampleGroupAlerts,appendSampleGroupMute} from './ctsocial-fixtures--sample-group-alerts.mjs';
+import {mountSampleVideoUpload} from './ctsocial-fixtures--sample-video-upload.mjs';
+import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs';
+import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
+import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs';
+import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs';
+import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs';
+import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs';
+import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
+import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
+import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs';
+import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs';
+import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs';
+import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs';
+import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs';
+import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
+import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
+import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
+import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs';
+import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs';
+import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs';
+import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs';
+import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs';
+import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs';
+import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
+import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs';
+import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs';
+import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs';
+import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
+import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs';
+import views from './ctsocial-fixtures--shared-community.mjs';
+import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
+import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs';
+
+const picker=document.getElementById('sample-view');
+const status=document.getElementById('sample-status');
+const target=document.getElementById('community');
+const header=document.querySelector('.brandbar');
+const syncHeaderHeight=()=>document.documentElement.style.setProperty('--community-header-height',Math.ceil(header.getBoundingClientRect().height)+'px');
+syncHeaderHeight();
+if(typeof ResizeObserver==='function'){
+  const headerSizeObserver=new ResizeObserver(syncHeaderHeight);
+  headerSizeObserver.observe(header);
+}else{
+  window.addEventListener('resize',syncHeaderHeight,{passive:true});
+}
+const tools=document.querySelector('.community-tools');
+document.addEventListener('keydown',event=>{
+  const open=tools.querySelector('details[open]');
+  if(event.key!=='Escape'||!open)return;
+  open.open=false;
+  open.querySelector('summary').focus();
+});
+document.addEventListener('click',event=>{
+  if(!event.composedPath().includes(tools)){
+    const open=tools.querySelector('details[open]');
+    if(open)open.open=false;
+  }
+});
+const explanation={
+  owner:'Simulated owner: includes the owner’s own private draft.',
+  member:'Simulated active member: includes the private group, not the owner’s private draft.',
+  pending:'Simulated pending applicant: private group content is hidden.',
+  blocked:'Simulated group block: the public feed is still available.',
+  signedOut:'Simulated signed out: no group or post content is shown.',
+  moderator:'Simulated moderator: manage fictional accounts and review sample reports.'
+};
+const viewerKey='chatternet-fictional-view';
+try{
+  const saved=sessionStorage.getItem(viewerKey);
+  if(Object.hasOwn(views,saved))picker.value=saved;
+}catch{}
+let inboxResumeHash='',backgroundHash=null,inboxLastRoute=null,inboxScroll=null,inboxProfileReturn=null;
+const inboxEntry=tools.querySelector('a[href="#inbox"]');
+const messagesTrigger=tools.querySelector('summary[aria-label="Messages"]');
+let inboxLaunchFocus=messagesTrigger;
+const rememberInboxScroll=()=>{inboxScroll={left:window.scrollX,top:window.scrollY};};
+messagesTrigger.addEventListener('pointerdown',rememberInboxScroll);
+messagesTrigger.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')rememberInboxScroll();});
+const safety=makeSampleSafety({visible:(viewer,id)=>id!=='sample-meadow'||viewer==='sample-meadow'||sampleSettings.read('owner')?.profileAudience==='Public'});
+const adminControls=makeSampleAdminControls();
+const gate=(store,rules)=>gateSampleMutations(store,adminControls,rules);
+const inboxState=gate(makeSampleInbox(safety),{reply:['messaging'],editReply:['messaging'],setReaction:['messaging'],addSamplePhoto:['messaging','media'],setDraftPhoto:{keys:['messaging','media'],recheck:3}});
+const sampleInbox=mountSampleInbox(document,()=>{
+  history.replaceState(null,'',inboxResumeHash||'#feed');
+  refresh({moveFocus:true});
+},inboxState);
+window.addEventListener('pagehide',sampleInbox.cancelMedia);
+window.addEventListener('pagehide',()=>stopSampleGroupMedia(target));
+function enterSampleInbox(launcher=messagesTrigger){
+  inboxLaunchFocus=launcher;
+  inboxResumeHash=location.hash;
+  if(!inboxScroll)rememberInboxScroll();
+  const open=tools.querySelector('details[open]');
+  if(open)open.open=false;
+  messengerDock.open=false;
+}
+inboxEntry.addEventListener('click',()=>enterSampleInbox());
+const messengerDock=document.createElement('details');
+messengerDock.className='sample-messenger-dock';messengerDock.hidden=true;
+const messengerTrigger=Object.assign(document.createElement('summary'),{title:'Open sample Messenger'});
+const messengerIcon=Object.assign(document.createElement('span'),{className:'sample-messenger-icon'});
+messengerIcon.setAttribute('aria-hidden','true');
+const messengerLabel=Object.assign(document.createElement('span'),{textContent:'Messenger'});
+messengerTrigger.append(messengerIcon,messengerLabel);
+const messengerPanel=document.createElement('section');messengerPanel.setAttribute('aria-label','Messenger conversations');
+messengerDock.append(messengerTrigger,messengerPanel);document.body.append(messengerDock);
+messengerDock.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&messengerDock.open){event.preventDefault();messengerDock.open=false;messengerTrigger.focus();}
+});
+let dockView=null;
+function refreshMessenger(view,ownName){
+  if(dockView!==view){messengerDock.open=false;dockView=view;}
+  messengerPanel.replaceChildren();
+  messengerDock.hidden=!inboxState.canArchive(view);
+  if(messengerDock.hidden)return;
+  const make=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
+  const entries=inboxState.dock(view);
+  const total=entries.filter(row=>row.unread).length;
+  messengerLabel.textContent='Messenger';
+  messengerTrigger.setAttribute('aria-label',total?'Messenger · '+total+' unread':'Messenger');
+  let badge=messengerTrigger.querySelector('.sample-messenger-count');
+  if(!badge){badge=document.createElement('span');badge.className='sample-messenger-count';badge.setAttribute('aria-hidden','true');messengerTrigger.append(badge);}
+  badge.textContent=String(total);badge.hidden=!total;
+  messengerPanel.append(make('h2','Friends and conversations'));
+  if(!entries.length)messengerPanel.append(make('p','No active conversations in this sample view.'));
+  const nav=make('nav');nav.setAttribute('aria-label','Messenger folders');
+  const open=(label,href)=>{
+    const a=Object.assign(make('a',label),{href,className:'community-back'});
+    a.addEventListener('click',event=>{
+      if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(picker.value!==view){event.preventDefault();return;}
+      rememberInboxScroll();enterSampleInbox(messengerTrigger);
+    });
+    return a;
+  };
+  for(const [label,href] of [['Open Inbox','#inbox'],['Open Outbox','#outbox']])nav.append(open(label,href));
+  const list=make('ul');
+  for(const row of entries){
+    const li=make('li'),a=open('', '#inbox='+row.id),profile=sampleProfile(view,row.peerId);
+    const title=view==='member'?ownName:row.title;
+    a.setAttribute('aria-label',title+' · '+row.context);
+    if(profile)a.append(sampleAvatar(document,profile,false,sampleAppearance.read(view,profile.id)?.avatar));
+    const info=make('span');info.append(make('strong',title),make('small',row.context+' · '+(row.friend?'Friend':'Conversation')+(row.unread?' · Unread':'')));
+    a.append(info);li.append(a);list.append(li);
+  }
+  messengerPanel.append(list,nav);
+}
+const sampleSettings=makeSampleSettings({isFriend:view=>view==='member'&&safety.stillFriends('owner','sample-robin-art'),isSubscriber:view=>view==='pending'});
+const profileBuilder=makeSampleProfileBuilder(sampleSettings);
+const canReadPublished=(view,id)=>sampleSettings.mayReadPublication(view,id)&&safety.canOpenProfile(view,id);
+const sampleAppearance=makeSampleProfileAppearance((view,id)=>sampleSettings.mayOpenProfile(view,id)&&canReadPublished(view,id));
+const sampleApproval=makeSampleApprovalQueue();
+const groupLifecycle=gate(makeSampleGroupLifecycle((view,author)=>author!=='owner'||canReadPublished(view,'sample-meadow')),{saveGroup:['groups'],canCreate:['groups']});
+const groupWorkspace=makeSampleGroupWorkspace(groupLifecycle,(view,author)=>author!=='owner'||canReadPublished(view,'sample-meadow'),adminControls);
+const sampleDating=gate(makeSampleDating(sampleApproval),{suggest:['dating'],enable:['dating'],submitProfile:['dating'],save:['dating'],choose:{keys:['dating'],deny:null,applies:(_result,_id,action)=>['like','pass'].includes(action)},saveStarter:['dating','messaging']});
+const sampleMarket=gate(makeSampleMarket(sampleApproval,(view,seller)=>seller!=='owner'||canReadPublished(view,'sample-meadow')),{store:{keys:['market'],deny:null},submit:['market'],canSubmit:['market'],saveShop:['market'],lifecycle:{keys:['market'],applies:(_result,_id,action)=>action==='restore'}});
+const sampleReports=makeSampleReports();
+const postingActions=gate(makeSampleInteractions(views,()=>new Date(),canReadPublished,sampleSettings.mayReadPostAudience),{publish:{keys:['posting'],deny:null},reply:['posting'],editPost:['posting'],editReply:['posting'],restorePost:['posting'],restoreReply:['posting']});
+const sampleActions=gate(postingActions, {publish:{keys:['media'],deny:null,applies:(_text,_audience,image)=>Boolean(image)},reply:{keys:['media'],applies:(_id,_text,image)=>Boolean(image)}});
+const currentSampleFeed=view=>groupWorkspace.extendFeed(view,groupLifecycle.extendFeed(view,sampleActions.snapshot(view)));
+const savedPosts=makeSampleSavedPosts(currentSampleFeed);
+const sampleEvents=gate(makeSampleEvents(sampleMemberships,()=>new Date(),(view,host)=>host!=='owner'||canReadPublished(view,'sample-meadow')),{create:{keys:['events'],deny:null},update:{keys:['events'],deny:null},canHost:['events']});
+const samplePolls=makeSamplePolls(sampleMemberships);
+const communityQuestions=makeSampleQuestionnaires({
+  canUse:(view,scope)=>scope==='site'&&Object.hasOwn(views,view)&&views[view]?.state==='ready',
+  canCreate:view=>['owner','member'].includes(view)&&adminControls.allowed(view,'activities'),
+  canSeeAuthor:(view,author)=>author!=='owner'||canReadPublished(view,'sample-meadow')
+});
+const sampleBlogs=gate(makeSampleBlogs({canReadAuthor:canReadPublished}),{publish:{keys:['posting'],deny:null},save:{keys:['media'],applies:values=>Boolean(values?.images?.length)}});
+const sampleMusicVideos=gate(makeSampleMusicVideos(),{add:{keys:['media'],deny:null,recheck:4}});
+const sampleMusic=gate(makeSampleMusic(),{add:{keys:['media'],deny:null,recheck:4}});
+const sampleMedia=gate(makeSampleMedia({blogs:sampleBlogs,canReadAuthor:canReadPublished}),{canAdd:['media'],add:{keys:['media'],deny:null,recheck:4}});
+const sampleVideos=gate(makeSampleVideos({canReadAuthor:canReadPublished}),{addLocal:{keys:['media'],deny:null,recheck:4}});
+let lastPhoto=null,lastVideo=null;
+let returnEvent=null,returnPoll=null;
+const rememberPoll=id=>{returnPoll=id;};
+const notices=makeSampleNotifications();
+const groupAlerts=makeSampleGroupAlerts((view,id)=>{
+  const feed=sampleActions.snapshot(view);
+  return feed.state==='ready'&&sampleMemberships(view).has(id)&&feed.groups.some(group=>group.id===id);
+});
+const friendRequestScope=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+const getRequestAlerts=view=>sampleFriendRequestAlerts(view,safety,id=>sampleSettings.mayOpenProfile(view,id)&&safety.canOpenProfile(view,id),friendRequestScope);
+const getSampleActivity=view=>[...getRequestAlerts(view),...groupAlerts.list(view)];
+const alertPanel=tools.querySelector('[data-sample-notifications]');
+const bellTrigger=tools.querySelector('summary[aria-label="Notifications"]');
+function refreshNotices(view=picker.value){
+  const prefs=sampleSettings.read(view)??{};
+  const data=notices.list(view,inboxState.list(view,{all:true}),prefs,getSampleActivity(view));
+  renderSampleNotifications(alertPanel,data,{
+    openInbox:()=>{
+      rememberInboxScroll();
+      enterSampleInbox(bellTrigger);
+    },
+    markRead:id=>{
+      if(picker.value===view&&notices.markRead(view,id,prefs,getSampleActivity(view))){
+        refreshNotices(view);
+        (alertPanel.querySelector('button')??bellTrigger).focus({preventScroll:true});
+      }
+    }
+  });
+}
+bellTrigger.closest('details').addEventListener('toggle',event=>{
+  if(event.currentTarget.open)refreshNotices();
+});
+
+const settingsShortcut=tools.querySelector('a[href="#settings"]');
+const actionMessage=document.createElement('p');
+actionMessage.className='status';
+actionMessage.setAttribute('role','status');
+const feedUndo=document.createElement('div');
+target.before(actionMessage,feedUndo);
+let draftText='',draftAudience='Public',draftPostMembers=[],draftAudienceChanged=false;
+let draftPostPicture=null;
+const replyDrafts=new Map(),replyPictures=new Map();
+const button=(text,attrs={})=>Object.assign(document.createElement('button'),{type:'button',textContent:text,...attrs});
+function finishAction(message,id,control){
+  actionMessage.textContent=message;
+  refresh();
+  if(id){
+    const card=[...target.querySelectorAll('[data-sample-post-id]')].find(el=>el.dataset.samplePostId===id);
+    if(control)card?.querySelector(control)?.focus();
+    else if(card){
+      card.tabIndex=-1;
+      card.focus();
+    }
+  }
+}
+function sampleBookmark(post,view,onSavedPage,selected){
+  const save=button(onSavedPage?'Remove from Saved':'Save for later',{className:'community-back'});
+  save.dataset.previewBookmark='';
+  if(!onSavedPage)save.setAttribute('aria-pressed',String(selected));
+  save.onclick=()=>{
+    if(picker.value!==view||!target.contains(save))return;
+    const outcome=savedPosts.toggle(view,post.id);
+    if(!outcome){finishAction('This post is no longer available.');return;}
+    if(onSavedPage){
+      finishAction('Removed from Saved.');
+      (target.querySelector('[data-preview-bookmark]')??target.querySelector('h2[tabindex]'))?.focus();
+    }else finishAction(outcome==='saved'?'Saved for later. Only you can see your list.':'Removed from Saved.',post.id,'[data-preview-bookmark]');
+  };
+  return save;
+}
+function sampleComposer(){
+  const form=document.createElement('form');
+  form.className='card composer';
+  form.setAttribute('aria-label','Create a sample post');
+  const title=document.createElement('h3');
+  title.textContent='Write a post';
+  const note=document.createElement('p');
+  note.textContent='Preview only. Nothing is sent, and refreshing clears your changes.';
+  const audienceLabel=document.createElement('label');
+  audienceLabel.textContent='Who can see it?';
+  audienceLabel.htmlFor='sample-audience';
+  const audience=document.createElement('select');
+  audience.id='sample-audience';
+  appendSampleProfileAudiences(audience);
+  audience.value=draftAudience;
+  const selected=document.createElement('div');
+  function drawMembers(){
+    selected.hidden=draftAudience!=='Selected';
+    selected.replaceChildren(renderSampleChosenProfiles(document,draftPostMembers,next=>{draftPostMembers=next;draftAudienceChanged=true;},'compose-post-chosen'));
+  }
+  drawMembers();
+  audience.addEventListener('change',()=>{draftAudience=audience.value;draftAudienceChanged=true;drawMembers();});
+  const label=document.createElement('label');
+  label.textContent='What’s on your mind?';
+  label.htmlFor='sample-new-post';
+  const text=document.createElement('textarea');
+  text.id='sample-new-post';
+  text.rows=3;
+  text.maxLength=1000;
+  text.value=draftText;
+  text.addEventListener('input',()=>{draftText=text.value;});
+  const submit=button('Post to preview',{type:'submit',className:'primary'});
+  const picture=samplePostPictureField(document,{kind:'post',get:()=>draftPostPicture,set:image=>{draftPostPicture=image;},isCurrent:()=>picker.value==='owner'});
+  form.append(title,note,audienceLabel,audience,selected,label,text,picture.root,submit);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!adminControls.allowed(picker.value,'posting')){actionMessage.textContent='Posting is restricted for this sample account.';return;}
+    if(!picture.report())return;
+    const id=sampleActions.publish(picker.value,text.value,audience.value,draftPostPicture,draftPostMembers);
+    if(!id){actionMessage.textContent='Enter a message or add a picture, or refresh if the preview is full.';text.focus();return;}
+    draftText='';picture.clear();
+    const prefs=sampleSettings.read(picker.value);
+    draftAudience=prefs?.postAudience??'Public';draftPostMembers=prefs?.postSelected??[];draftAudienceChanged=false;
+    finishAction('Sample post added: '+sampleProfileAudienceLabel(audience.value)+'.',id);
+  });
+  return form;
+}
+function sampleAuthorControls(post,comment=null){
+  if(picker.value!=='owner'||(comment?!/^sample-local-reply-[1-9][0-9]*$/.test(comment.id):!sampleActions.mayManagePost('owner',post.id)))return null;
+  const label=comment?'comment':'post',id=post.id;
+  const box=document.createElement('details');
+  const summary=document.createElement('summary');summary.textContent=comment?'Manage comment':'Manage post';box.append(summary);
+  const edit=button('Edit '+label),remove=button('Remove '+label);
+  const panel=document.createElement('div');box.append(edit,remove,panel);
+  const here=()=>picker.value==='owner'&&target.contains(box);
+  edit.onclick=()=>{
+    if(!here())return;
+    const form=document.createElement('form'),input=document.createElement('textarea');
+    input.rows=3;input.maxLength=comment?500:1000;input.value=(comment??post).text;
+    input.setAttribute('aria-label','Edit sample '+label+' text');
+    const save=button('Save '+label+' edit',{type:'submit'}),cancel=button('Cancel edit');
+    cancel.onclick=()=>{panel.replaceChildren();edit.focus();};
+    form.append(input,save,cancel);panel.replaceChildren(form);input.focus();
+    form.onsubmit=e=>{
+      e.preventDefault();if(!here()||!panel.contains(form))return;
+      const did=comment?sampleActions.editReply('owner',id,comment.id,input.value):sampleActions.editPost('owner',id,input.value);
+      if(!did){actionMessage.textContent='Enter valid text or keep an existing photo.';return;}
+      finishAction('Sample '+label+' edited. Its audience stayed the same.',id);
+    };
+  };
+  remove.onclick=()=>{
+    if(!here())return;
+    const prompt=Object.assign(document.createElement('p'),{textContent:'Remove this sample '+label+'? You can undo it immediately.'});
+    const confirm=button('Confirm '+label+' removal'),cancel=button('Keep '+label);
+    cancel.onclick=()=>{panel.replaceChildren();remove.focus();};
+    panel.replaceChildren(prompt,confirm,cancel);confirm.focus();
+    confirm.onclick=()=>{
+      if(!here()||!panel.contains(confirm))return;
+      const removed=comment?sampleActions.removeReply('owner',id,comment.id):sampleActions.removePost('owner',id);
+      if(!removed)return;
+      finishAction('Sample '+label+' removed.',comment?id:null);
+      const undo=button('Undo '+label+' removal');
+      feedUndo.replaceChildren(undo);
+      undo.onclick=()=>{
+        if(!feedUndo.contains(undo)||picker.value!=='owner')return;
+        const restored=comment?sampleActions.restoreReply('owner',id,comment.id):sampleActions.restorePost('owner',id);
+        feedUndo.replaceChildren();
+        if(restored)finishAction('Sample '+label+' restored with its original audience.',id);
+      };
+      undo.focus();
+    };
+  };
+  return box;
+}
+function samplePostActions(post){
+  const section=document.createElement('div');
+  const like=button('Like');
+  like.setAttribute('aria-pressed',String(sampleActions.liked(post.id)));
+  like.dataset.previewLike='';
+  like.addEventListener('click',()=>{
+    if(sampleActions.toggleLike(picker.value,post.id)){
+      finishAction(sampleActions.liked(post.id)?'Liked in this preview.':'Like removed in this preview.',post.id,'[data-preview-like]');
+    }
+  });
+  const details=document.createElement('details');
+  const summary=document.createElement('summary');
+  summary.textContent='Comment';
+  details.append(summary);
+  const form=document.createElement('form');
+  const input=document.createElement('textarea');
+  input.maxLength=500;input.rows=2;
+  input.setAttribute('aria-label','Write a sample comment');
+  input.value=replyDrafts.get(post.id)??'';
+  input.addEventListener('input',()=>{replyDrafts.set(post.id,input.value);});
+  const submit=button('Post comment',{type:'submit'});
+  const cancel=button('Cancel');
+  form.setAttribute('aria-label','Write a sample comment');
+  const picture=samplePostPictureField(document,{kind:'comment',get:()=>replyPictures.get(post.id)??null,set:image=>{if(image)replyPictures.set(post.id,image);else replyPictures.delete(post.id);},isCurrent:()=>picker.value==='owner'});
+  cancel.addEventListener('click',()=>{details.open=false;replyDrafts.delete(post.id);picture.clear();input.value='';summary.focus();});
+  form.append(input,picture.root,submit,cancel);details.append(form);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!adminControls.allowed(picker.value,'posting')){actionMessage.textContent='Commenting is restricted for this sample account.';return;}
+    if(!picture.report())return;
+    if(!sampleActions.reply(picker.value,post.id,input.value,replyPictures.get(post.id)??null)){actionMessage.textContent='Enter a comment or add a picture, or refresh if this preview thread is full.';input.focus();return;}
+    replyDrafts.delete(post.id);picture.clear();
+    finishAction('Sample comment added.',post.id,'summary');
+  });
+  section.append(like,details);
+  const managing=sampleAuthorControls(post);if(managing)section.append(managing);
+  return section;
+}
+let returnOrigin;
+let returnPerson;
+let friendQuery="";
+let welcomeIntent=sampleWelcomeIntent('#feed');
+let sampleUploadPanel=null;
+function refresh({moveFocus=false,fromHash=null}={}){
+  sampleUploadPanel?.stop();
+  const key=picker.value==='moderator'||Object.hasOwn(views,picker.value)?picker.value:'signedOut';
+  const prefs=sampleSettings.read(key);
+  const ownName=sampleSettings.displayName();
+  refreshMessenger(key,ownName);
+  target.style.fontSize=prefs?.largeText?'1.125rem':'';
+  settingsShortcut.hidden=key!=='owner';
+  const signedOut=key==='signedOut';
+  tools.hidden=signedOut;
+  if(signedOut){
+    sampleUploadPanel?.dispose();sampleUploadPanel=null;
+    if(location.hash!=='#welcome'&&location.hash!=='#signup-preview')welcomeIntent=sampleWelcomeIntent(location.hash);
+    sampleInbox.dismiss();
+    inboxLastRoute=null;inboxScroll=null;backgroundHash=null;
+    stopSampleVideos(target);stopSampleMusic(target);stopSampleMusicVideo(target);stopSampleGroupMedia(target);
+    const heading=renderSampleWelcome(target,{signedOut:true,intent:welcomeIntent,continueAsMember:()=>{
+      if(picker.value!=='signedOut')return;
+      picker.value='member';
+      picker.dispatchEvent(new Event('change',{bubbles:true}));
+    }});
+    for(const anchor of document.querySelectorAll('#community-nav a')){
+      if(anchor.hash==='#welcome'){anchor.hidden=false;anchor.setAttribute('aria-current','page');}
+      else{
+        if(['#moderation','#admin','#profile'].includes(anchor.hash))anchor.hidden=true;
+        anchor.removeAttribute('aria-current');
+      }
+    }
+    status.textContent=explanation[key];
+    if(moveFocus)heading.focus();
+    return;
+  }
+  const inboxRoute=sampleInboxRoute(location.hash);
+  stopSampleGroupMedia(target);
+  const hash=inboxRoute?inboxResumeHash:location.hash;
+  const wasInInbox=sampleInbox.dialog.open;
+  if(!inboxRoute&&wasInInbox){
+    sampleInbox.dismiss();
+    inboxLastRoute=null;
+    if(backgroundHash===hash||(!backgroundHash&&hash==='#feed')){
+      (inboxLaunchFocus.isConnected?inboxLaunchFocus:messagesTrigger).focus({preventScroll:true});
+      if(inboxScroll)window.scrollTo({...inboxScroll,behavior:'instant'});
+      inboxScroll=null;
+      return;
+    }
+  }
+  const renderInbox=()=>{
+    sampleInbox.render(inboxRoute,key,{restored:inboxLastRoute?.kind==='thread',ownerName:ownName,clock:sampleSettings.read(key)?.clock??'24',canAttachPhoto:adminControls.allowed(key,'media'),canReply:adminControls.allowed(key,'messaging'),onArchive:()=>refreshNotices(key),profileLink:(doc,view,id)=>{
+      const profileId=inboxState.profileForThread(view,id);
+      if(!profileId||!sampleSettings.mayOpenProfile(view,profileId))return null;
+      const link=Object.assign(doc.createElement('a'),{href:'#profile='+profileId,textContent:'View profile',className:'community-back'});
+      link.addEventListener('click',event=>{
+        if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+        const current=sampleInboxRoute(location.hash);
+        if(picker.value!==view||current?.id!==id||inboxState.profileForThread(view,id)!==profileId||!sampleSettings.mayOpenProfile(view,profileId)){
+          event.preventDefault();return;
+        }
+        inboxProfileReturn={view,profileId,id,threadHash:location.hash};
+      });
+      return link;
+    }});
+    inboxLastRoute=inboxRoute;
+    refreshMessenger(key,ownName);refreshNotices(key);
+  };
+  if(inboxRoute&&backgroundHash!==null){renderInbox();return;}
+  sampleUploadPanel?.dispose();sampleUploadPanel=null;
+  stopSampleVideos(target);
+  stopSampleMusic(target);
+  stopSampleMusicVideo(target);
+  backgroundHash=hash;
+  const inSettings=hash==='#settings';
+  const inProfileBuilder=hash==='#profile-builder';
+  const inWelcome=hash==='#welcome';
+  const reportsRoute=sampleReportsRoute(hash);
+  const marketRoute=sampleMarketRoute(hash);
+  const datingRoute=sampleDatingRoute(hash);
+  const sharedPost=previewSharedPost(hash);
+  const groupEditor=sampleGroupEditorRoute(hash);
+  const groupWorkspaceRoute=sampleGroupWorkspaceRoute(hash);
+  const inRestrictions=hash==='#admin-restrictions';
+  const inAdmin=hash==='#admin'||inRestrictions;
+  const inApprovals=hash==='#approval-queue';
+  const inModeration=hash==='#moderation'||inApprovals;
+  const person=peopleRoute(hash);
+  if(inboxProfileReturn&&(inboxProfileReturn.view!==key||(!inboxRoute&&(person?.kind!=='profile'||person.id!==inboxProfileReturn.profileId))))inboxProfileReturn=null;
+  const eventRoute=sampleEventsRoute(hash);
+  const pollRoute=samplePollsRoute(hash),inQuizzes=hash==='#quizzes';
+  const blogRoute=sampleBlogsRoute(hash);
+  const itemOrigin=sampleFeedItemOrigin(hash);
+  const itemHash=itemOrigin?.item??hash;
+  const feedBack=itemOrigin?.feed??null;
+  const mediaRoute=sampleMediaRoute(itemHash);
+  const videoRoute=sampleVideosRoute(itemHash);
+  const musicVideo=musicVideoRoute(itemHash);
+  const inMusic=hash==='#music'||!!musicVideo;
+  const feedTag=sampleFeedTag(hash);
+  const route=hash==='#saved'?{kind:'saved'}:groupWorkspaceRoute?{kind:'group-workspace',id:groupWorkspaceRoute.id}:groupEditor?{kind:'group-editor',id:groupEditor.id}:sharedPost?{kind:'shared-post',id:sharedPost.id}:inWelcome?{kind:'welcome'}:inModeration?{kind:'moderation'}:reportsRoute?{kind:'reports'}:marketRoute?{kind:'market'}:datingRoute?{kind:'dating'}:inMusic?{kind:'music'}:inSettings?{kind:'settings'}:person??eventRoute??pollRoute??blogRoute??mediaRoute??videoRoute??(feedTag?{kind:'feed'}:groupRoute(hash));
+  let result=sampleActions.snapshot(key);
+  if(route.kind==='home'||route.kind==='feed')result=currentSampleFeed(key);
+  const bookmarks=['saved','feed'].includes(route.kind)&&savedPosts.allowed(key)?savedPosts.visible(key):[];
+  if(route.kind==='saved')result=savedPosts.allowed(key)?{...currentSampleFeed(key),posts:bookmarks}:{state:'unavailable'};
+  const bookmarkedIds=new Set(bookmarks.map(post=>post.id));
+  const joinedGroups=sampleMemberships(key);
+  if(route.scope==='joined-groups'&&result.state==='ready'){
+    for(const group of result.groups){
+      if(groupLifecycle.has(group.id)&&['owner','active'].includes(groupLifecycle.status(key,group.id)))joinedGroups.add(group.id);
+    }
+  }
+  if(sharedPost&&result.state==='ready')result={...result,posts:result.posts.filter(p=>p.id===route.id&&previewPostIsPublic(p))};
+  let eventFocus=null;
+  if(inWelcome)renderSampleWelcome(target,{signedOut:false,intent:welcomeIntent});
+  else if(inProfileBuilder)renderSampleProfileBuilder(target,profileBuilder,{view:key,currentView:()=>picker.value,finish:()=>{
+    if(!draftText&&!draftPostPicture&&!draftAudienceChanged){const next=sampleSettings.read(key);draftAudience=next?.postAudience??'Only me';draftPostMembers=next?.postSelected??[];}
+    location.hash='#profile';
+  }});
+  else if(inSettings&&key==='member'){const panel=sampleSafetySettings(document,key,safety,()=>{refreshMessenger(key,ownName);refreshNotices(key);});target.replaceChildren(panel);}
+  else if(inSettings)renderSampleSettings(target,{view:key,settings:sampleSettings,safetyPanel:sampleSafetySettings(document,key,safety,()=>refreshNotices(key)),onApplied:next=>{
+    if(!draftText&&!draftPostPicture&&!draftAudienceChanged){draftAudience=next.postAudience;draftPostMembers=[...next.postSelected];}
+    target.style.fontSize=next.largeText?'1.125rem':'';
+    refreshNotices(key);
+  }});
+  else if(inRestrictions)renderSampleAdminControls(target,adminControls,key,()=>picker.value);
+  else if(inAdmin){
+    const section=Object.assign(document.createElement('section'),{className:'card'});
+    const make=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text});
+    const allowed=sampleApproval.isAdmin(key);
+    const heading=make('h2',allowed?'Admin preview':'Admin unavailable');heading.tabIndex=-1;section.append(heading);
+    if(allowed){
+      section.append(make('p','Fictional moderator dashboard. No connected users or live controls.'));
+      const areas=[['Account restrictions','#admin-restrictions'],['Reports and moderation','#moderation'],['Dating and Chattermarket approvals','#approval-queue']];
+      const list=make('ul','');
+      for(const [label,href] of areas){const li=make('li','');li.append(Object.assign(make('a',label),{href,className:'community-back'}));list.append(li);}
+      section.append(list);
+    }else section.append(make('p','This sample admin page is available only to the sample moderator.'));
+    target.replaceChildren(section);
+  }
+  else if(inApprovals)renderSampleApprovalQueue(target,sampleApproval,key,()=>picker.value);
+  else if(inModeration){
+    renderSampleReportReview(target,sampleReports,{view:key,currentView:()=>picker.value});
+    if(sampleApproval.isAdmin(key)){
+      const approvals=Object.assign(document.createElement('a'),{href:'#approval-queue',className:'community-back',textContent:'Site admin approvals'});
+      target.firstElementChild?.insertBefore(approvals,target.firstElementChild.children[1]??null);
+    }
+  }
+  else if(datingRoute)renderSampleDating(target,sampleDating,result,datingRoute,{view:key,currentView:()=>picker.value});
+  else if(marketRoute)renderSampleMarket(target,sampleMarket,result,marketRoute,{view:key,currentView:()=>picker.value,go:hash=>{location.hash=hash;},shareListing:(doc,item)=>samplePublicationShare(doc,'listing',item.id,()=>picker.value===key&&item.own&&item.review==='Approved'&&!item.sold&&(key==='member'||sampleSettings.maySharePublication(key)))});
+  else if(reportsRoute)renderSampleReports(target,sampleReports,result,reportsRoute,{
+    view:key,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)}),go:hash=>{location.hash=hash;}
+  });
+  else if(person)renderPeople(target,key,person,{queryText:friendQuery,
+    setQuery:value=>{friendQuery=value;},
+    allowProfile:id=>sampleSettings.mayOpenProfile(key,id)&&safety.canOpenProfile(key,id),
+    stillFriends:safety.stillFriends,contacts:safety,requestScope:friendRequestScope,contactChanged:message=>{
+      if(person.kind==='friend-request')history.replaceState(null,'','#friends');
+      refresh({moveFocus:true});actionMessage.textContent=message;
+    },
+    clock:prefs?.clock??'24',appearance:sampleAppearance,currentView:()=>picker.value,
+    profileTabs:id=>{
+      const allowProfile=id=>sampleSettings.mayOpenProfile(key,id)&&safety.canOpenProfile(key,id);
+      if(!allowProfile(id))return {posts:[],media:[],friends:null};
+      const photos=sampleMedia.list(key,result).filter(row=>row.authorId===id&&!row.groupId&&['Community','Only me'].includes(row.scope))
+        .map(row=>({title:row.title,kind:'Photo',audience:row.scope,href:'#photo='+row.id,photo:{src:row.src,alt:row.alt}}));
+      const video=sampleVideos.list(key,result).filter(row=>row.authorId===id&&!row.groupId&&['Community','Only me'].includes(row.groupName))
+        .map(row=>({title:row.title,kind:'Video',audience:row.groupName,href:'#video='+row.id}));
+      return {posts:sampleProfileTimeline(id,result.posts),media:[...photos,...video],
+        friends:sampleSettings.mayReadProfileFriends(key,id)?sampleProfileFriends(key,id,{allowProfile,stillFriends:safety.stillFriends,contacts:safety}):null};
+    },
+    profileMessage:(doc,view,profileId)=>{
+      const id=inboxState.threadForProfile(view,profileId);
+      if(!id)return null;
+      const returnToChat=inboxProfileReturn?.view===view&&inboxProfileReturn.profileId===profileId&&inboxProfileReturn.id===id?inboxProfileReturn.threadHash:null;
+      const link=Object.assign(doc.createElement('a'),{
+        href:returnToChat??'#inbox='+id,textContent:returnToChat?'Back to this chat':'Open sample conversation',className:'community-back'
+      });
+      link.addEventListener('click',event=>{
+        if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+        if(inboxState.threadForProfile(picker.value,profileId)!==id){
+          event.preventDefault();
+          refresh({moveFocus:true});
+          return;
+        }
+        rememberInboxScroll();
+        enterSampleInbox(link);
+      });
+      return link;
+    },
+    profileActions:(doc,view,id)=>sampleSafetyProfile(doc,view,id,safety,(message,wasBlocked)=>{
+      refreshNotices(key);
+      if(wasBlocked){
+        history.replaceState(null,'',person.from==='friends'?'#friends':'#feed');
+        refresh({moveFocus:true});
+      }
+      actionMessage.textContent=message;
+    }),ownName,profileFields:sampleSettings.myProfileFields});
+
+  else if(eventRoute)eventFocus=renderSampleEvents(target,sampleEvents,result,route,{view:key,clock:prefs?.clock??'24',onSelect:id=>{returnEvent=id;},restoreId:returnEvent,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)})});
+  else if(musicVideo)renderSampleMusicVideos(target,sampleMusicVideos,result,musicVideo,{view:key,feedBack,currentView:()=>picker.value,go:hash=>{location.hash=hash;}});
+  else if(inMusic)renderSampleMusic(target,sampleMusic,result,{view:key,currentView:()=>picker.value});
+  else if(videoRoute)eventFocus=renderSampleVideos(target,sampleVideos,result,route,{
+    view:key,authorFor:id=>id==='sample-meadow'?ownName:sampleProfile('owner',id)?.name??'Sample author',
+    feedBack,lastVideo,remember:id=>{lastVideo=id;},go:hash=>{location.hash=hash;},currentView:()=>picker.value
+  });
+  else if(mediaRoute)eventFocus=renderSampleMedia(target,sampleMedia,result,route,{
+    view:key,go:hash=>{location.hash=hash;},authorFor:id=>id==='sample-meadow'?ownName:sampleProfile('owner',id)?.name??'Sample author',
+    feedBack,lastPhoto,remember:id=>{lastPhoto=id;},currentView:()=>picker.value
+  });
+  else if(blogRoute)renderSampleBlogs(target,sampleBlogs,result,route,{
+    view:key,clock:prefs?.clock??'24',go:hash=>{location.hash=hash;},
+    shareBlog:(doc,article)=>samplePublicationShare(doc,'blog',article.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&article.authorId==='sample-meadow'&&article.audience==='Public'&&!article.groupId),
+    authorFor:id=>{
+      const profile=sampleProfile('owner',id);
+      return {name:id==='sample-meadow'?ownName:profile?.name??'Sample author',portrait:profile?sampleAvatar(document,profile):null};
+    }
+  });
+  else if(pollRoute){
+    eventFocus=renderSamplePolls(target,samplePolls,result,route,{view:key,onSelect:rememberPoll,returnId:returnPoll});
+    if(route.kind==='polls'&&result.state==='ready'){
+      const section=target.firstElementChild;
+      const title=Object.assign(document.createElement('h3'),{textContent:'Create and answer polls'});
+      section.append(title);mountSampleQuestionnaires(section,communityQuestions,{view:key,scope:'site',kind:'poll',currentView:()=>picker.value});
+    }
+  }else if(inQuizzes){
+    const section=Object.assign(document.createElement('section'),{className:'card'});
+    const title=Object.assign(document.createElement('h2'),{textContent:'Quizzes',tabIndex:-1});
+    section.append(title);target.replaceChildren(section);
+    if(result.state==='ready')mountSampleQuestionnaires(section,communityQuestions,{view:key,scope:'site',kind:'quiz',currentView:()=>picker.value});
+    else section.append(Object.assign(document.createElement('p'),{textContent:'Quizzes are unavailable in this sample view.'}));
+  }
+  else if(groupWorkspaceRoute)renderSampleGroupWorkspace(target,groupWorkspace,groupLifecycle,key,groupWorkspaceRoute,()=>picker.value);
+  else if(groupEditor)renderSampleGroupEditor(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,go:dest=>{location.hash=dest;}});
+  else if(route.kind==='group'&&groupLifecycle.has(route.id))renderSampleGroupLifecycle(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,from:route.from,workspaceLinks:(doc,host,view,id,overview)=>appendSampleGroupWorkspaceLinks(doc,host,groupWorkspace,view,id,overview)});
+  else renderCommunity(target,result,{route,navigation:true,feedViews:true,
+    postPicture:samplePostPictureNode,
+    postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
+    commentActions:sampleAuthorControls,
+    postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
+    postReport:(doc,post,from)=>sampleReports.postFor(key,result,post.id)?sampleReportLink(doc,post,from):null,
+    groupExtras:(panel,group)=>{
+      appendSampleGroupMute(panel,{view:key,group,alerts:groupAlerts,currentView:()=>picker.value,onUpdate:()=>refreshNotices(key)});
+      const clips=sampleVideos.list(key,result).filter(item=>!item.local&&item.groupId===group.id);
+      if(clips.length){
+        const heading=Object.assign(document.createElement('h3'),{textContent:'Group videos'}),list=document.createElement('ul');
+        for(const clip of clips){
+          const row=document.createElement('li');
+          row.append(Object.assign(document.createElement('a'),{textContent:clip.title,href:'#video='+clip.id+'&from=group'}),Object.assign(document.createElement('p'),{textContent:'From Groups · '+group.name}));
+          list.append(row);
+        }
+        panel.append(heading,list);
+      }
+      appendSampleGroupEvents(panel,sampleEvents,result,group);
+      appendSamplePollLinks(panel,samplePolls,result,{group,onSelect:rememberPoll});
+    },
+    feedTag,feedExtras:panel=>{
+      if(savedPosts.allowed(key))panel.append(Object.assign(document.createElement('a'),{href:'#saved',textContent:'Saved posts',className:'community-back'}));
+      const music=sampleMusicVideos.list(key,result).filter(item=>item.id===demoMusicVideo.id).map(item=>({title:item.title,href:'#music-video='+item.id,label:'From Music · Music video'}));
+      const media=[
+        ...sampleMedia.list(key,result).filter(item=>item.scope==='Community').map(item=>({title:item.title,href:'#photo='+item.id,label:'From Media · Photo'})),
+        ...sampleVideos.list(key,result).filter(item=>!item.local&&item.groupName==='Community').map(item=>({title:item.title,href:'#video='+item.id,label:'From Media · Video'}))
+      ];
+      const groups=sampleVideos.list(key,result).filter(item=>!item.local&&item.groupId).map(item=>({title:item.title,href:'#video='+item.id,label:'From Groups · '+item.groupName}));
+      appendSampleFeedTags(panel,{selected:feedTag??'all',music,media,groups});
+      if(!feedTag)appendSamplePollLinks(panel,samplePolls,result,{onSelect:rememberPoll});
+    },memberships:joinedGroups,postByline:(doc,post)=>samplePostByline(doc,post,{name:ownName,clock:prefs?.clock??'24',avatar:sampleAppearance.read(key,'sample-meadow')?.avatar}),reactionTotals:prefs?.reactionTotals??true,commentAuthor:ownName,postActions:key==='owner'?post=>post.id.startsWith('sample-group-')?null:samplePostActions(post):null,compose:key==='owner'&&route.kind==='feed'&&!route.scope&&adminControls.allowed(key,'posting')?sampleComposer():null});
+  if(route.kind==='videos'&&key==='owner'&&result.state==='ready'&&adminControls.allowed(key,'media')&&adminControls.allowed(key,'posting')){
+    const eligibleGroups=()=>currentSampleFeed(key).groups?.filter(group=>sampleMemberships(key).has(group.id))??[];
+    sampleUploadPanel=mountSampleVideoUpload(target,eligibleGroups(),{mayUse:scope=>
+      picker.value===key&&location.hash==='#videos'&&adminControls.allowed(key,'media')&&adminControls.allowed(key,'posting')&&
+      (scope.audience==='private'||eligibleGroups().some(group=>group.id===scope.groupId))
+    });
+  }
+  if(route.kind==='directory'&&result.state==='ready')mountSampleGroupDiscovery(target,groupLifecycle,key);
+  const restrictions=adminControls.notices(key);
+  if(restrictions.length){
+    const note=Object.assign(document.createElement('p'),{className:'card',textContent:'Account restrictions: '+restrictions.join(' · ')+'. Viewing and safety tools are still available.'});
+    note.setAttribute('aria-label','Account restrictions summary');
+    (target.querySelector('h2')??target.firstElementChild)?.after(note);
+  }
+  const section=inSettings||inProfileBuilder||inWelcome?null:inAdmin&&key==='moderator'?'#admin':inModeration&&key==='moderator'?'#moderation':reportsRoute?'#reports':marketRoute?'#market':datingRoute?'#dating':inMusic?'#music':(eventRoute||route.from==='events')?'#events':inQuizzes?'#quizzes':(pollRoute||route.from==='polls')?'#polls':blogRoute?'#blogs':(mediaRoute||videoRoute)?'#media':person?(person.kind==='friends'||person.kind==='friend-request'||person.from==='friends'?'#friends':person.id==='sample-meadow'&&key==='owner'?'#profile':null):route.kind==='home'||route.from==='home'?'#home':route.kind==='directory'||route.kind==='group-editor'||route.kind==='group-workspace'||route.from==='groups'?'#groups':'#feed';
+  for(const link of document.querySelectorAll('#community-nav a')){
+    if(link.hash==='#welcome')link.hidden=true;
+    if(['#moderation','#admin'].includes(link.hash))link.hidden=key!=='moderator';
+    if(link.hash==='#profile')link.hidden=key!=='owner';
+    if(link.hash===section)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  status.textContent=explanation[key];
+  refreshNotices(key);
+  if(inboxRoute){renderInbox();return;}
+  if(!moveFocus)return;
+  const original=(route.kind==='feed'||route.kind==='directory'||route.kind==='home')&&returnOrigin
+    ? [...target.querySelectorAll('[data-group-origin]')].find(a=>a.dataset.groupOrigin===returnOrigin)
+    : null;
+  const friend=person?.kind==='friends'&&returnPerson
+    ? [...target.querySelectorAll('[data-person-origin]')].find(a=>a.dataset.personOrigin===returnPerson)
+    : null;
+  const fromFeedMedia=typeof fromHash==='string'?sampleFeedItemOrigin(fromHash):null;
+  const normalizedFeed=hash===''?'#feed':hash;
+  const exactFeedOpener=route.kind==='feed'&&fromFeedMedia?.feed===normalizedFeed
+    ? [...target.querySelectorAll('[data-feed-item-href]')].find(a=>a.dataset.feedItemHref===fromHash)
+    : null;
+  (exactFeedOpener||original||friend||eventFocus||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
+}
+document.querySelector('.skip').addEventListener('click',event=>{
+  event.preventDefault();
+  document.getElementById('community-main').focus();
+});
+target.addEventListener('click',event=>{
+  const link=event.target.closest('[data-group-origin]');
+  if(link) returnOrigin=link.dataset.groupOrigin;
+  const person=event.target.closest('[data-person-origin]');
+  if(person)returnPerson=person.dataset.personOrigin;
+});
+tools.querySelector('a[href="#profile"]').addEventListener('click',()=>{
+  const open=tools.querySelector('details[open]');
+  if(open)open.open=false;
+  if(location.hash==='#profile')refresh({moveFocus:true});
+});
+settingsShortcut.addEventListener('click',()=>{
+  const open=tools.querySelector('details[open]');
+  if(open)open.open=false;
+  if(location.hash==='#settings')refresh({moveFocus:true});
+});
+picker.addEventListener('change',()=>{
+  actionMessage.textContent='';feedUndo.replaceChildren();
+  const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
+  returnPerson=undefined;inboxProfileReturn=null;
+  friendQuery='';
+  returnEvent=null;returnPoll=null;lastPhoto=null;lastVideo=null;
+  if(picker.value==='moderator'&&location.hash!=='#moderation'){
+    location.hash='#moderation';
+  }else{
+    if(picker.value!=='moderator')try{sessionStorage.setItem(viewerKey,picker.value);}catch{}
+    if(leavingWelcome){
+      const destination=welcomeIntent.hash;
+      if(sampleInboxRoute(destination)){inboxResumeHash='#feed';inboxLaunchFocus=messagesTrigger;}
+      if(location.hash!==destination){location.hash=destination;return;}
+    }
+    refresh({moveFocus:leavingWelcome});
+  }
+});
+window.addEventListener('hashchange',event=>{
+  actionMessage.textContent='';feedUndo.replaceChildren();
+  const open=tools.querySelector('details[open]');
+  if(open)open.open=false;
+  if(location.hash==='#welcome'&&picker.value==='signedOut'&&new URL(event.oldURL).hash!=='#signup-preview')welcomeIntent=sampleWelcomeIntent('#feed');
+  if(location.hash!=='#community-main')refresh({moveFocus:true,fromHash:new URL(event.oldURL).hash});
+});
+refresh({moveFocus:groupRoute(location.hash).kind!=='feed'});

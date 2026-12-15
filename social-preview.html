@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" class="community-preview-doc">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Chatternet · Shared community preview</title>
+<link rel="stylesheet" href="./ctsocial-styles.css">
+<script type="module" src="./ctsocial-community-preview.mjs"></script>
+</head>
+<body><a class="skip" href="#community-main">Skip to content</a><header class="brandbar"><div class="wrap header">
+<a href="./social-preview.html" class="brand"><img alt="Chatternet by Chatterfriends" src="./ctsocial-assets--chatternet-wordmark.webp" width="640" height="165"></a>
+<div class="community-tools" role="group" aria-label="Personal shortcuts">
+<details name="community-tools"><summary title="Profile" aria-label="Profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></summary><div class="community-tool-panel"><strong>Profile</strong><p>This is a fictional profile, not a connected account.</p><a href="#profile">Open my sample profile</a></div></details>
+<details name="community-tools"><summary title="Notifications" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></summary><div class="community-tool-panel"><strong>Notifications</strong><p>In-app sample alerts only.</p><div data-sample-notifications></div></div></details>
+<details name="community-tools"><summary title="Messages" aria-label="Messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15a2 2 0 0 1-2 2H9l-5 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8m-8 4h5"/></svg></summary><div class="community-tool-panel"><strong>Messages</strong><p>Private messages aren’t connected in this preview.</p><a href="#inbox">Open sample Inbox</a></div></details>
+<details name="community-tools"><summary title="Account" aria-label="Account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l.6 2.3 2 .9 2.1-1.1 2 3.5-1.6 1.6v2.5l1.6 1.6-2 3.5-2.1-1.1-2 .9L14 20h-4l-.6-2.4-2-.9-2.1 1.1-2-3.5 1.6-1.6v-2.5L3.3 8.6l2-3.5 2.1 1.1 2-.9z" transform="translate(0 1)"/></svg></summary><div class="community-tool-panel"><strong>Account</strong><p>You’re viewing fictional data. This preview doesn’t sign you in.</p><a href="#settings" hidden>Open sample settings</a></div></details>
+</div>
+</div></header>
+<div class="community-layout wrap"><aside class="community-side"><nav id="community-nav" class="community-nav" aria-label="Community sections"><a href="#welcome" hidden>Welcome</a><a href="#home">Home</a><a href="#feed" aria-current="page">Feed</a><a href="#groups">Groups</a><a href="#friends">Friends</a><a href="#profile" hidden>My Profile</a><a href="#events">Events</a><a href="#polls">Polls</a><a href="#quizzes">Quizzes</a><a href="#blogs">Blogs</a><a href="#media">Media</a><a href="#music">Music</a><a href="#market">Chattermarket</a><a href="#dating">Dating</a><a href="#reports">Reports</a><a href="#admin" hidden>Admin</a><a href="#moderation" hidden>Moderation</a></nav>
+</aside>
+<main id="community-main" tabindex="-1"><section class="hero"><p class="tag">FICTIONAL DATA · NO ACCOUNTS CONNECTED</p><h1>Community preview</h1><p>These examples came from the offline database test. No Stream Bandit accounts or content are connected.</p></section>
+<section class="card" aria-labelledby="sample-view-heading">
+<h2 id="sample-view-heading">Compare sample views</h2>
+<label for="sample-view">View as</label>
+<select id="sample-view">
+<option value="owner">Group owner</option>
+<option value="member">Active group member</option>
+<option value="pending">Pending group applicant</option>
+<option value="blocked">Blocked from this group</option>
+<option value="signedOut">Signed out</option>
+<option value="moderator">Sample moderator</option>
+</select>
+<p id="sample-status" role="status"></p>
+</section>
+<div id="community"></div><noscript><p>Turn on JavaScript to see the fictional preview.</p></noscript>
+</main></div><footer class="wrap">© 2026 Chatterfriends</footer></body></html>

@@ -1,0 +1,525 @@
+import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs';
+import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs';
+import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
+import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
+
+const groupWorkspaceLabels={feed:'Group Feed',members:'Members',events:'Events',polls:'Polls',quizzes:'Quizzes',media:'Media',messages:'Messages',settings:'Group page settings'};
+const groupCoreTabs=['feed','members','events','polls','quizzes','media','messages'];
+const groupOptionalTabs=groupCoreTabs.slice(2);
+const groupLayouts={classic:'Classic',compact:'Compact',feature:'Feature header',cards:'Card tabs',minimal:'Minimal'};
+const groupMenuOptions={topLeft:'Top · left',topCenter:'Top · centre',topRight:'Top · right',sideLeft:'Left-hand side',sideRight:'Right-hand side'};
+const groupTemplateMenus={
+  classic:['topLeft','topCenter','topRight','sideLeft','sideRight'],
+  compact:['topLeft','topCenter','topRight'],
+  feature:['topCenter'],
+  cards:['topCenter','sideLeft','sideRight'],
+  minimal:['topLeft','topRight']
+};
+const groupDefaultTheme={accent:'#6434a0',link:'#452478',text:'#242036',background:'#fffdf9'};
+const groupThemeLabels={accent:'Accent colour',link:'Link text colour',text:'Group text colour',background:'Background colour'};
+function groupContrast(a,b){
+  const lum=value=>{
+    const rgb=value.match(/[0-9a-f]{2}/gi).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+    return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+  };
+  const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+}
+function groupSafeTheme(theme){
+  if(!theme||Object.keys(groupDefaultTheme).some(key=>typeof theme[key]!=='string'||!/^#[0-9a-f]{6}$/i.test(theme[key])))return null;
+  const clean=Object.fromEntries(Object.keys(groupDefaultTheme).map(key=>[key,theme[key].toLowerCase()]));
+  if(groupContrast(clean.text,clean.background)<4.5||groupContrast(clean.link,clean.background)<4.5||groupContrast(clean.accent,clean.background)<3)return null;
+  return clean;
+}
+function applyGroupDesign(element,design,{appearance=true}={}){
+  element.dataset.layout=design.layout;
+  element.dataset.menu=design.placement.startsWith('side')?'side':'top';
+  element.dataset.placement=design.placement;
+  element.dataset.tabColor=design.tabColor;element.dataset.menuColor=design.menuColor;
+  if(!appearance)return;
+  element.classList.add('group-custom-theme');
+  for(const [key,value] of Object.entries(design.theme))element.style.setProperty('--group-custom-'+key,value);
+}
+const groupColors={purple:'Purple',blue:'Blue',green:'Green',teal:'Teal',rose:'Rose',amber:'Amber',slate:'Slate'};
+const groupActorNames={owner:'Group owner sample view',member:'Active group member',pending:'Pending group applicant',blocked:'Group-blocked sample viewer'};
+const activeGroupPlayers=new WeakMap();
+export function stopSampleGroupMedia(target){activeGroupPlayers.get(target)?.();activeGroupPlayers.delete(target);}
+async function groupMediaChoice(file,kind){
+  if(!(file instanceof Blob)||file.size<12||file.size>(kind==='audio'?10:40)*1024*1024)return null;
+  try{
+    const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());
+    const str=(from,to)=>String.fromCharCode(...bytes.slice(from,to));
+    const detected=kind==='audio'?(str(0,4)==='RIFF'&&str(8,12)==='WAVE'?'audio/wav':
+      str(0,3)==='ID3'||(bytes[0]===255&&(bytes[1]&224)===224&&(bytes[1]&6)===2)?'audio/mpeg':''):
+      kind==='video'?(str(4,8)==='ftyp'?'video/mp4':[26,69,223,163].every((b,i)=>bytes[i]===b)?'video/webm':''):'';
+    if(!detected||file.type&&![detected,detected==='audio/wav'?'audio/x-wav':''].includes(file.type))return null;
+    return {kind,file:new Blob([file],{type:detected})};
+  }catch{return null;}
+}
+function workspaceText(value,max){
+  return typeof value==='string'&&value.trim().length<=max?value.trim():'';
+}
+export function sampleGroupWorkspaceRoute(hash){
+  const match=/^#group-section=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})&(feed|members|events|polls|quizzes|media|messages|settings|custom-[1-9][0-9]*)(?:&(sample-group-(?:post-[1-9][0-9]*|welcome-[0-9a-f-]{36}-[0-9]+)|sample-group-event-[1-9][0-9]*))?$/i.exec(hash);
+  if(!match)return null;
+  const route={id:match[1].toLowerCase(),tab:match[2].toLowerCase()};
+  if(match[3]){
+    const item=match[3].toLowerCase();
+    if(route.tab==='feed'&&item.startsWith('sample-group-'))route.post=item;
+    else if(route.tab==='events'&&item.startsWith('sample-group-event-'))route.event=item;
+    else return null;
+  }
+  return route;
+}
+export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=null){
+  const records=new Map(),eventStores=new Map();
+  let next=0,nextGroupEvent=0;
+  const allows=(view,key)=>!controls||controls.allowed(view,key);
+  const accessible=(view,id)=>['owner','active'].includes(groups.status(view,id));
+  const managed=(view,id)=>groups.canManage(view,id);
+  const eligibleOwnerContent=(view,id)=>accessible(view,id)&&canReadAuthor(view,groups.groupOwner(id));
+  const state=id=>{
+    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],polls:[],messages:[]});
+    return records.get(id);
+  };
+  function settings(view,id){
+    if(!accessible(view,id))return null;
+    const {pages,order,posting,design}=state(id);
+    const maySeeCustom=managed(view,id)||eligibleOwnerContent(view,id);
+    const custom=maySeeCustom?design.custom.map(row=>({...row})):[];
+    const tabOrder=design.tabOrder.filter(key=>maySeeCustom||groupCoreTabs.includes(key));
+    return {pages:{...pages},order,posting,design:{...design,theme:{...design.theme},tabOrder,custom}};
+  }
+  function configure(view,id,input){
+    if(!allows(view,'groups')||!managed(view,id)||!['newest','oldest'].includes(input?.order)||!['members','owner'].includes(input?.posting)||
+      [input?.events,input?.polls,input?.quizzes??false,input?.media??false,input?.messages??false].some(x=>typeof x!=='boolean'))return false;
+    let design=state(id).design;
+    if(input.design){
+      const d=input.design;
+      const placement=d.placement;
+      const theme=groupSafeTheme(d.theme);
+      if(!Object.hasOwn(groupLayouts,d.layout)||!groupTemplateMenus[d.layout].includes(placement)||!theme||!Object.hasOwn(groupColors,d.tabColor)||!Object.hasOwn(groupColors,d.menuColor)||
+        !Array.isArray(d.custom)||d.custom.length>8||!Array.isArray(d.tabOrder))return false;
+      const custom=d.custom.map(row=>({key:row?.key,label:workspaceText(row?.label,35),body:workspaceText(row?.body,1200)}));
+      const keys=[...groupCoreTabs,...custom.map(row=>row.key)];
+      const highestCustom=d.highestCustom;
+      if(!Number.isSafeInteger(highestCustom)||highestCustom<design.highestCustom||
+        custom.some(row=>{
+          const n=Number(row.key?.slice?.(7));
+          return !Number.isSafeInteger(n)||n>highestCustom||(n<=design.highestCustom&&!design.custom.some(old=>old.key===row.key));
+        }))return false;
+      const labels=[...Object.values(groupWorkspaceLabels),...custom.map(row=>row.label)].map(value=>value.toLowerCase());
+      if(custom.some(row=>typeof row.key!=='string'||!/^custom-[1-9][0-9]*$/.test(row.key)||!row.label)||
+        new Set(keys).size!==keys.length||new Set(labels).size!==labels.length||
+        d.tabOrder.length!==keys.length||new Set(d.tabOrder).size!==keys.length||d.tabOrder.some(key=>!keys.includes(key)))return false;
+      design={layout:d.layout,menu:placement.startsWith('side')?'side':'top',placement,theme,tabColor:d.tabColor,menuColor:d.menuColor,highestCustom,tabOrder:[...d.tabOrder],custom};
+    }
+    Object.assign(state(id),{design,pages:{events:input.events,polls:input.polls,quizzes:input.quizzes??false,media:input.media??false,messages:input.messages??false},order:input.order,posting:input.posting});return true;
+  }
+  function canPost(view,id){return allows(view,'posting')&&accessible(view,id)&&(state(id).posting==='members'||managed(view,id));}
+  async function post(view,id,input,stillHere=()=>true){
+    if(!canPost(view,id)||!input)return false;
+    const text=workspaceText(input.text,650);
+    const image=input.image?{...input.image}:null;
+    const selected=input.media;
+    if((!text&&!image&&!selected)||image&&!validSamplePostPicture(image)||image&&selected||state(id).posts.length>=40)return false;
+    if((image||selected)&&!allows(view,'media'))return false;
+    const attachment=selected?await groupMediaChoice(selected.file,selected.kind):null;
+    if((selected&&!attachment)||((image||selected)&&!allows(view,'media'))||!stillHere()||!canPost(view,id)||state(id).posts.length>=40)return false;
+    const note=attachment?workspaceText(selected.title,80):'';
+    state(id).posts.push({id:'sample-group-post-'+(++next),author:view,text,image,attachment:attachment?{...attachment,title:note||(attachment.kind==='audio'?'Group audio':'Group video')}:null});return true;
+  }
+  function readPosts(view,id,withPhotos=true){
+    if(!accessible(view,id))return [];
+    const shell=groups.groupProjection(view,id);
+    const base=shell.posts.map((text,i)=>({id:'sample-group-welcome-'+id+'-'+i,author:groups.groupOwner(id),text,image:null}));
+    const rows=[...base,...state(id).posts].filter(row=>canReadAuthor(view,row.author));
+    if(state(id).order==='newest')rows.reverse();
+    return rows.map(({attachment,...row})=>{
+      const engagement=state(id).interactions.get(row.id);
+      const visibleActor=actor=>accessible(actor,id)&&canReadAuthor(view,actor);
+      return {...row,liked:engagement?.likes.has(view)??false,
+        likeCount:engagement?[...engagement.likes].filter(visibleActor).length:0,
+        comments:engagement?engagement.comments.filter(comment=>visibleActor(comment.author)).map(comment=>({...comment})):[],
+        image:withPhotos&&row.image?{...row.image}:null,
+      attachment:withPhotos&&attachment?{kind:attachment.kind,title:attachment.title}:null};
+    });
+  }
+  function groupEngagement(view,id,postId){
+    if(!readPosts(view,id,false).some(row=>row.id===postId))return null;
+    const registry=state(id).interactions;
+    if(!registry.has(postId))registry.set(postId,{likes:new Set(),comments:[]});
+    return registry.get(postId);
+  }
+  function toggleLike(view,id,postId){
+    const row=groupEngagement(view,id,postId);if(!row)return false;
+    if(!row.likes.delete(view))row.likes.add(view);return true;
+  }
+  function comment(view,id,postId,value){
+    if(!allows(view,'posting'))return false;
+    const text=workspaceText(value,400);if(!text)return false;
+    const row=groupEngagement(view,id,postId);if(!row||row.comments.length>=50)return false;
+    row.comments.push({author:view,text});return true;
+  }
+  function share(view,id,postId){
+    const post=readPosts(view,id,false).find(row=>row.id===postId);
+    return post?.author===view?'#group-section='+id+'&feed&'+postId:null;
+  }
+  function extendFeed(view,result){
+    if(result?.state!=='ready')return result;
+    const additions=groups.list(view).filter(g=>accessible(view,g.id)).flatMap(g=>readPosts(view,g.id,false)
+      .filter(row=>row.id.startsWith('sample-group-post-'))
+      .map(row=>({id:row.id,groupId:g.id,text:row.text||'Group media post. Open the group to view it.',comments:[],own:false,reactionCount:0})));
+    return {...result,posts:[...result.posts,...additions]};
+  }
+  const eventResult=(view,id)=>({state:accessible(view,id)&&state(id).pages.events?'ready':'unavailable',groups:[]});
+  function eventsFor(id){
+    if(!eventStores.has(id))eventStores.set(id,makeSampleEvents(()=>new Set(),()=>new Date(),canReadAuthor,{
+      id,nextId:()=> 'sample-group-event-'+(++nextGroupEvent),canAccess:view=>accessible(view,id)&&state(id).pages.events,canManage:view=>managed(view,id),canWrite:view=>allows(view,'events')
+    }));
+    return eventStores.get(id);
+  }
+  // Explicit departure forfeits seats in this one group, even if its Events tab is off.
+  groups.onMembershipLeave((view,id)=>{eventStores.get(id)?.forgetGroupRSVPs(view);});
+  function addEvent(view,id,input){
+    return Boolean(eventsFor(id).create(view,eventResult(view,id),{
+      title:input?.title,start:input?.date,location:'',description:input?.detail??''
+    }));
+  }
+  function readEvents(view,id){
+    const events=eventsFor(id),result=eventResult(view,id);
+    return events.list(result,view).map(row=>({...row,date:row.start.slice(0,16),detail:row.description,going:events.going(view,result,row.id)}));
+  }
+  function toggleRSVP(view,id,event){
+    return eventsFor(id).toggle(view,eventResult(view,id),event)!==null;
+  }
+  function addPoll(view,id,input){
+    if(!allows(view,'activities')||!managed(view,id)||!state(id).pages.polls||!input||!Array.isArray(input.options))return false;
+    const title=workspaceText(input.title,110),options=input.options.map(x=>workspaceText(x,55)).filter(Boolean);
+    if(!title||options.length<2||options.length>5||new Set(options.map(x=>x.toLowerCase())).size!==options.length||state(id).polls.length>=30)return false;
+    state(id).polls.push({id:'group-poll-'+(++next),title,options,votes:new Map()});return true;
+  }
+  function readPolls(view,id){
+    if(!eligibleOwnerContent(view,id)||!state(id).pages.polls)return [];
+    return state(id).polls.map(({votes,options,...row})=>({...row,options:[...options],selected:votes.get(view)??null,counts:options.map((_,i)=>[...votes].filter(([actor,value])=>value===i&&accessible(actor,id)).length)}));
+  }
+  function vote(view,id,poll,choice){
+    if(!eligibleOwnerContent(view,id)||!state(id).pages.polls)return false;
+    const row=state(id).polls.find(x=>x.id===poll);
+    if(!row||!Number.isInteger(choice)||choice<0||choice>=row.options.length)return false;
+    row.votes.set(view,choice);return true;
+  }
+  function mediaSource(view,id,postId,area='feed'){
+    if(!accessible(view,id)||(area==='media'&&!state(id).pages.media))return null;
+    const item=state(id).posts.find(row=>row.id===postId);
+    return item?.attachment&&canReadAuthor(view,item.author)?item.attachment.file:null;
+  }
+  function sendGroupMessage(view,id,value){
+    const text=workspaceText(value,500);
+    if(!allows(view,'messaging')||!accessible(view,id)||!state(id).pages.messages||!text||state(id).messages.length>=100)return false;
+    state(id).messages.push({id:'group-message-'+(++next),author:view,text});return true;
+  }
+  function readGroupMessages(view,id){
+    if(!accessible(view,id)||!state(id).pages.messages)return [];
+    return state(id).messages.filter(msg=>canReadAuthor(view,msg.author)).map(msg=>({...msg}));
+  }
+  const questionnaires=makeSampleQuestionnaires({
+    canUse:(view,id,kind)=>accessible(view,id)&&state(id).pages[kind==='poll'?'polls':'quizzes'],
+    canCreate:(view,id)=>allows(view,'activities')&&managed(view,id),canSeeAuthor:canReadAuthor
+  });
+  return {questionnaires,accessible,managed,settings,configure,canPost,post,readPosts,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
+    members:(view,id)=>accessible(view,id)?groups.groupRoster(view,id):[]};
+}
+export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overview=null){
+  const settings=state.settings(view,id);if(!settings)return;
+  if(overview){overview.classList.add('group-overview-page');applyGroupDesign(overview,settings.design);}
+  const nav=doc.createElement('nav');nav.setAttribute('aria-label','Group pages');nav.className='group-builder-nav';
+  applyGroupDesign(nav,settings.design,{appearance:false});
+  const shown=settings.design.tabOrder.filter(tab=>!groupOptionalTabs.includes(tab)||settings.pages[tab]);
+  for(const tab of [...shown,...(state.managed(view,id)?['settings']:[])]){
+    const a=doc.createElement('a');a.href='#group-section='+id+'&'+tab;a.className='community-back';
+    a.textContent=groupWorkspaceLabels[tab]??settings.design.custom.find(row=>row.key===tab)?.label;
+    if(target.ownerDocument.location?.hash.split('&').slice(0,2).join('&')===a.getAttribute('href'))a.setAttribute('aria-current','page');
+    nav.append(a);
+  }
+  target.append(nav);return nav;
+}
+export function renderSampleGroupWorkspace(target,state,groups,view,route,currentView){
+  stopSampleGroupMedia(target);
+  const doc=target.ownerDocument,make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const page=make('section');page.className='card';
+  const heading=make('h2');heading.tabIndex=-1;page.append(heading);
+  const {id,tab,post:sharedPost}=route;
+  const open=()=>target.contains(page)&&currentView()===view;
+  const base=groups.groupProjection(view,id),settings=state.settings(view,id);
+  const custom=settings?.design.custom.find(row=>row.key===tab);
+  const sharedVisible=!sharedPost||state.readPosts(view,id,false).some(row=>row.id===sharedPost);
+  const permitted=settings&&sharedVisible&&(tab==='settings'?state.managed(view,id):groupOptionalTabs.includes(tab)?settings.pages[tab]:groupCoreTabs.includes(tab)||Boolean(custom));
+  const groupLink=Object.assign(make('a','Back to group'),{href:'#group='+id+'&from=groups',className:'community-back'});
+  if(!permitted){
+    heading.textContent='Group page unavailable';page.append(make('p','This page isn’t available in this sample view.'),groupLink);target.replaceChildren(page);return;
+  }
+  heading.textContent=(groupWorkspaceLabels[tab]??custom.label)+' · '+base.name;
+  page.classList.add('group-builder-page');
+  applyGroupDesign(page,settings.design);
+  appendSampleGroupWorkspaceLinks(doc,page,state,view,id);
+  const status=make('p');status.setAttribute('role','status');
+  const main=make('div');main.className='group-builder-content';page.append(status,main,groupLink);
+  const redraw=()=>renderSampleGroupWorkspace(target,state,groups,view,route,currentView);
+  function formFor(){
+    const form=make('form');form.className='profile-builder-field';main.append(form);return form;
+  }
+  function field(form,labelText,id,type='text',max=100){
+    const input=make(type==='textarea'?'textarea':'input');input.id=id;
+    if(type==='textarea')input.rows=4;else input.type=type;
+    input.maxLength=max;
+    form.append(Object.assign(make('label',labelText),{htmlFor:id}),input);return input;
+  }
+  function submit(form,text,fn){
+    const b=Object.assign(make('button',text),{type:'submit'});form.append(b);
+    form.onsubmit=e=>{e.preventDefault();if(open())fn();};return b;
+  }
+  function action(text,fn){const b=Object.assign(make('button',text),{type:'button'});b.onclick=()=>{if(open()&&b.isConnected)fn();};return b;}
+  function mediaControl(item,area){
+    if(!item.attachment)return null;
+    const block=make('div'),player=make('div');
+    const {kind,title}=item.attachment;
+    const play=action('Play '+title,()=>{
+      const file=state.mediaSource(view,id,item.id,area);if(!file)return;
+      stopSampleGroupMedia(target);
+      const url=URL.createObjectURL(file);
+      const el=make(kind==='audio'?'audio':'video');el.src=url;el.controls=true;el.preload='metadata';el.className=kind==='audio'?'sample-music-player':'sample-video-player';
+      el.setAttribute('aria-label',title);player.replaceChildren(el);
+      activeGroupPlayers.set(target,()=>{el.pause();el.removeAttribute('src');el.load();URL.revokeObjectURL(url);player.replaceChildren();});
+      el.play()?.catch(()=>{if(open())status.textContent='Press Play on the media player if playback did not start.';});
+    });
+    block.append(play,player);return block;
+  }
+  if(tab==='settings'){
+    const form=formFor();
+    const order=make('select');order.id='group-feed-order';order.add(new Option('Newest first','newest'));order.add(new Option('Oldest first','oldest'));order.value=settings.order;
+    const who=make('select');who.id='group-feed-who';who.add(new Option('Active members','members'));who.add(new Option('Group owner only','owner'));who.value=settings.posting;
+    const toggles={},draft=settings.design;
+    const placementNote=make('p');placementNote.id='group-menu-position-note';placementNote.setAttribute('aria-live','polite');
+    const placementPicker=make('select');placementPicker.id='group-design-placement';placementPicker.setAttribute('aria-describedby',placementNote.id);
+    function refreshPlacement(){
+      const choices=groupTemplateMenus[draft.layout];const before=draft.placement;
+      if(!choices.includes(before))draft.placement=choices[0];
+      draft.menu=draft.placement.startsWith('side')?'side':'top';
+      placementPicker.replaceChildren(...choices.map(key=>new Option(groupMenuOptions[key],key)));
+      placementPicker.value=draft.placement;placementPicker.disabled=choices.length===1;
+      const hint=choices.length===1?'This template fixes the menu at '+groupMenuOptions[draft.placement]+'.':
+        choices.length===Object.keys(groupMenuOptions).length?'This template supports all five menu positions.':'This template supports the positions shown here.';
+      placementNote.textContent=(before!==draft.placement&&choices.length!==1?'Menu moved to '+groupMenuOptions[draft.placement]+'. ':'')+hint;
+    }
+    const picker=(title,key,options)=>{
+      const select=make('select');select.id='group-design-'+key;
+      for(const [value,caption] of Object.entries(options))select.add(new Option(caption,value));
+      select.value=draft[key];select.onchange=()=>{draft[key]=select.value;if(key==='layout')refreshPlacement();renderVisual();};
+      form.append(Object.assign(make('label',title),{htmlFor:select.id}),select);
+    };
+    form.append(Object.assign(make('label','Group Feed order'),{htmlFor:order.id}),order,
+      Object.assign(make('label','Who can post in the group Feed?'),{htmlFor:who.id}),who,make('h3','Optional group pages'));
+    for(const kind of ['events','polls','quizzes','media','messages']){
+      const input=Object.assign(make('input'),{type:'checkbox',id:'group-page-'+kind,checked:settings.pages[kind]});
+      const line=make('div');line.append(input,Object.assign(make('label','Enable '+groupWorkspaceLabels[kind]),{htmlFor:input.id}));
+      form.append(line);toggles[kind]=input;
+    }
+    form.append(make('p','Turning a page off hides it from members, but keeps its sample content if you turn it back on.'),make('h3','Group page builder'));
+    picker('Layout template','layout',groupLayouts);
+    form.append(Object.assign(make('label','Menu position'),{htmlFor:placementPicker.id}),placementPicker,placementNote);
+    placementPicker.onchange=()=>{draft.placement=placementPicker.value;refreshPlacement();renderVisual();};
+    refreshPlacement();
+    picker('Tab colour','tabColor',groupColors);
+    picker('Menu colour','menuColor',groupColors);
+    const colours=make('fieldset');colours.className='group-theme-controls';
+    colours.append(make('legend','Group colours'));
+    const inputs={};
+    for(const [key,caption] of Object.entries(groupThemeLabels)){
+      const control=Object.assign(make('input'),{id:'group-theme-'+key,type:'color',value:draft.theme[key]});
+      const line=make('div');line.append(Object.assign(make('label',caption),{htmlFor:control.id}),control);
+      control.oninput=control.onchange=()=>{draft.theme[key]=control.value;renderVisual();};inputs[key]=control;
+      colours.append(line);
+    }
+    colours.append(action('Reset group colours',()=>{
+      draft.theme={...groupDefaultTheme};
+      for(const key of Object.keys(inputs))inputs[key].value=draft.theme[key];
+      renderVisual();
+    }));
+    const contrast=make('p');contrast.tabIndex=-1;contrast.setAttribute('aria-live','polite');
+    const contrastHint='Choose a darker text, link or accent colour, or a contrasting background. The preview keeps readable colours until the combination is fixed.';
+    const visual=make('div');visual.className='group-design-preview';
+    const editDetails=Object.assign(make('a','Edit group details, cover, rules and join questions'),{href:'#group-edit='+id,className:'community-back'});
+    form.append(colours,contrast,make('h4','Design preview'),visual,editDetails);
+    const list=make('ol');list.className='group-tab-editor';
+    const live=make('p');live.setAttribute('aria-live','polite');
+    const add=action('Add custom page',()=>{
+      if(draft.custom.length>=8){live.textContent='This preview supports up to eight custom pages.';return;}
+      const key='custom-'+(++draft.highestCustom);
+      draft.custom.push({key,label:'',body:''});draft.tabOrder.push(key);drawTabs();list.querySelector('#group-title-'+key)?.focus();
+    });
+    form.append(make('h4','Tab order'),make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,add,live);
+    function tabName(key){return groupWorkspaceLabels[key]??(draft.custom.find(row=>row.key===key)?.label||'New custom page');}
+    function renderVisual(){
+      const readable=groupSafeTheme(draft.theme);
+      contrast.textContent=readable?'':contrastHint;
+      applyGroupDesign(visual,{...draft,theme:readable??settings.design.theme});
+      const bar=make('div');bar.className='group-builder-nav';
+      for(const key of draft.tabOrder.filter(key=>!groupOptionalTabs.includes(key)||toggles[key].checked)){
+        const tab=make('span',tabName(key));if(!bar.childElementCount)tab.setAttribute('aria-current','page');bar.append(tab);
+      }
+      const sample=make('div');sample.className='group-design-example';
+      const exampleLink=make('span','Example group link');exampleLink.className='group-link-example';
+      sample.append(make('h4','Sample group page'),make('p','This is how regular group text will look.'),exampleLink);
+      visual.replaceChildren(bar,sample);
+    }
+    let dragging=null;
+    function reorder(from,to,direction=0){
+      const pos=draft.tabOrder.indexOf(from),dest=draft.tabOrder.indexOf(to);
+      if(pos<0||dest<0||pos===dest)return;
+      draft.tabOrder.splice(pos,1);draft.tabOrder.splice(dest,0,from);
+      drawTabs();live.textContent=tabName(from)+' moved to position '+(dest+1)+'.';
+      if(direction){const row=[...list.children].find(li=>li.dataset.key===from);const control=row?.querySelector(direction<0?'[data-up]':'[data-down]');
+        (control&&!control.disabled?control:row?.querySelector(direction<0?'[data-down]':'[data-up]'))?.focus();}
+    }
+    function drawTabs(){
+      list.replaceChildren();
+      for(const [i,key] of draft.tabOrder.entries()){
+        const li=make('li');li.dataset.key=key;
+        const line=make('div');line.className='group-tab-editor-line';
+        const grip=make('span','↕ '+tabName(key));grip.draggable=true;grip.className='group-tab-grip';
+        grip.ondragstart=e=>{dragging=key;e.dataTransfer.setData('text/plain',key);e.dataTransfer.effectAllowed='move';};
+        grip.ondragend=()=>{dragging=null;};
+        li.ondragover=e=>{if(dragging&&dragging!==key){e.preventDefault();e.dataTransfer.dropEffect='move';}};
+        li.ondrop=e=>{if(!dragging||!open())return;e.preventDefault();const from=dragging;dragging=null;reorder(from,key);};
+        const up=action('Up',()=>reorder(key,draft.tabOrder[i-1],-1));
+        const down=action('Down',()=>reorder(key,draft.tabOrder[i+1],1));
+        up.setAttribute('aria-label','Move '+tabName(key)+' up');down.setAttribute('aria-label','Move '+tabName(key)+' down');
+        up.dataset.up='';down.dataset.down='';up.disabled=i===0;down.disabled=i===draft.tabOrder.length-1;
+        line.append(grip,up,down);li.append(line);
+        if(groupOptionalTabs.includes(key))line.append(make('small',toggles[key].checked?'On':'Off'));
+        const row=draft.custom.find(r=>r.key===key);
+        if(row){
+          const index=draft.custom.indexOf(row)+1;
+          const name=field(li,'Custom page '+index+' name','group-title-'+key,'text',35);
+          const body=field(li,'Custom page '+index+' text','group-body-'+key,'textarea',1200);
+          name.value=row.label;body.value=row.body;
+          name.oninput=()=>{row.label=name.value;grip.textContent='↕ '+tabName(key);
+            up.setAttribute('aria-label','Move '+tabName(key)+' up');down.setAttribute('aria-label','Move '+tabName(key)+' down');renderVisual();};
+          body.oninput=()=>{row.body=body.value;};
+          li.append(action('Remove custom page '+index,()=>{draft.custom=draft.custom.filter(r=>r!==row);
+            draft.tabOrder=draft.tabOrder.filter(k=>k!==key);drawTabs();add.focus();}));
+        }
+        list.append(li);
+      }
+      renderVisual();
+    }
+    for(const box of Object.values(toggles))box.onchange=drawTabs;
+    drawTabs();
+    submit(form,'Save group page settings',()=>{
+      if(!groupSafeTheme(draft.theme)){status.textContent=contrastHint;contrast.focus();return;}
+      if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,design:draft})){
+        redraw();const note=target.querySelector('[role=status]');if(note)note.textContent='Group page settings saved.';
+      }else status.textContent='Give every custom page a different name. Built-in names are reserved.';
+    });
+  }else if(custom){
+    const body=make('p',custom.body||'This group page doesn’t have any text yet.');body.className='group-custom-body';main.append(body);
+  }else if(tab==='members'){
+    const list=make('ul');
+    for(const row of state.members(view,id))list.append(make('li',row.label+' · '+(row.role==='owner'?'Owner':'Member')));
+    main.append(make('p','Only active members are listed. No private profile details are included.'),list);
+  }else if(tab==='messages'){
+    main.append(make('p','This sample room is for active members of this exact group. Messages stay in this preview, not your personal Inbox.'));
+    const thread=make('ul');
+    const names={owner:'Group owner sample view',member:'Active group member',pending:'Pending group applicant',blocked:'Group-blocked sample viewer'};
+    for(const message of state.readGroupMessages(view,id)){const li=make('li'),by=make('strong',(names[message.author]??'Sample member')+': ');li.append(by,doc.createTextNode(message.text));thread.append(li);}
+    if(thread.childElementCount)main.append(thread);else main.append(make('p','No group messages yet.'));
+    const form=formFor(),input=field(form,'Write a group message','group-room-message','textarea',500);
+    submit(form,'Send sample group message',()=>{if(state.sendGroupMessage(view,id,input.value))redraw();else status.textContent='Write a sample message first.';});
+  }else if(tab==='media'){
+    const items=state.readPosts(view,id).filter(item=>item.image||item.attachment);
+    if(!items.length)main.append(make('p','No group media yet. Add a photo, audio or video in the group Feed.'));
+    for(const item of items){
+      const article=make('article');article.className='card';
+      if(item.text)article.append(make('p',item.text));
+      if(item.image){const img=make('img');img.src=item.image.src;img.alt=item.image.alt;img.className='sample-post-picture';article.append(img);}
+      const control=mediaControl(item,'media');if(control)article.append(control);
+      main.append(article);
+    }
+  }else if(tab==='feed'){
+    if(sharedPost)main.append(Object.assign(make('a','See all group posts'),{href:'#group-section='+id+'&feed',className:'community-back'}));
+    else if(state.canPost(view,id)){
+      const form=formFor(),text=field(form,'Write a group post','group-feed-text','textarea',650);
+      const file=field(form,'Add one photo (optional)','group-feed-photo','file');file.accept='image/png,image/jpeg,image/webp';
+      const pic=make('div');form.append(pic,make('p','One PNG, JPG or WebP, up to 2 MB. Or choose one audio or video file below.'));
+      const kind=make('select');kind.id='group-feed-media-kind';kind.add(new Option('No audio or video',''));kind.add(new Option('Audio (MP3 or WAV)','audio'));kind.add(new Option('Video (MP4 or WebM)','video'));
+      form.append(Object.assign(make('label','Audio or video type'),{htmlFor:kind.id}),kind);
+      const media=field(form,'Audio or video file','group-feed-media-file','file'),mediaTitle=field(form,'Media title (optional)','group-feed-media-title','text',80);
+      const hint=make('p','Audio up to 10 MB. Video up to 40 MB in this offline rehearsal. Nothing uploads.');
+      form.append(hint);
+      kind.onchange=()=>{media.value='';media.disabled=!kind.value;media.accept=kind.value==='audio'?'audio/mpeg,audio/wav,audio/x-wav':'video/mp4,video/webm';};
+      kind.onchange();
+      let photo=null,reading=false;
+      const send=submit(form,'Post to group Feed',async()=>{
+        if(reading)return;
+        const chosen=media.files?.[0];
+        if(kind.value&&!chosen){status.textContent='Choose an audio or video file, or select No audio or video.';return;}
+        reading=send.disabled=true;
+        try{
+          const done=await state.post(view,id,{text:text.value,image:photo,media:chosen?{kind:kind.value,file:chosen,title:mediaTitle.value}:null},open);
+          if(!open())return;
+          if(done)redraw();else status.textContent='Write a post or choose one valid photo, audio or video file.';
+        }finally{if(open()){reading=send.disabled=false;}}
+      });
+      file.onchange=async()=>{
+        const chosen=file.files?.[0];if(!chosen||!open()||reading)return;
+        reading=file.disabled=send.disabled=true;
+        try{
+          const value=await readBlogImage(chosen);if(!open())return;
+          if(!value){status.textContent='Choose a valid PNG, JPG or WebP up to 2 MB.';return;}
+          const img=make('img');img.src=value.src;await img.decode();if(!open())return;
+          photo={...value,alt:'Photo attached to group post'};img.alt=photo.alt;img.className='sample-post-picture';
+          pic.replaceChildren(img,action('Remove attached photo',()=>{photo=null;pic.replaceChildren();file.focus();}));
+        }catch{if(open())status.textContent='The photo could not be opened.';}
+        finally{if(open()){reading=file.disabled=send.disabled=false;file.value='';}}
+      };
+    }else main.append(make('p','Only this group’s owner can post here right now.'));
+    const posts=state.readPosts(view,id).filter(item=>!sharedPost||item.id===sharedPost);
+    if(!posts.length)main.append(make('p','No group posts yet.'));
+    for(const item of posts){
+      const article=make('article');article.className='card';
+      if(item.text)article.append(make('p',item.text));
+      if(item.image){const img=make('img');img.src=item.image.src;img.alt=item.image.alt;img.className='sample-post-picture';article.append(img);}
+      const control=mediaControl(item,'feed');if(control)article.append(control);
+      const actions=make('div');actions.className='group-feed-actions';
+      const like=action((item.liked?'Unlike':'Like')+' · '+item.likeCount,()=>{if(state.toggleLike(view,id,item.id))redraw();});
+      like.setAttribute('aria-pressed',String(item.liked));
+      const comments=make('details');comments.open=Boolean(item.comments.length);
+      comments.append(make('summary','Comments · '+item.comments.length));
+      for(const comment of item.comments)comments.append(make('p',(groupActorNames[comment.author]??'Sample member')+': '+comment.text));
+      const form=make('form');form.className='profile-builder-field';
+      const input=field(form,'Write a comment','comment-'+item.id,'textarea',400);
+      submit(form,'Post comment',()=>{if(state.comment(view,id,item.id,input.value))redraw();else status.textContent='Write a comment first, up to 400 characters.';});
+      comments.append(form);actions.append(like);
+      const href=state.share(view,id,item.id);
+      if(href){
+        const share=make('div');share.hidden=true;
+        const shareInput=field(share,'Members-only link','share-'+item.id);
+        shareInput.value=href;shareInput.readOnly=true;
+        share.append(make('p','This preview link works only in this copy with access to this exact group. It never posts to the public Feed.'),
+          Object.assign(make('a','Open shared post'),{href,className:'community-back'}));
+        const shareButton=action('Share',()=>{share.hidden=!share.hidden;shareButton.setAttribute('aria-expanded',String(!share.hidden));if(!share.hidden){shareInput.focus();shareInput.select();}});
+        shareButton.setAttribute('aria-expanded','false');actions.append(shareButton);article.append(actions,share);
+      }else article.append(actions);
+      article.append(comments);
+      main.append(article);
+    }
+  }else if(tab==='events'){
+    const eventRoute=route.event?{kind:'event',id:route.event}:{kind:'events'};
+    renderSampleEvents(main,state.eventsFor(id),state.eventResult(view,id),eventRoute,{
+      view,groupScope:id,current:()=>{const actor=currentView();return {view:actor,result:state.eventResult(actor,id)};}
+    });
+  }else if(tab==='polls'||tab==='quizzes'){
+    mountSampleQuestionnaires(main,state.questionnaires,{view,scope:id,kind:tab==='polls'?'poll':'quiz',currentView});
+  }
+  target.replaceChildren(page);
+}

@@ -1,0 +1,234 @@
+// Offline sample state only. Keep live answer validation and stored keys server-side.
+const questionnaireFormats={single:'Pick one',multiple:'Pick several',typed:'Type an answer'};
+const questionnaireText=(value,max)=>typeof value==='string'&&value.trim().length<=max?value.trim():'';
+const questionnaireKey=value=>value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
+function questionnaireChoices(values,min,max,maxChars){
+  if(!Array.isArray(values)||values.length<min||values.length>max)return null;
+  const clean=values.map(item=>questionnaireText(item,maxChars));
+  return clean.every(Boolean)&&new Set(clean.map(questionnaireKey)).size===clean.length?clean:null;
+}
+function questionnaireSelection(value,format,count){
+  return Array.isArray(value)&&value.length>0&&(format!=='single'||value.length===1)&&value.every(i=>Number.isInteger(i)&&i>=0&&i<count)&&new Set(value).size===value.length?[...value].sort((a,b)=>a-b):null;
+}
+export function quizKeyAfterOptionEdit(options,selected,format){
+  const valid=questionnaireChoices(options,2,6,70);
+  if(!valid||!['single','multiple'].includes(format)||!(selected instanceof Set))return [];
+  const key=valid.flatMap((option,index)=>selected.has(questionnaireKey(option))?[index]:[]);
+  return format==='single'&&key.length!==1?[]:key;
+}
+function questionnaireQuestion(source,kind){
+  const prompt=questionnaireText(source?.prompt,160),format=source?.format;
+  if(!prompt||!Object.hasOwn(questionnaireFormats,format))return null;
+  if(format==='typed'){
+    const key=kind==='quiz'?questionnaireChoices(source.key,1,6,100)?.map(questionnaireKey):null;
+    return kind==='quiz'&&!key?null:{prompt,format,options:[],key};
+  }
+  const options=questionnaireChoices(source.options,2,6,70);
+  if(!options)return null;
+  const key=kind==='quiz'?questionnaireSelection(source.key,format,options.length):null;
+  return kind==='quiz'&&!key?null:{prompt,format,options,key};
+}
+
+export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true}){
+  const items=new Map();let number=0;
+  const enabled=(view,scope,kind)=>['poll','quiz'].includes(kind)&&canUse(view,scope,kind);
+  const visible=(view,scope,kind,row)=>row?.scope===scope&&row?.kind===kind&&enabled(view,scope,kind)&&
+    (!row.private||row.author===view)&&canSeeAuthor(view,row.author);
+  function create(view,scope,kind,input){
+    if(!enabled(view,scope,kind)||!canCreate(view,scope,kind)||!input||!Array.isArray(input.questions)||
+      input.questions.length<1||input.questions.length>(kind==='poll'?1:8)||
+      [...items.values()].filter(row=>row.scope===scope&&row.kind===kind).length>=25)return null;
+    const questions=input.questions.map(q=>questionnaireQuestion(q,kind));
+    if(questions.some(q=>!q))return null;
+    const title=kind==='poll'?questions[0].prompt:questionnaireText(input.title,110);
+    if(!title)return null;
+    const id='questionnaire-'+(++number);
+    items.set(id,{id,scope,kind,author:view,title,private:scope==='site'&&input.audience!=='community',questions,responses:new Map()});
+    return id;
+  }
+  function submit(view,scope,kind,id,values){
+    const row=items.get(id);
+    if(!visible(view,scope,kind,row)||!Array.isArray(values)||values.length!==row.questions.length||
+      (kind==='quiz'&&row.responses.has(view)))return false;
+    const answers=row.questions.map((q,i)=>q.format==='typed'?questionnaireText(values[i],250):questionnaireSelection(values[i],q.format,q.options.length));
+    if(answers.some(a=>!a))return false;
+    if(kind==='quiz'){
+      const verdict=row.questions.map((q,i)=>q.format==='typed'?q.key.includes(questionnaireKey(answers[i])):
+        q.key.length===answers[i].length&&q.key.every((index,j)=>index===answers[i][j]));
+      row.responses.set(view,{verdict});
+    }else row.responses.set(view,{answers});
+    return true;
+  }
+  function withdraw(view,scope,id){
+    const row=items.get(id);
+    return visible(view,scope,'poll',row)&&row.responses.delete(view);
+  }
+  function list(view,scope,kind){
+    return [...items.values()].reverse().filter(row=>visible(view,scope,kind,row)).map(row=>{
+      const reply=row.responses.get(view);
+      const liveResponses=[...row.responses].filter(([actor])=>enabled(actor,scope,kind)&&(!row.private||actor===row.author)&&canSeeAuthor(actor,row.author));
+      const poll=row.questions[0],isPoll=kind==='poll';
+      return {id:row.id,title:row.title,own:row.author===view,private:row.private,
+        questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options]})),
+        result:reply?.verdict?[...reply.verdict]:null,
+        response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
+        participants:isPoll?liveResponses.length:null,
+        counts:isPoll&&poll.format!=='typed'?poll.options.map((_,i)=>liveResponses.filter(([,r])=>r.answers[0].includes(i)).length):null,
+        textReplies:isPoll&&poll.format==='typed'&&row.author===view?liveResponses.map(([,r])=>r.answers[0]):null};
+    });
+  }
+  return {create,submit,withdraw,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
+}
+
+export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView}){
+  const d=host.ownerDocument,make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
+  const panel=make('section');panel.className='sample-questionnaires';host.append(panel);
+  const here=()=>panel.isConnected&&view===currentView();
+  let nextField=0;
+  const labelField=(container,text,field)=>{
+    field.id='sample-questions-'+kind+'-'+(++nextField);
+    const wrapper=make('div');wrapper.className='questionnaire-field';
+    const label=make('label',text);label.htmlFor=field.id;wrapper.append(label,field);container.append(wrapper);return field;
+  };
+  const button=(text,type='button')=>Object.assign(make('button',text),{type});
+  const input=(type,max)=>Object.assign(make('input'),{type,maxLength:max});
+  const area=(rows,max)=>Object.assign(make('textarea'),{rows,maxLength:max});
+  const split=source=>source.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const kindName=kind==='poll'?'poll':'quiz';
+  const notice=make('p');notice.setAttribute('role','status');notice.tabIndex=-1;
+  const listing=make('div');
+  function say(text){notice.textContent=text;notice.focus({preventScroll:true});}
+  if(state.canCreate(view,scope,kind)){
+    const create=make('details');create.append(make('summary','Create a '+kindName));
+    const form=make('form');form.className='profile-builder-field';
+    const title=kind==='quiz'?labelField(form,'Quiz title',input('text',110)):null;
+    let audience=null;
+    if(scope==='site'){
+      audience=make('select');audience.add(new Option('Only me','only-me'));audience.add(new Option('Chatternet community','community'));
+      labelField(form,'Who can see this?',audience);
+    }
+    const fields=make('div');form.append(fields);
+    const drafts=[];
+    function addQuestion(){
+      const index=drafts.length+1;
+      const box=make('fieldset');box.className='questionnaire-item';box.append(make('legend',kind==='poll'?'Poll setup':'Question '+index));
+      const prompt=labelField(box,kind==='poll'?'Poll question':'Question '+index+' text',input('text',160));
+      const format=make('select');for(const [key,name] of Object.entries(questionnaireFormats))format.add(new Option(name,key));
+      labelField(box,kind==='poll'?'Answer format':'Question '+index+' format',format);
+      const options=labelField(box,'Options, one per line',area(3,430));
+      const answerChoices=kind==='quiz'?make('fieldset'):null;
+      const correct=new Set();
+      if(answerChoices){answerChoices.className='questionnaire-item questionnaire-answer-key';box.append(answerChoices);}
+      const typed=kind==='quiz'?labelField(box,'Accepted answers, one per line',area(3,625)):null;
+      const update=()=>{
+        options.parentElement.hidden=format.value==='typed';
+        if(typed)typed.parentElement.hidden=format.value!=='typed';
+        if(!answerChoices)return;
+        answerChoices.hidden=format.value==='typed';
+        if(answerChoices.hidden)return;
+        const values=split(options.value);
+        const offered=new Set(values.map(questionnaireKey));
+        for(const id of correct)if(!offered.has(id))correct.delete(id);
+        if(format.value==='single'&&correct.size>1)correct.clear();
+        answerChoices.replaceChildren(make('legend',format.value==='single'?'Select the correct answer':'Select all correct answers'));
+        if(!questionnaireChoices(values,2,6,70)){
+          answerChoices.append(make('p','Enter two to six different options above, then select the correct answer here.'));
+          return;
+        }
+        for(const value of values){
+          const id=questionnaireKey(value),choice=input(format.value==='single'?'radio':'checkbox',0);
+          choice.name='quiz-key-'+index;choice.checked=correct.has(id);
+          choice.onchange=()=>{
+            if(!here())return;
+            if(format.value==='single')correct.clear();
+            if(choice.checked)correct.add(id);else correct.delete(id);
+          };
+          const label=make('label');label.className='questionnaire-option';label.append(choice,d.createTextNode(value));answerChoices.append(label);
+        }
+      };
+      format.onchange=update;options.oninput=update;update();
+      if(kind==='quiz'){
+        const remove=button('Remove question '+index);remove.onclick=()=>{
+          if(!here()||drafts.length<2||box!==fields.lastElementChild)return;
+          drafts.pop();box.remove();showRemove();
+        };box.append(remove);
+        drafts.push({prompt,format,options,correct,typed,remove});
+      }else drafts.push({prompt,format,options,correct,typed});
+      fields.append(box);return prompt;
+    }
+    const more=button('Add another question');
+    function showRemove(){drafts.forEach((row,i)=>{if(row.remove)row.remove.hidden=drafts.length<2||i!==drafts.length-1;});more.disabled=drafts.length>=8;}
+    addQuestion();showRemove();
+    if(kind==='quiz'){
+      more.onclick=()=>{if(here()&&drafts.length<8){addQuestion().focus();showRemove();}};form.append(more);
+    }
+    form.append(button('Save '+kindName,'submit'));
+    form.onsubmit=e=>{
+      e.preventDefault();if(!here())return;
+      const id=state.create(view,scope,kind,{title:title?.value,audience:audience?.value,
+        questions:drafts.map(({prompt,format,options,correct,typed})=>{
+          const values=split(options.value);
+          return {prompt:prompt.value,format:format.value,options:values,
+            key:format.value==='typed'?split(typed?.value??''):quizKeyAfterOptionEdit(values,correct,format.value)};
+        })});
+      if(!id){say('Check every question. Choice questions need two to six different options. For quizzes, select the correct choices or enter accepted written answers.');return;}
+      while(drafts.length>1){drafts.pop();fields.lastElementChild.remove();}
+      form.reset();drafts[0].correct.clear();drafts[0].format.onchange();showRemove();create.open=false;draw();say(kind==='quiz'?'Sample quiz saved.':'Sample poll saved.');
+    };
+    create.append(form);panel.append(create);
+  }
+  function draw(){
+    listing.replaceChildren();
+    const rows=state.list(view,scope,kind);
+    if(!rows.length){listing.append(make('p','No '+(kind==='poll'?'new polls':'quizzes')+' in this sample view yet.'));return;}
+    for(const row of rows){
+      const card=make('article');card.className='card';card.append(make('h3',row.title));
+      if(row.private)card.append(make('p','Only me'));
+      if(row.result){
+        card.append(make('p','Your score: '+row.result.filter(Boolean).length+' of '+row.result.length));
+        const results=make('ol');
+        row.result.forEach((correct,i)=>results.append(make('li',row.questions[i].prompt+' · '+(correct?'Correct':'Incorrect'))));
+        card.append(results);
+      }else{
+        const form=make('form');
+        const read=row.questions.map((question,i)=>{
+          const box=make('fieldset');box.className='questionnaire-item';
+          box.append(make('legend',(kind==='quiz'?(i+1)+'. '+question.prompt+' · ':'')+questionnaireFormats[question.format]));
+          form.append(box);
+          if(question.format==='typed'){
+            const reply=labelField(box,kind==='poll'?'Your written response':'Your answer to question '+(i+1),area(2,250));
+            if(typeof row.response==='string')reply.value=row.response;
+            return ()=>reply.value;
+          }
+          const choices=question.options.map((answer,j)=>{
+            const field=input(question.format==='single'?'radio':'checkbox',0);
+            field.name=row.id+'-answer-'+i;field.checked=Array.isArray(row.response)&&row.response.includes(j);
+            const label=make('label');label.className='questionnaire-option';label.append(field,d.createTextNode(answer));box.append(label);return field;
+          });
+          return ()=>choices.flatMap((field,i)=>field.checked?[i]:[]);
+        });
+        form.append(button(kind==='poll'?'Save response':'Submit quiz','submit'));
+        form.onsubmit=e=>{
+          e.preventDefault();if(!here())return;
+          if(state.submit(view,scope,kind,row.id,read.map(get=>get()))){draw();say(kind==='poll'?'Response saved.':'Quiz marked. Your score is shown below.');}
+          else say('Answer each question before submitting.');
+        };
+        if(row.response!==null){
+          const clear=button('Withdraw response');clear.onclick=()=>{if(here()&&state.withdraw(view,scope,row.id)){draw();say('Response withdrawn.');}};form.append(clear);
+        }
+        card.append(form);
+      }
+      if(kind==='poll'){
+        card.append(make('p',row.participants+' '+(row.participants===1?'response':'responses')));
+        if(row.counts){
+          const results=make('ul');row.counts.forEach((n,i)=>results.append(make('li',row.questions[0].options[i]+' · '+n)));card.append(results);
+        }else if(row.textReplies){
+          const privateText=make('details');privateText.append(make('summary','Written responses (creator only)'));
+          const list=make('ul');row.textReplies.forEach(answer=>list.append(make('li',answer)));privateText.append(list);card.append(privateText);
+        }else card.append(make('p','Only the poll creator can read written responses.'));
+      }
+      listing.append(card);
+    }
+  }
+  panel.append(notice,listing);draw();
+}

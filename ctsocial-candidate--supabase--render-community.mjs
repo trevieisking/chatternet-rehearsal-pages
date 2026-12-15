@@ -1,0 +1,263 @@
+// Render allowlisted fields as plain text. No embedded media or user HTML.
+const GROUP_ID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function groupRoute(hash){
+  if(hash==='#feed'||hash===''||hash==='#community-main') return {kind:'feed'};
+  if(hash==='#my-group-posts')return {kind:'feed',scope:'joined-groups'};
+  if(hash==='#groups') return {kind:'directory'};
+  if(hash==='#home') return {kind:'home'};
+  const match=/^#group=([^&]+)(?:&from=(groups|home|events|polls|my-group-posts))?$/.exec(hash);
+  if(!match||!GROUP_ID.test(match[1]))return {kind:'unavailable'};
+  return {kind:'group',id:match[1].toLowerCase(),from:match[2]||'feed'};
+}
+
+export function selectGroup(result,route){
+  if(route.kind!=='group'||result.state!=='ready') return null;
+  const group=result.groups.find(g=>g.id.toLowerCase()===route.id);
+  return group?{group,posts:result.posts.filter(p=>p.groupId===group.id)}:null;
+}
+
+export function splitVisibleGroups(result,memberships){
+  const myGroups=[],discover=[];
+  if(result.state==='ready'){
+    for(const group of result.groups){
+      (memberships.has(group.id)?myGroups:discover).push(group);
+    }
+  }
+  return {myGroups,discover};
+}
+
+export function latestVisiblePosts(result){
+  return result.state==='ready'?result.posts.slice(0,3):[];
+}
+
+export function selectJoinedGroupFeed(result,memberships){
+  if(result.state!=='ready')return result;
+  const groups=result.groups.filter(group=>memberships.has(group.id));
+  const visibleGroups=new Set(groups.map(group=>group.id));
+  return {...result,groups,posts:result.posts.filter(post=>visibleGroups.has(post.groupId))};
+}
+
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false}={}){
+  const doc=target.ownerDocument;
+  const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
+  const link=(label,href)=>Object.assign(make('a',label),{href});
+  const focusHeading=(tag,text)=>Object.assign(make(tag,text),{tabIndex:-1});
+  const groups=new Map(result.state==='ready'?result.groups.map(g=>[g.id,g.name]):[]);
+  const groupLink=(group,origin,from='feed')=>{
+    const a=link(group.name,'#group='+group.id+(from==='feed'?'':'&from='+from));
+    a.dataset.groupOrigin=origin;
+    return a;
+  };
+  if(navigation&&route.kind==='home'){
+    const home=make('section','');
+    home.className='community-home';
+    const welcome=make('section','');
+    welcome.className='card community-welcome';
+    const flag=make('p','CHATTERNET HOME');
+    flag.className='tag';
+    welcome.append(flag,focusHeading('h2','Welcome to Chatternet'),make('p','Catch up with the community, then jump straight into the Feed or your Groups.'));
+    const shortcuts=make('nav','');
+    shortcuts.className='community-shortcuts';
+    shortcuts.setAttribute('aria-label','Home shortcuts');
+    for(const [label,description,href] of [['Open the Feed','Read the full conversation.','#feed'],['Explore Groups','Find My Groups and Discover.','#groups']]){
+      const tile=link('',href);
+      tile.className='community-shortcut';
+      tile.append(make('strong',label),make('span',description));
+      shortcuts.append(tile);
+    }
+    const latest=make('section','');
+    latest.className='community-latest';
+    latest.append(make('h3','Latest Posts'));
+    const posts=latestVisiblePosts(result);
+    if(result.state!=='ready')latest.append(make('p','Posts aren’t available in this sample view.'));
+    else if(!posts.length)latest.append(make('p','No posts to show.'));
+    else for(const post of posts)latest.append(postCard(post,true,'home'));
+    home.append(welcome,shortcuts,latest);
+    target.replaceChildren(home);
+    return;
+  }
+  if(navigation&&route.kind==='directory'){
+    const page=make('section','');
+    page.append(focusHeading('h2','Groups'));
+    if(result.state!=='ready'){
+      page.append(make('p','Group browsing isn’t available in this sample view.'));
+    }else{
+      const {myGroups,discover}=splitVisibleGroups(result,memberships);
+      page.append(directorySection('My Groups',myGroups,'You haven’t joined any groups in this sample view.'),
+        directorySection('Discover',discover,'No other groups to discover in this sample view.'));
+    }
+    target.replaceChildren(page);
+    return;
+  }
+  if(navigation&&route.kind==='shared-post'){
+    const panel=make('section','');panel.className='card';
+    const post=result.state==='ready'&&result.posts.find(row=>row.id===route.id);
+    panel.append(focusHeading('h2',post?'Shared post':'Post unavailable'));
+    if(post)panel.append(postCard(post));else panel.append(make('p','This shared post isn’t available in this sample view.'));
+    panel.append(backLink('Back to Feed','#feed'));target.replaceChildren(panel);return;
+  }
+  if(navigation&&route.kind==='saved'){
+    const page=make('section','');
+    page.append(focusHeading('h2','Saved posts'),backLink('Back to Feed','#feed'));
+    if(result.state!=='ready')page.append(make('p','Saved posts aren’t available in this sample view.'));
+    else{
+      page.append(make('p','Only you can see this sample list. Refreshing clears it.'));
+      if(!result.posts.length)page.append(make('p','No saved posts to show. Save a post from Feed to find it here.'));
+      else for(const post of result.posts)page.append(postCard(post,true));
+    }
+    target.replaceChildren(page);return;
+  }
+  const selection=navigation&&route.kind!=='feed'?selectGroup(result,route):null;
+  if(navigation&&route.kind!=='feed'){
+    const back=make('div','');
+    back.className='community-returns';
+    if(route.from==='groups')back.append(backLink('Back to Groups','#groups'));
+    if(route.from==='home')back.append(backLink('Back to Home','#home'));
+    if(route.from==='events')back.append(backLink('Back to Events','#events'));
+    if(route.from==='polls')back.append(backLink('Back to Polls','#polls'));
+    if(route.from==='my-group-posts')back.append(backLink('Back to My group posts','#my-group-posts'));
+    back.append(backLink('Back to Feed','#feed'));
+    const panel=make('section','');
+    panel.className='card';
+    if(!selection){
+      panel.append(focusHeading('h2','Group unavailable'),make('p','This group isn’t available in this sample view.'));
+      target.replaceChildren(back,panel);
+      return;
+    }
+    panel.append(focusHeading('h2',selection.group.name),make('p',selection.group.description));
+    panel.append(make('h3','Group posts'));
+    for(const post of selection.posts) panel.append(postCard(post,false,'group'));
+    if(!selection.posts.length)panel.append(make('p','No group posts to show.'));
+    groupExtras?.(panel,selection.group);
+    target.replaceChildren(back,panel);
+    return;
+  }
+  if(result.state!=='ready'){
+    target.replaceChildren(make('p',result.state==='locked'?'Sign in with an invited account.':'The community is not available.'));
+    return;
+  }
+  const groupList=make('ul','');
+  for(const group of result.groups){
+    const item=make('li','');
+    const privacy={public:'Public group',private:'Private group',unlisted:'Unlisted group'}[group.privacy];
+    item.append(navigation?groupLink(group,'directory:'+group.id):make('strong',group.name));
+    if(privacy)item.append(make('p',privacy));
+    item.append(make('p',group.description));
+    groupList.append(item);
+  }
+  const feed=make('section','');
+  if(route.scope==='joined-groups'){
+    const joined=selectJoinedGroupFeed(result,memberships);
+    feed.append(focusHeading('h2','My group posts'),make('p','Posts you can see from groups you’ve joined. This doesn’t change your Feed or group membership.'));
+    if(feedViews)feed.append(feedViewNav('joined-groups'));
+    for(const post of joined.posts)feed.append(postCard(post,true,'my-group-posts'));
+    if(!joined.posts.length)feed.append(make('p','No posts from groups you’ve joined are available in this view.'));
+    target.replaceChildren(feed);return;
+  }
+  feed.append(navigation?focusHeading('h2','Recent posts'):make('h2','Recent posts'));
+  if(feedViews)feed.append(feedViewNav(feedTag?null:'all'));
+  if(feedTag){feedExtras?.(feed);target.replaceChildren(feed);return;}
+  if(compose)feed.append(compose);
+  feedExtras?.(feed);
+  for(const post of result.posts)feed.append(postCard(post,true));
+  if(!result.posts.length)feed.append(make('p','No posts to show.'));
+  target.replaceChildren(make('h2','Groups'),groupList,feed);
+
+  function feedViewNav(selected){
+    const nav=make('nav','');
+    nav.className='community-returns';
+    nav.setAttribute('aria-label','Feed views');
+    for(const [key,label,href] of [['all','All posts','#feed'],['joined-groups','My group posts','#my-group-posts']]){
+      const a=backLink(label,href);
+      if(key===selected)a.setAttribute('aria-current','page');
+      nav.append(a);
+    }
+    return nav;
+  }
+
+  function backLink(label,href){
+    const a=link(label,href);
+    a.className='community-back';
+    return a;
+  }
+
+  function directorySection(title,rows,empty){
+    const section=make('section','');
+    section.className='card group-directory';
+    const heading=make('h3',title);
+    heading.id=title==='My Groups'?'my-groups-heading':'discover-groups-heading';
+    section.setAttribute('aria-labelledby',heading.id);
+    section.append(heading);
+    if(!rows.length){
+      section.append(make('p',empty));
+      return section;
+    }
+    const list=make('ul','');
+    for(const group of rows){
+      const li=make('li','');
+      li.append(groupLink(group,'groups:'+group.id,'groups'));
+      const label={public:'Public group',private:'Private group',unlisted:'Unlisted group'}[group.privacy];
+      if(label)li.append(make('small',label));
+      li.append(make('p',group.description));
+      list.append(li);
+    }
+    section.append(list);
+    return section;
+  }
+
+  function postCard(post,showGroup=false,from='feed'){
+    const card=make('article','');
+    if(postActions||postBookmark)card.dataset.samplePostId=post.id;
+    if(navigation)card.className='card post';
+    const byline=postByline?.(doc,post);
+    if(byline)card.append(byline);
+    if(showGroup&&post.groupId){
+      const name=groups.get(post.groupId);
+      const heading=make('h3','');
+      if(navigation&&name)heading.append(groupLink({name,id:post.groupId},from==='home'?'home:'+post.id:'post:'+post.id,from));
+      else heading.textContent=name??'Group post';
+      card.append(heading);
+    }
+    if(post.text)card.append(make('p',post.text));
+    const picture=postPicture?.(doc,post.image);
+    if(picture)card.append(picture);
+    if(!byline&&post.reactionCount)card.append(make('p',post.reactionCount+(post.reactionCount===1?' reaction':' reactions')));
+    let visibleComments=0;
+    let displayedComments;
+    if(post.comments.length){
+      const list=make('ul',''), parents=new Map();
+      for(const comment of post.comments){
+        const item=make('li','');item.append(make('span',comment.text));
+        if(byline&&comment.previewAuthor)item.prepend(make('strong',(commentAuthor??comment.previewAuthor)+': '));
+        if(comment.parentId===null)list.append(item);
+        else{
+          const parent=parents.get(comment.parentId);
+          if(!parent)continue;
+          if(!parent.children){parent.children=make('ul','');parent.item.append(parent.children);}
+          parent.children.append(item);
+        }
+        const picture=postPicture?.(doc,comment.image);
+        if(picture)item.append(picture);
+        if(comment.sampleEdited)item.append(make('small',' · Edited'));
+        const actions=commentActions?.(post,comment);if(actions)item.append(actions);
+        parents.set(comment.id,{item,children:null});
+        visibleComments++;
+      }
+      if(list.childElementCount)displayedComments=list;
+    }
+    if(byline){
+      const reactionText=reactionTotals?post.reactionCount+(post.reactionCount===1?' reaction':' reactions')+' · ':'';
+      const stats=make('small',reactionText+visibleComments+(visibleComments===1?' comment':' comments')+(post.sampleEdited?' · Edited':''));
+      stats.className='status';
+      card.append(stats);
+    }
+    if(displayedComments)card.append(displayedComments);
+    const actions=postActions?.(post);if(actions)card.append(actions);
+    const report=postReport?.(doc,post,from);
+    if(report)card.append(report);
+    const share=postShare?.(doc,post);if(share)card.append(share);
+    const bookmark=postBookmark?.(post);if(bookmark)card.append(bookmark);
+    return card;
+  }
+}

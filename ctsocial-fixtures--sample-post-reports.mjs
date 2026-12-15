@@ -1,0 +1,113 @@
+// Per-view, in-memory reporting rehearsal; no real submissions.
+const reportReasons=['Spam or scam','Harassment','Inappropriate content','Something else'];
+export function sampleReportsRoute(hash){
+  if(hash==='#reports')return {kind:'list'};
+  if(!hash.startsWith('#report-post='))return null;
+  const match=/^#report-post=([a-z0-9-]{1,100})(?:&from=(group|home))?$/.exec(hash);
+  return {kind:'post',id:match?.[1]??null,from:match?.[2]??null};
+}
+export function makeSampleReports(now=()=>new Date()){
+  const byView=new Map();
+  const decisions=new Map();
+  const example={id:'example-report',reason:'Spam or scam',note:'Fictional example: a post looked like an unwanted promotion.'};
+  let next=0;
+  function postFor(view,result,id){
+    if(view==='signedOut'||result?.state!=='ready'||typeof id!=='string')return null;
+    const post=result.posts.find(p=>p.id===id);
+    return post?.own===false?post:null;
+  }
+  function list(view,result){
+    if(view==='signedOut'||result?.state!=='ready')return [];
+    return (byView.get(view)??[]).map(({postId,...row})=>({...row}));
+  }
+  function submit(view,result,id,reason,note){
+    if(!postFor(view,result,id)||!reportReasons.includes(reason)||typeof note!=='string'||note.trim().length>400)return 'invalid';
+    const records=byView.get(view)??[];
+    if(records.some(row=>row.postId===id))return 'duplicate';
+    if(records.length>=30)return 'full';
+    byView.set(view,[{id:'sample-report-'+(++next),postId:id,reason,note:note.trim(),date:now().toISOString()},...records]);
+    return 'saved';
+  }
+  function reviewQueue(view){
+    if(view!=='moderator')return [];
+    const records=[...byView.values()].flat();
+    return [...records,example].map(({id,reason,note})=>({id,reason,note,decision:decisions.get(id)??'open'}));
+  }
+  function review(view,id,decision){
+    const target=reviewQueue(view).find(row=>row.id===id);
+    if(!target)return false;
+    if(target.decision==='open'? !['dismissed','follow-up'].includes(decision):decision!=='open')return false;
+    decisions.set(id,decision);
+    return true;
+  }
+  return {postFor,list,submit,reviewQueue,review};
+}
+export function sampleReportLink(doc,post,from){
+  const a=doc.createElement('a');
+  a.textContent='Report post';
+  a.className='community-back';
+  const origin=from==='home'?'&from=home':from==='group'?'&from=group':'';
+  a.href='#report-post='+post.id+origin;
+  return a;
+}
+export function renderSampleReports(target,state,result,route,{view,current,go}){
+  const doc=target.ownerDocument;
+  const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
+  const link=(text,href)=>Object.assign(make('a',text),{href,className:'community-back'});
+  const page=make('section');page.className='card';
+  if(view==='signedOut'||result?.state!=='ready'){
+    page.append(heading('Reports unavailable'),make('p','Sign in with an eligible account to report a post.'),link('Back to Feed','#feed'));
+  }else if(route.kind==='list'){
+    page.append(heading('My Reports'),make('p','These are your sample reports in this view. Nothing is sent to staff, and refreshing clears them.'));
+    const rows=state.list(view,result);
+    if(!rows.length)page.append(make('p','No reports in this sample view. To try it, choose Active group member, then select Report post on a Feed post.'));
+    else{
+      const list=make('ul');list.setAttribute('aria-label','Your sample reports');
+      for(const row of rows){
+        const item=make('li'),date=Object.assign(make('time',row.date.slice(0,10)),{dateTime:row.date});
+        item.append(make('strong',row.reason),make('p','Saved in this preview · '+row.id),date);
+        if(row.note)item.append(make('p',row.note));
+        list.append(item);
+      }
+      page.append(list);
+    }
+    page.append(link('Back to Feed','#feed'));
+  }else{
+    const post=state.postFor(view,result,route.id);
+    if(!post){
+      page.append(heading('Report unavailable'),make('p','This post can’t be reported in this view.'),link('Back to Feed','#feed'));
+    }else{
+      page.append(heading('Report a post'),make('p','Choose a reason. This is a private rehearsal and does not send or remove anything.'));
+      const excerpt=make('blockquote',post.text?.slice(0,160)||'This post contains a picture.');
+      page.append(excerpt);
+      const form=make('form');
+      form.setAttribute('aria-label','Report this sample post');
+      const select=Object.assign(make('select'),{id:'sample-report-reason',required:true});
+      select.append(Object.assign(make('option','Choose a reason'),{value:''}));
+      for(const reason of reportReasons)select.append(Object.assign(make('option',reason),{value:reason}));
+      const note=Object.assign(make('textarea'),{id:'sample-report-note',rows:4,maxLength:400,placeholder:'Add a note (optional)'});
+      const reasonLabel=Object.assign(make('label','Reason'),{htmlFor:select.id});
+      const noteLabel=Object.assign(make('label','Note (optional)'),{htmlFor:note.id});
+      const submit=Object.assign(make('button','Save sample report'),{type:'submit',className:'primary'});
+      const status=make('p');status.setAttribute('role','status');
+      form.append(reasonLabel,select,noteLabel,note,submit,status);
+      form.onsubmit=e=>{
+        e.preventDefault();
+        if(!target.contains(form))return;
+        const live=current();
+        if(live.view!==view)return;
+        const saved=state.submit(view,live.result,route.id,select.value,note.value);
+        if(saved==='saved')go('#reports');
+        else if(saved==='duplicate')status.textContent='You already saved a report for this post.';
+        else if(saved==='full')status.textContent='This preview is full. Refresh to start again.';
+        else status.textContent='This report can’t be saved in this view.';
+      };
+      page.append(form,link('My Reports','#reports'));
+      if(route.from==='home')page.append(link('Back to Home','#home'));
+      else if(route.from==='group'&&post.groupId)page.append(link('Back to Group','#group='+post.groupId+'&from=groups'));
+      else page.append(link('Back to Feed','#feed'));
+    }
+  }
+  target.replaceChildren(page);
+}

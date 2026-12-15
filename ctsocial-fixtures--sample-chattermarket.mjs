@@ -1,0 +1,784 @@
+import {sampleSellerCheckout} from './ctsocial-fixtures--sample-seller-checkout.mjs';
+import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
+import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
+// Fictional listings only. No seller contact, checkout, payment or uploads.
+const marketReportReasons=['Misleading listing','Prohibited item','Suspected scam','Other listing concern'];
+const marketCategories=['Home & Garden','Electronics','Hobbies','Computers & accessories','Gaming','Clothing & accessories','Art & crafts','Books & comics','Music & instruments','Photography','Collectibles','Sports & outdoors','Toys & games','DIY & tools','Pet supplies','Vehicle accessories','Other'];
+const maxListingOptions=10;
+const marketCurrencies={GBP:'British pound',EUR:'Euro',USD:'US dollar',CAD:'Canadian dollar',AUD:'Australian dollar',NZD:'New Zealand dollar',CHF:'Swiss franc',JPY:'Japanese yen',INR:'Indian rupee'};
+const marketCurrencyLabels={GBP:'£',EUR:'€',USD:'USD',CAD:'CAD',AUD:'AUD',NZD:'NZD',CHF:'CHF',JPY:'JPY',INR:'INR'};
+const marketPriceValid=(amount,currency)=>Object.hasOwn(marketCurrencies,currency)&&
+  (currency==='JPY'?/^\d{1,5}$/:/^\d{1,5}(?:\.\d{1,2})?$/).test(amount)&&Number(amount)>0;
+const marketFormatPrice=(amount,currency)=>new Intl.NumberFormat('en-GB',{style:'currency',currency}).format(Number(amount));
+const marketDurations=[1,3,5,7,10,14,30];
+const marketConditions={'':'Not specified',new:'New',used:'Used',refurbished:'Refurbished',parts:'For parts or repair'};
+const marketDeliveries={'':'Not specified',pickup:'Collection only',post:'Postage only',both:'Collection or postage'};
+const marketDay=24*60*60*1000;
+function marketDateTime(raw){
+  if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(raw))return null;
+  const t=new Date(raw+':00Z');
+  return Number.isFinite(t.valueOf())&&t.toISOString().slice(0,16)===raw?t.toISOString():null;
+}
+const marketWeightUnits={g:1,kg:1000,lb:453.59237};
+export function marketWeight(value,unit='g'){
+  const raw=String(value??'').trim();
+  if(!Object.hasOwn(marketWeightUnits,unit))return null;
+  if(raw==='')return {grams:null,value:'',unit};
+  if(!/^\d{1,7}(?:\.\d{1,3})?$/.test(raw))return null;
+  const grams=Number(raw)*marketWeightUnits[unit];
+  return grams>0&&grams<=1000000?{grams,value:raw,unit}:null;
+}
+function marketStock(value){
+  const raw=String(value??'').trim();
+  return raw===''?null:/^(?:0|[1-9][0-9]{0,3})$/.test(raw)?Number(raw):NaN;
+}
+function marketSaleDetails(input,currency,amount){
+  const format=input.saleFormat??'fixed',basis=input.saleBasis??'each';
+  const duration=Number(input.duration??30),requested=String(input.starts??'').trim();
+  const start=requested?marketDateTime(requested):null;
+  const bin=String(input.buyNow??'').trim();
+  const condition=input.condition??'',delivery=input.delivery??'';
+  const defects=String(input.defects??'').trim(),packed=marketWeight(input.packedWeight,input.packedWeightUnit),pack=marketWeight(input.netWeight,input.netWeightUnit),stock=marketStock(input.stock);
+  if(!['fixed','auction'].includes(format)||!['each','weight'].includes(basis)||!marketDurations.includes(duration)||
+    (requested&&!start)||!Object.hasOwn(marketConditions,condition)||!Object.hasOwn(marketDeliveries,delivery)||defects.length>250||
+    !packed||!pack||Number.isNaN(stock)||basis==='weight'&&(!pack.grams||packed.grams&&packed.grams<pack.grams)||
+    format==='auction'&&(stock!==null||bin&&(!marketPriceValid(bin,currency)||Number(bin)<=Number(amount))))return null;
+  return {saleFormat:format,saleBasis:basis,duration,starts:start,buyNow:format==='auction'?bin:'',condition,delivery,defects,
+    packedWeight:packed.grams,packedWeightValue:packed.value,packedWeightUnit:packed.unit,
+    netWeight:basis==='weight'?pack.grams:null,netWeightValue:basis==='weight'?pack.value:'',netWeightUnit:pack.unit,stock};
+}
+function marketUnitPrice(amount,currency,grams){return marketFormatPrice(Number(amount)*1000/grams,currency)+'/kg';}
+function marketWeightText(grams,value,unit){
+  const number=new Intl.NumberFormat('en-GB',{maximumFractionDigits:8});
+  if(unit==='kg'&&value)return number.format(Number(value))+' kg';
+  const metric=number.format(grams)+' g';
+  return unit==='lb'&&value?metric+' ('+number.format(Number(value))+' lb)':metric;
+}
+function marketOptionRows(rows,previous,nextKey,currency,basis='each'){
+
+  if(rows==null)return [];
+  if(!Array.isArray(rows)||rows.length>maxListingOptions)return null;
+  const names=new Set(),keys=new Set(),result=[];
+  for(const row of rows){
+    const name=typeof row?.name==='string'?row.name.trim().replace(/\s+/g,' '):'';
+    const key=name.normalize('NFKC').toLowerCase();
+    const amount=String(row?.amount??'').trim();
+    if(!name||name.length>50||names.has(key)||amount&&!marketPriceValid(amount,currency))return null;
+    const photo=row.photo?{src:row.photo.src,alt:typeof row.photo.alt==='string'&&row.photo.alt.trim()?row.photo.alt.trim():'Option photo: '+name}:null;
+    if(photo&&!validSamplePostPicture(photo)||row.available!=null&&typeof row.available!=='boolean')return null;
+    const optionKey=row.key??nextKey();
+    if(row.key&&!previous.some(option=>option.key===optionKey)||keys.has(optionKey))return null;
+    const netWeight=marketWeight(row.netWeight,row.netWeightUnit),stock=marketStock(row.stock);
+    if(Number.isNaN(stock)||!netWeight||basis==='weight'&&!netWeight.grams)return null;
+    names.add(key);keys.add(optionKey);
+    result.push({key:optionKey,name,amount,price:amount?marketFormatPrice(amount,currency):null,photo,
+      available:row.available!==false,netWeight:basis==='weight'?netWeight.grams:null,netWeightValue:basis==='weight'?netWeight.value:'',netWeightUnit:netWeight.unit,stock});
+  }
+  return result;
+}
+const marketShopLayouts={gallery:'Gallery',list:'Simple list',feature:'Featured first'};
+const marketShopAccents={purple:'Purple',blue:'Blue',green:'Green',rose:'Rose',teal:'Teal'};
+const marketShopBackgrounds={white:'White',lavender:'Lavender',cream:'Cream',mist:'Soft blue',mint:'Soft mint'};
+function marketShopTitle(seller){return seller==='owner'?'Sample owner’s shop':'Sample member’s shop';}
+function marketSeller(view){return ['owner','member'].includes(view)?view:null;}
+const maxListingPhotos=5;
+const marketUSBPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEVUlEQVR42u3dTWgcZRzA4Xcnm6gkwaZYBMUctLS1igar4CcRxKuU6kHRiwXrqRpFRESQQgUJYin10ArFi8XgR5GKuZbYRvyqWJsEkghNRLSRNFmzFU222fUglNhDMNmZzO7O85xKtslm381v/+9Mt5Pc3OxCANITWQIQIYgQECGIEBAhiBAQIYgQWFv5uL5Q+7pmq0nWFAul9CPUHll26ee/mhrz8oO4alxdipECId2DskiBkG6HkQIh3Q4jBUK6HUYKhHQ7jBQI6XYYKRDS7dDb1iBlUSwpA6suyCSEmp+EQJoR2otC0jtSkxBsR0GEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIofHkLcEa2LZ7oL6+4VMHuj1rayY3N7uwzM2uwJ21/KSYkGKhJEL5SbFGI3RMqMAMPZbaJEIQoTHoEYkQSFGdnZh5/2itvyTvO96wPyvO0FSjQU7M1H6B0MjbUQUiQgVCtichiBAQIYgQiF0j/Femvo8/XcVnPf7Ydk8/JiEgQhAhiBAQIYgQECGIEBAhZJCL/yZooPe+7pcHL/vzlhvannvkxnxT7mK5sufI6NTs/JdvPzA0OZcLudYrmw5+PvHF0HlLJ0IS9PqTm3sODk0V5h/q2vDC9pteeW+kdLG8a//pEMKm69v2PXurCEVIsta3t7Q0RyGEgTPTM8X/XOBn/NcLi4uVmv3O77h/R+M9Hd+fPCrCGNTXW7HfOXb2cE/XyZGZ/m+mvhsvLL3prk0db33yk9cpk5Bkffb1uYEz0w/eds1Lj248/uP0of6J5nz07vO3t+SjWzrbvx0r2I6KkNiUKyGKcuVypSnKLZYrIYSOtubODVedPjt37KtzJ4bOf/jqnYf6Jy4dE268rvVwT5d1yxr/RJGgkZ+Ld2/pCCHcc/P64cliCKESwps7t17bcUUI4erW5t9m5pf+/T/+LP0y/bd1MwmJTe9H4689sfnphztDCHs/GA0hFC6U9vaN9e7cOl8qL5Yre46MhhD+3Y5WKiGE8EbfmHUTIbGZ/P2vZ/b/cNkHB4dnBodnln7k3hdPWCsR1jeXt8AxISBCsB2l4dXCm0tMQkCEIEJAhCBCQIQgQkCEIEKgei5vASYhiBAQIYgQECGIsHY9taPbU4UIdQiZ347qkIaUm5tdWObm9nXN1miltu0eaLwHdeqAV8CqFAulRpiEYDtKRoeGMShCECEZHh3GYNKcmElWXZ+kkV+MljkxI0Ipyk+EkO0IHRNCykQIIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIihExHuMyFMYD/afmOTEKwHQUR2pFCWntRkxDqZDtqGEJCY3AFk1CHkESBK9uO6hCS6CVK6OuCAhOJUIcQeyPRGtwHKDDmCHUIMXaRr/L+/AJDqHIs5eO6bzWivXQitEGFKnnbGogQRAiIEEQIiBBECIgQsucf2JZXMHCQ8MQAAAAASUVORK5CYII=',alt:'Illustration of the USB cable'};
+const marketHDMIPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEPklEQVR42u3dT4iUZRzA8XfemUUilsxgszCHgg4KEuQh2QyDLoEQsQ3VYcOjlXvY64LgJRDEgwcXiuwgGRTI4sVLkdkfFl0Ww7aiUGk3hSAWlBXZnNnZ6TAxBC1j7sw7zzvv+/mcZv8wf96ZL7/nfVkfC0s3qxEQTuwQgAhBhIAIQYSACEGEgAhBhEBvlbp1R4MbBxxN8ub2rVr4CLVHnrU+/53UWJIfdKvG9aUYKxDCnpTFCoSwHcYKhLAdxgqEsB3GCoSwHcYKhLAdxgqEsB36szUILO5KysC6CzIJIfWTEAgZobUoJL0iNQnBchRECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIELKn5BD0wL7hY/31hE9Oj3vXeqawdLPa5sd24M5bflJMyO1bNRHKT4opjdA5oQJz9FrSSYQgQmPQK8q37FwdPTX1tbeTfpSFCzOpyu+Lo99n9bPiCk0nsnxhxgDEclR+0JFYgWASyg+TUIFgEsoPk1CBYBLKD5NQgWASyg+TEBAhiBAQIYgQECGIEBBhX3v/83fW/PLDr8YmJisTxysHP3jjhb3bm988cX7swHt7W7/89qGXT5wfW/N+yBg7cAdQr9UPHzgdRdGGBwbGj7xyd7k2c+7KSrX+2NaH47iwutooFKKhLQ+tVOuOlQhJ1t3l2meT346Ovzhz7koURfO//vnkts3Xfvpj69ND168uPl7elKpn++zukey9BZe+m7IczbvrVxeHtmxs3v7x4sKOXeUoinY8V567uODgmISp9unpM+l8Yo9E5dbt4kBxYrLy7y//+/vFYlxfWW3enptZeOm1Z858dGHbzie+nLrs0ylCunbu17Tm9ZWntm++cW2xefvO0l+NRmPTo4NRFC3fqTqAOWE5GtKDgxtef3f32U9mW9/54cJ8Zf/wz7O/OzgmIQn6Z5naiIql+Oyp2V8u3Wj96PL0b5X9zx9862NHKT9SugP3Pf89YXrPCefLWf2szMXfZO9F9ezqaJsduPt1Er5ZeTWdTyzD2+DjnBBECCTAhRlSd/pkEgIiBBECIgQRAiIEEQIiBBEGMTqyZ3Rkj7cHEYZP0TuECI1EcE5oJCJCIxFEaCQiQiMRRGgkIkIjEURoJJI5Kd3ycB3uuUtiz2Ryw7WT0+Nq6UQGtzxM80i06yH5Wo4aGl6RCAERGh1eSz/LzoWZdNo3fEx+RG0vzIhQivITIeQ7QueEEJgIQYQgQkCEIEJAhCBCQIQgQkCEIEJAhCBCQIQgQkCEIEJAhJDrCNtsjAH8T+07MgnBchREaEUKodaiJiH0yXLUMISExuB9TEIdQhIF3t9yVIeQRC9xQvcLCkwkQh1C1xuJe/AYoMAuR6hD6GIXpQ4fz39gCB2OpVK3HluNaC9MhBao0CF/tgYiBBECIgQRAiIEEQIihPz5G/MSWAlUhK5wAAAAAElFTkSuQmCC',alt:'Illustration of the HDMI cable'};
+const exampleListings=[
+  {id:'cables',name:'Desk cable selection',category:'Computers & accessories',price:'£5.00',
+    description:'Illustrated sample listing to try different cable options. Nothing is for sale.',options:[
+      {key:'option-usb',name:'USB cable',price:'£5.00',photo:marketUSBPhoto,available:true},
+      {key:'option-hdmi',name:'HDMI cable',price:'£8.00',photo:marketHDMIPhoto,available:true},
+      {key:'option-long-hdmi',name:'Long HDMI cable',price:'£12.00',photo:null,available:false}
+    ]},
+  {id:'planter',name:'Terracotta planter',category:'Home & Garden',price:'£8',description:'A small clay pot with a matching saucer. Fictional local pickup listing.'},
+  {id:'controller',name:'Spare games controller',category:'Electronics',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
+  {id:'sketchbook',name:'Blank sketchbook',category:'Hobbies',price:'£5',description:'A sketchbook with plain paper and a purple cover. Fictional listing.'}
+];
+export function sampleMarketRoute(hash){
+  if(hash==='#listing-new')return {kind:'edit',id:null,saved:false};
+  if(hash.startsWith('#listing-edit='))return {kind:'edit',id:/^#listing-edit=(local-[1-9][0-9]*)$/.exec(hash)?.[1]??'invalid',saved:false};
+  if(hash==='#market-mine')return {kind:'list',mine:true,saved:false};
+  const mine=/^#market-mine&saved=(local-[1-9][0-9]*)$/.exec(hash);
+  if(mine)return {kind:'list',mine:true,saved:false,savedId:mine[1]};
+  const shopDesign=/^#market-shop-design=(owner|member)$/.exec(hash);
+  if(shopDesign)return {kind:'shop-design',shop:shopDesign[1],saved:false};
+  const shop=/^#market-shop=(owner|member)$/.exec(hash);
+  if(shop)return {kind:'list',shop:shop[1],saved:false};
+  if(hash==='#market'||hash==='#market-saved')return {kind:'list',saved:hash.endsWith('-saved')};
+  if(!hash.startsWith('#listing='))return null;
+  const match=/^#listing=([a-z][a-z0-9-]*)(?:&option=(option-[a-z0-9-]+))?(&from=saved)?$/.exec(hash);
+  const route={kind:'listing',id:match?.[1]??null,saved:!!match?.[3]};
+  if(match?.[2])route.option=match[2];return route;
+}
+export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Date.now()){
+  const saved=new Map(),filters=new Map(),created=new Map(),heldExamples=new Set(),sentReports=new Map(),shops=new Map();
+  let nextListing=0,nextOption=0;
+  const eligible=(view,result)=>view!=='signedOut'&&result?.state==='ready';
+  const marked=(view,id)=>saved.get(view)?.has(id)??false;
+  function saleWindow(row){
+    if(!row.approvedAt)return {window:'draft',opens:row.starts??null,closes:null};
+    const start=Math.max(Date.parse(row.starts??row.approvedAt),Date.parse(row.approvedAt));
+    const until=start+row.duration*marketDay,now=Number(clock());
+    return {window:now<start?'scheduled':now>=until?'ended':'open',opens:new Date(start).toISOString(),closes:new Date(until).toISOString()};
+  }
+  function list(view,result,savedOnly=false,scope='all'){
+    if(!eligible(view,result))return [];
+    const own=[...(created.get(view)?.values()??[])].reverse();
+    const published=[...created.entries()].filter(([key])=>key!==view&&mayShowSeller(view,key)).flatMap(([key,rows])=>[...rows.values()].filter(row=>row.review==='Approved').map(({review,own,...row})=>({...row,shop:marketSeller(key)})));
+    const examples=exampleListings.filter(row=>!heldExamples.has(row.id));
+    const inBrowse=row=>!row.sold&&saleWindow(row).window!=='ended';
+    const selected=scope==='mine'?own:scope==='browse'?[...own.filter(row=>row.review==='Approved'&&inBrowse(row)),...published.filter(inBrowse),...examples]:[...own,...published,...examples];
+    return selected.filter(row=>!savedOnly||(marked(view,row.id)&&!['Archived','Hidden by admin'].includes(row.review))).map(row=>{
+      const {checkout,...visible}=row;
+      visible.currency=visible.currency??'GBP';
+      const buyerTerms=checkout?{provider:checkout.provider,agreement:checkout.agreement,refund:checkout.refund,agreementURL:checkout.agreementURL,refundURL:checkout.refundURL}:null;
+      return {...visible,...(row.saleFormat?saleWindow(row):{}),checkout:row.own&&checkout?{...checkout}:buyerTerms,images:(row.images??[]).map(photo=>({...photo})),options:(row.options??[]).map(option=>({...option,photo:option.photo?{...option.photo}:null})),saved:marked(view,row.id)};
+    });
+  }
+  function shopItems(view,result,seller){
+    return list(view,result,false,'browse').filter(row=>row.shop===seller);
+  }
+  function shop(view,result,seller){
+    if(!eligible(view,result)||!marketSeller(seller))return null;
+    const items=shopItems(view,result,seller);
+    if(view!==seller&&(!mayShowSeller(view,seller)||!items.length))return null;
+    const design=shops.get(seller)??{name:marketShopTitle(seller),about:'',layout:'gallery',accent:'purple',background:'white',cover:null,featured:'',sections:[]};
+    const names=[...new Set(items.map(row=>row.shopSection).filter(Boolean))];
+    return {...design,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
+      sections:[...design.sections.filter(name=>names.includes(name)),...names.filter(name=>!design.sections.includes(name))]};
+  }
+  function saveShop(view,result,seller,input){
+    if(view!==seller||!marketSeller(view)||!eligible(view,result)||!input)return false;
+    const name=typeof input.name==='string'?input.name.trim():'';
+    const about=typeof input.about==='string'?input.about.trim():'';
+    if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||
+      !Object.hasOwn(marketShopAccents,input.accent)||!Object.hasOwn(marketShopBackgrounds,input.background)||
+      !Array.isArray(input.sections)||new Set(input.sections).size!==input.sections.length)return false;
+    const items=shopItems(view,result,seller),names=new Set(items.map(row=>row.shopSection).filter(Boolean));
+    if(input.sections.some(section=>!names.has(section))||input.featured&&!items.some(row=>row.id===input.featured))return false;
+    const cover=input.cover?{src:input.cover.src,alt:'Storefront cover'}:null;
+    if(cover&&!validSamplePostPicture(cover))return false;
+    shops.set(seller,{name,about,layout:input.layout,accent:input.accent,background:input.background,cover,
+      featured:input.featured||'',sections:[...input.sections]});
+    return true;
+  }
+  function toggle(view,result,id){
+    if(!list(view,result).some(row=>row.id===id&&!['Archived','Hidden by admin'].includes(row.review)))return null;
+    if(!saved.has(view))saved.set(view,new Set());
+    const current=saved.get(view);
+    if(current.delete(id))return false;
+    current.add(id);return true;
+  }
+  function store(view,result,input,id=null){
+    if(!eligible(view,result)||!input||typeof input.name!=='string'||typeof input.description!=='string')return null;
+    const name=input.name.trim(),description=input.description.trim(),amount=String(input.amount??'').trim();
+    const currency=input.currency??'GBP';
+    if(!name||name.length>80||!description||description.length>600||!marketCategories.includes(input.category)||
+       !marketPriceValid(amount,currency)||
+       !Array.isArray(input.images)||input.images.length>maxListingPhotos)return null;
+    const images=input.images.map((photo,i)=>({
+      src:photo?.src,alt:typeof photo?.alt==='string'&&photo.alt.trim()?photo.alt.trim():'Photo '+(i+1)+' of '+name
+    }));
+    if(images.some(photo=>!validSamplePostPicture(photo)))return null;
+    if(!created.has(view))created.set(view,new Map());
+    const own=created.get(view);
+    if(id&&(!own.has(id)||['Archived','Hidden by admin'].includes(own.get(id).review)||own.get(id).sold)||!id&&own.size>=25)return null;
+    const sale=marketSaleDetails(input,currency,amount);
+    if(!sale)return null;
+    const options=marketOptionRows(input.options,own.get(id)?.options??[],()=> 'option-'+(++nextOption),currency,sale.saleBasis);
+    if(options?.length&&sale.saleFormat==='auction')return null;
+    const shopSection=typeof input.shopSection==='string'?input.shopSection.trim().replace(/\s+/g,' '):'';
+    if(!options||shopSection.length>45||sale.packedWeight&&options.some(option=>option.netWeight>sale.packedWeight))return null;
+    const terms=sampleSellerCheckout(input.checkout?{...input.checkout,existingTarget:sale.saleFormat==='fixed'&&own.get(id)?.checkout?.kind!=='auction-preview'?own.get(id)?.checkout:null}:null);
+    if(!terms.ok||terms.checkout&&(terms.checkout.kind==='auction-preview')!==(sale.saleFormat==='auction'))return null;
+    const key=id??('local-'+(++nextListing));
+    if(id){queue?.cancel(view,'market',id);cancelReports(id);}
+    own.set(key,{id:key,own:true,review:'Draft',name,description,category:input.category,amount,currency,price:marketFormatPrice(amount,currency),...sale,images,options,shopSection,shop:marketSeller(view),checkout:terms.checkout});
+    return key;
+  }
+  function remove(view,result,id){
+    if(!eligible(view,result)||!created.get(view)?.delete(id))return false;
+    queue?.cancel(view,'market',id);cancelReports(id);
+    for(const items of saved.values())items.delete(id);return true;
+  }
+  function submit(view,result,id){
+    if(!queue||!eligible(view,result))return false;
+    const row=created.get(view)?.get(id);
+    if(!row||!row.checkout||!['Draft','Declined'].includes(row.review))return false;
+    const request=queue.submit(view,'market',id,row.name,{text:(row.saleFormat==='auction'?'Auction · starting bid ':'Buy It Now · ')+row.price+' · '+row.category+' · '+row.description,photos:row.images.map(img=>({...img})),shopSection:row.shopSection,currency:row.currency,saleSummary:marketSaleSummary(row),listingOptions:row.options.map(option=>({...option,photo:option.photo?{...option.photo}:null})),sellerTerms:row.checkout?{...row.checkout}:null},choice=>{
+      if(created.get(view)?.get(id)!==row||row.review!=='Pending')return false;
+      row.review=choice;if(choice==='Approved')row.approvedAt=new Date(Number(clock())).toISOString();return true;
+    });
+    if(!request)return false;
+    row.review='Pending';return true;
+  }
+  function cancelReports(id){
+    for(const [actor,rows] of sentReports)if(rows.has(id))queue?.cancel(actor,'market-report',actor+':'+id);
+  }
+  function lifecycle(view,result,id,action){
+    if(!eligible(view,result))return false;
+    const row=created.get(view)?.get(id);
+    if(!row||row.review==='Hidden by admin')return false;
+    if(action==='sold'&&row.review==='Approved'&&!row.sold){row.sold=true;return true;}
+    if(action==='archive'&&row.review!=='Archived'){
+      row.review='Archived';queue?.cancel(view,'market',id);cancelReports(id);return true;
+    }
+    if(action==='restore'&&row.review==='Archived'){row.review='Draft';row.sold=false;delete row.approvedAt;return true;}
+    return false;
+  }
+  function report(view,result,id,reason){
+    if(!queue||!eligible(view,result)||!marketReportReasons.includes(reason))return false;
+    const visible=list(view,result).find(row=>row.id===id&&!row.own);
+    if(!visible)return false;
+    const ownerRows=[...created.values()].find(rows=>rows.has(id)),version=ownerRows?.get(id);
+    if(!sentReports.has(view))sentReports.set(view,new Map());
+    const reportIds=sentReports.get(view),previous=reportIds.get(id);
+    if(previous&&queue.list(view,'market-report').some(r=>r.id===previous&&r.status!=='Withdrawn'))return false;
+    const request=queue.submit(view,'market-report',view+':'+id,visible.name,{text:reason+' · Listing '+id},decision=>{
+      if(decision==='Dismissed')return true;
+      if(version){
+        if(ownerRows.get(id)!==version||version.review!=='Approved')return false;
+        version.review='Hidden by admin';
+      }else{
+        if(heldExamples.has(id))return false;heldExamples.add(id);
+      }
+      return true;
+    });
+    if(!request)return false;
+    reportIds.set(id,request);return true;
+  }
+  return {eligible,list,shop,saveShop,shopItems,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
+    setFilter:(view,filter)=>filters.set(view,filter)};
+}
+function marketSaleSummary(row){
+  const summary=[];
+  if(row.duration)summary.push('Listing duration: '+row.duration+(row.duration===1?' day':' days'));
+  if(row.starts)summary.push('Requested start: '+row.starts.slice(0,16).replace('T',' ')+' UTC');
+  if(row.buyNow)summary.push('Buy It Now: '+marketFormatPrice(row.buyNow,row.currency));
+  if(row.netWeight)summary.push('Net pack weight: '+marketWeightText(row.netWeight,row.netWeightValue,row.netWeightUnit)+' · '+marketUnitPrice(row.amount,row.currency,row.netWeight));
+  if(row.stock!=null)summary.push('Stock: '+row.stock+(row.saleBasis==='weight'?' packs':' items'));
+  if(row.condition)summary.push('Condition: '+marketConditions[row.condition]);
+  if(row.defects)summary.push('Condition details: '+row.defects);
+  if(row.delivery)summary.push('Delivery: '+marketDeliveries[row.delivery]);
+  return summary;
+}
+export function renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing=()=>null}){
+  const doc=target.ownerDocument;
+  const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const link=(text,href)=>Object.assign(make('a',text),{href,className:'community-back'});
+  const page=make('section');page.className='card';
+  const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
+  if(!state.eligible(view,result)){
+    page.append(heading('Chattermarket unavailable'),link('Back to Feed','#feed'));target.replaceChildren(page);return;
+  }
+  const tab=make('nav');tab.setAttribute('aria-label','Chattermarket sections');
+  for(const [label,href,selected] of [['Browse','#market',!route.saved&&!route.mine],['Saved listings','#market-saved',route.saved],['My listings','#market-mine',route.mine]]){
+    const a=link(label,href);if(selected)a.setAttribute('aria-current','page');tab.append(a);
+  }
+  const status=make('p');status.setAttribute('role','status');
+  function saveButton(row,onChange){
+    const button=Object.assign(make('button',row.saved?'Remove from saved':'Save listing'),{type:'button'});
+    button.setAttribute('aria-label',(row.saved?'Remove from saved: ':'Save listing: ')+row.name);
+    button.onclick=()=>{
+      if(!target.contains(page)||currentView()!==view)return;
+      const saved=state.toggle(view,result,row.id);
+      if(saved===null)return;
+      status.textContent=saved?'Saved in this preview.':'Removed from your saved listings.';
+      onChange(saved,button);
+    };
+    return button;
+  }
+  function reviewLabel(row){return (row.sold?' · Sold':'')+(row.own?' · '+(row.review==='Approved'?'Approved sample listing':row.review==='Pending'?'Pending admin review · private':row.review==='Declined'?'Declined · private':row.review==='Archived'?'Archived · private':row.review==='Hidden by admin'?'Hidden by admin · private':'Only me · draft'):'');}
+  function imageFor(photo,thumb=false){
+    return Object.assign(make('img'),{src:photo.src,alt:photo.alt,className:thumb?'sample-post-picture market-thumbnail':'sample-post-picture',loading:'lazy'});
+  }
+  function appearance(node,design){
+    node.classList.add('market-storefront');node.dataset.storeLayout=design.layout;
+    node.dataset.storeAccent=design.accent;node.dataset.storeBackground=design.background;
+  }
+  function storeHero(node,design){
+    const header=make('header');header.className='market-store-hero';
+    if(design.cover)header.append(imageFor(design.cover));
+    header.append(heading(design.name));
+    if(design.about)header.append(make('p',design.about));node.append(header);
+  }
+  if(route.kind==='shop-design'){
+    if(view!==route.shop||!marketSeller(view)){
+      page.append(heading('Storefront editor unavailable'),link('Back to Chattermarket','#market'));target.replaceChildren(page);return;
+    }
+    const draft=state.shop(view,result,view);
+    page.append(heading('Customize my storefront'),make('p','Give your shop its own look. Only approved listings appear on the storefront.'));
+    const form=make('form');form.className='profile-builder-field';
+    const field=(name,key,control)=>{control.id='store-design-'+key;
+      form.append(Object.assign(make('label',name),{htmlFor:control.id}),control);return control;};
+    const title=field('Storefront name','name',Object.assign(make('input'),{value:draft.name,maxLength:70,required:true}));
+    const about=field('About this shop','about',Object.assign(make('textarea'),{value:draft.about,maxLength:550,rows:4}));
+    const pick=(title,key,values,value)=>{
+      const control=make('select');for(const [code,name] of Object.entries(values))control.add(new Option(name,code));
+      control.value=value;return field(title,key,control);
+    };
+    const layout=pick('Storefront layout','layout',marketShopLayouts,draft.layout);
+    const accent=pick('Storefront accent','accent',marketShopAccents,draft.accent);
+    const background=pick('Storefront background','background',marketShopBackgrounds,draft.background);
+    const listings=state.shopItems(view,result,view);
+    const featured=pick('Featured listing','featured',{'':'No featured listing',...Object.fromEntries(listings.map(row=>[row.id,row.name]))},draft.featured);
+    const cover=field('Storefront cover image (optional)','cover',Object.assign(make('input'),{type:'file',accept:'image/png,image/jpeg,image/webp'}));
+    let coverImage=draft.cover,reading=false;
+    const remove=Object.assign(make('button','Remove storefront cover'),{type:'button'});
+    const submit=Object.assign(make('button','Save storefront'),{type:'submit'});
+    const here=()=>target.contains(form)&&currentView()===view;
+    const status=make('p');status.setAttribute('role','status');
+    const order=make('ol');const sections=[...draft.sections];
+    form.append(remove,make('h3','Shop section order'),order,make('h3','Storefront preview'));
+    const visual=make('div');visual.className='card';form.append(visual,status,submit,link('Back to storefront','#market-shop='+view));
+    const values=()=>({name:title.value,about:about.value,layout:layout.value,accent:accent.value,background:background.value,
+      cover:coverImage,featured:featured.value,sections:[...sections]});
+    function draw(){
+      const design=values();visual.replaceChildren();appearance(visual,design);
+      storeHero(visual,{...design,name:design.name.trim()||'Your storefront'});
+      const picked=listings.find(row=>row.id===design.featured);
+      if(picked)visual.append(make('p','Featured: '+picked.name));
+      const sampleItems=make('div');sampleItems.className='market-store-list';
+      for(const name of sections.length?sections:['Listings']){const tile=make('article');tile.className='card';tile.append(make('h3',name));sampleItems.append(tile);}
+      visual.append(sampleItems);remove.hidden=!coverImage;
+    }
+    function drawOrder(focus=null,dir=0){
+      order.replaceChildren();
+      for(const [i,name] of sections.entries()){
+        const item=make('li',name+' ');
+        for(const [step,caption] of [[-1,'up'],[1,'down']]){
+          const b=Object.assign(make('button','Move '+name+' '+caption),{type:'button',disabled:!sections[i+step]});
+          b.onclick=()=>{if(!here())return;[sections[i],sections[i+step]]=[sections[i+step],sections[i]];drawOrder(name,step);draw();};
+          item.append(b);
+          if(focus===name&&dir===step&&!b.disabled)queueMicrotask(()=>b.focus());
+        }
+        order.append(item);
+      }
+      if(!sections.length)order.append(make('li','Add shop sections to approved listings first.'));
+    }
+    for(const input of [title,about])input.oninput=draw;
+    for(const input of [layout,accent,background,featured])input.onchange=draw;
+    remove.onclick=()=>{if(here()&&!reading){coverImage=null;draw();cover.focus();}};
+    cover.onchange=async()=>{
+      const file=cover.files?.[0];if(!file||!here()||reading)return;reading=submit.disabled=true;
+      try{
+        const image=await readBlogImage(file);if(!here())return;
+        if(!image){status.textContent='Use a PNG, JPG or WebP up to 2 MB.';return;}
+        const probe=make('img');probe.src=image.src;await probe.decode();if(!here())return;
+        coverImage={...image,alt:'Storefront cover'};draw();status.textContent='Cover ready. Nothing was uploaded.';
+      }catch{if(here())status.textContent='That cover image could not be opened.';}
+      finally{if(here()){reading=submit.disabled=false;cover.value='';}}
+    };
+    form.onsubmit=event=>{
+      event.preventDefault();if(!here()||reading)return;
+      if(state.saveShop(view,result,route.shop,values()))go('#market-shop='+view);
+      else status.textContent='Check your shop name and make sure the featured item is still approved.';
+    };
+    page.append(form);target.replaceChildren(page);drawOrder();draw();return;
+  }
+  if(route.kind==='edit'){
+    const initial=route.id?state.list(view,result).find(row=>row.id===route.id&&row.own&&!['Archived','Hidden by admin'].includes(row.review)&&!row.sold):null;
+    page.append(heading(initial?'Edit listing':'Create listing'),tab);
+    if(route.id&&!initial){
+      page.append(make('p','This listing cannot be edited in this view.'),link('Back to Chattermarket','#market'));
+      target.replaceChildren(page);return;
+    }
+    const form=make('form');form.setAttribute('aria-label','Create or edit sample listing');
+    const label=(text,id)=>Object.assign(make('label',text),{htmlFor:id});
+    const name=Object.assign(make('input'),{id:'market-listing-name',required:true,maxLength:80,value:initial?.name??''});
+    const amount=Object.assign(make('input'),{id:'market-listing-price',required:true,inputMode:'decimal',maxLength:8,value:initial?.amount??''});
+    const currency=Object.assign(make('select'),{id:'market-listing-currency',required:true});
+    for(const [code,title] of Object.entries(marketCurrencies))currency.add(new Option(code+' · '+title,code));
+    currency.value=initial?.currency??'GBP';
+    const priceLabel=label('Example price ('+marketCurrencyLabels[currency.value]+')',amount.id);
+    const selectField=(id,options,value)=>{
+      const control=Object.assign(make('select'),{id});for(const [key,title] of Object.entries(options))control.add(new Option(title,key));
+      control.value=value;return control;
+    };
+    const inputField=(id,value='',type='text',max=20)=>Object.assign(make('input'),{id,type,maxLength:max,value});
+    const saleFormat=selectField('market-sale-format',{fixed:'Buy It Now',auction:'Auction'},initial?.saleFormat??'fixed');
+    const duration=selectField('market-duration',Object.fromEntries(marketDurations.map(days=>[days,days+(days===1?' day':' days')])),String(initial?.duration??30));
+    const starts=inputField('market-starts',initial?.starts?.slice(0,16)??'','datetime-local');
+    const buyNow=inputField('market-auction-bin',initial?.buyNow??'');
+    const basis=selectField('market-sale-basis',{each:'By item',weight:'Fixed-weight pack'},initial?.saleBasis??'each');
+    const unitChoices={g:'Grams (g)',kg:'Kilograms (kg)',lb:'Pounds (lb)'};
+    const netWeight=inputField('market-net-weight',initial?.netWeightValue??initial?.netWeight??'');
+    const packedWeight=inputField('market-packed-weight',initial?.packedWeightValue??initial?.packedWeight??'');
+    const netUnit=selectField('market-net-unit',unitChoices,initial?.netWeightUnit??'g');
+    const packedUnit=selectField('market-packed-unit',unitChoices,initial?.packedWeightUnit??'g');
+    netWeight.inputMode=packedWeight.inputMode='decimal';
+    const stock=inputField('market-stock',initial?.stock??'');
+    const condition=selectField('market-condition',marketConditions,initial?.condition??'');
+    const defects=inputField('market-defects',initial?.defects??'','text',250);
+    const delivery=selectField('market-delivery',marketDeliveries,initial?.delivery??'');
+    const fieldLine=(title,control)=>{const line=make('div');line.append(label(title,control.id),control);return line;};
+    const buyNowLine=fieldLine('Buy It Now price (optional)',buyNow);
+    const weightLine=(caption,control,unit)=>{
+      const line=make('div');line.className='market-weight-line';
+      line.append(fieldLine(caption,control),fieldLine(caption+' unit',unit));return line;
+    };
+    const netLine=weightLine('Net weight per pack',netWeight,netUnit);
+    const stockLine=fieldLine('Stock count (optional)',stock);
+    const setup=make('fieldset');setup.className='sample-market-required';
+    const setupNote=make('p');setupNote.setAttribute('role','status');
+    setup.append(make('legend','Sale and item details'),fieldLine('Sale format',saleFormat),fieldLine('Listing duration',duration),
+      fieldLine('Start date and time (UTC, optional)',starts),buyNowLine,fieldLine('Sell by',basis),netLine,
+      weightLine('Packed shipping weight (optional)',packedWeight,packedUnit),stockLine,fieldLine('Condition',condition),
+      fieldLine('Faults or missing items (optional)',defects),fieldLine('Delivery or collection',delivery),setupNote);
+    const category=Object.assign(make('select'),{id:'market-listing-category',required:true});
+    for(const label of marketCategories)category.add(new Option(label,label));
+    if(initial)category.value=initial.category;
+    const shopSection=Object.assign(make('input'),{id:'market-shop-section',maxLength:45,value:initial?.shopSection??'',placeholder:'For example: Cables and adapters'});
+    const desc=Object.assign(make('textarea'),{id:'market-listing-description',required:true,rows:5,maxLength:600,value:initial?.description??''});
+    const file=Object.assign(make('input'),{id:'market-listing-photos',type:'file',multiple:true,accept:'image/png,image/jpeg,image/webp'});
+    const checkout=make('fieldset');checkout.className='sample-market-required';
+    checkout.append(make('legend','Checkout and seller policies'),make('p','Required before admin review. Listings stay private until approved. Use sample details here.'));
+    const chosenInput=Object.assign(make('textarea'),{id:'market-checkout-target',maxLength:3500,rows:3,placeholder:'Paste a Stripe Payment Link or generated Buy Button code'});
+    if(initial?.checkout?.kind==='link')chosenInput.value=initial.checkout.reference;
+    const agreement=Object.assign(make('textarea'),{id:'market-seller-agreement',rows:3,maxLength:2000,value:initial?.checkout?.agreement||initial?.checkout?.agreementURL||'',placeholder:'Paste the agreement text or its HTTPS URL'});
+    const refund=Object.assign(make('textarea'),{id:'market-refund-policy',rows:3,maxLength:2000,value:initial?.checkout?.refund||initial?.checkout?.refundURL||'',placeholder:'Paste your refund policy or its HTTPS URL'});
+    const targetLine=fieldLine('Payment URL or Buy Button code',chosenInput);
+    checkout.append(targetLine);
+    const keepTarget=initial?.checkout?.kind==='button-reference'?make('p','Your saved button reference is kept if this box is left blank.'):null;
+    if(keepTarget)checkout.append(keepTarget);
+    checkout.append(label('Seller agreement text or URL',agreement.id),agreement,label('Refund policy text or URL',refund.id),refund);
+    const photos=make('div');
+    const submit=Object.assign(make('button','Save private listing'),{type:'submit',className:'primary'});
+    let imageDraft=initial?.images??[],reading=false,optionReading=0;
+    const here=()=>target.contains(form)&&currentView()===view;
+    let optionID=0;
+    const variants=(initial?.options??[]).map(row=>({...row,id:++optionID}));
+    const optionSet=make('fieldset');optionSet.className='sample-market-required';
+    optionSet.append(make('legend','Item options'),make('p','Add options like USB cable and HDMI cable. Each can have its own price, availability and one photo. These photos don’t count towards the five showcase photos.'));
+    const optionList=make('div');
+    const addOption=Object.assign(make('button','Add option'),{type:'button'});
+    optionSet.append(optionList,addOption);
+    function optionControls(){submit.disabled=reading||optionReading>0;addOption.disabled=optionReading>0||variants.length>=maxListingOptions;}
+    function drawOptions(focusID=null){
+      optionList.replaceChildren();optionControls();
+      if(!variants.length)optionList.append(make('p','No options added.'));
+      variants.forEach((row,index)=>{
+        const n=index+1,article=make('div');article.className='market-option-edit card';
+        const input=Object.assign(make('input'),{id:'market-option-name-'+row.id,maxLength:50,required:true,value:row.name??'',placeholder:'e.g. USB cable'});
+        const price=Object.assign(make('input'),{id:'market-option-price-'+row.id,inputMode:'decimal',maxLength:8,value:row.amount??''});
+        const pick=Object.assign(make('input'),{id:'market-option-photo-'+row.id,type:'file',accept:'image/png,image/jpeg,image/webp'});
+        const optionNet=inputField('market-option-weight-'+row.id,row.netWeightValue??row.netWeight??'');
+        optionNet.inputMode='decimal';
+        const optionNetUnit=selectField('market-option-unit-'+row.id,unitChoices,row.netWeightUnit??'g');
+        optionNet.oninput=()=>{row.netWeight=optionNet.value;row.netWeightValue=optionNet.value;};
+        optionNetUnit.onchange=()=>{row.netWeightUnit=optionNetUnit.value;};
+        const optionStock=inputField('market-option-stock-'+row.id,row.stock??'');
+        optionStock.oninput=()=>{row.stock=optionStock.value;};
+        const optionNetLine=weightLine('Option '+n+' net weight',optionNet,optionNetUnit);
+        optionNetLine.hidden=basis.value!=='weight';
+        const available=Object.assign(make('input'),{id:'market-option-available-'+row.id,type:'checkbox',checked:row.available!==false});
+        available.onchange=()=>{row.available=available.checked;};
+        input.oninput=()=>{row.name=input.value;};price.oninput=()=>{row.amount=price.value;};
+        const photo=make('div');
+        function show(){
+          photo.replaceChildren();
+          if(!row.photo)return;
+          const drop=Object.assign(make('button','Remove option '+n+' photo'),{type:'button'});
+          drop.onclick=()=>{if(here()&&article.isConnected){row.photo=null;show();pick.focus();}};
+          photo.append(imageFor({...row.photo,alt:'Photo for option '+n},true),drop);
+        }
+        pick.onchange=async()=>{
+          const file=pick.files?.[0];if(!here()||!article.isConnected||!file)return;
+          pick.disabled=true;optionReading++;optionControls();
+          try{
+            const img=await readBlogImage(file);
+            if(!here()||!article.isConnected)return;
+            if(!img){status.textContent='Use a valid PNG, JPG or WebP option photo up to 2 MB.';return;}
+            const probe=make('img');probe.src=img.src;await probe.decode();
+            if(!here()||!article.isConnected)return;
+            row.photo=img;show();status.textContent='Option photo ready. Nothing was uploaded.';
+          }catch{if(here())status.textContent='This option photo could not be opened.';}
+          finally{optionReading--;if(here()){pick.disabled=false;pick.value='';optionControls();}}
+        };
+        const remove=Object.assign(make('button','Remove option '+n),{type:'button'});
+        remove.onclick=()=>{if(here()&&article.isConnected&&!optionReading){variants.splice(index,1);drawOptions();addOption.focus();}};
+        article.append(label('Option '+n+' name',input.id),input,label('Option '+n+' price ('+marketCurrencyLabels[currency.value]+', optional)',price.id),price,label('Option '+n+' photo',pick.id),pick,photo,optionNetLine,fieldLine('Option '+n+' stock (optional)',optionStock),available,label('Option '+n+' available',available.id),remove);
+        optionList.append(article);if(row.id===focusID)input.focus();show();
+      });
+    }
+    addOption.onclick=()=>{
+      if(!here()||optionReading||variants.length>=maxListingOptions)return;
+      const row={id:++optionID,name:'',amount:'',photo:null,available:true};variants.push(row);drawOptions(row.id);
+    };
+    function drawPhotos(){
+      photos.replaceChildren(make('p',imageDraft.length+' of '+maxListingPhotos+' photos'));
+      imageDraft.forEach((photo,index)=>{
+        const row=make('div');
+        const remove=Object.assign(make('button','Remove photo '+(index+1)),{type:'button'});
+        const alt=Object.assign(make('input'),{maxLength:160,placeholder:'Describe photo '+(index+1)+' (optional)',value:photo.alt??''});
+        alt.setAttribute('aria-label',alt.placeholder);
+        alt.oninput=()=>{photo.alt=alt.value;};
+        remove.onclick=()=>{if(here()&&!reading){imageDraft.splice(index,1);drawPhotos();file.focus();}};
+        row.append(imageFor({...photo,alt:photo.alt||'Selected photo '+(index+1)},true),alt,remove);
+        photos.append(row);
+      });
+    }
+    file.onchange=async()=>{
+      if(!here()||reading)return;
+      const chosen=[...file.files];
+      if(chosen.length+imageDraft.length>maxListingPhotos){
+        file.value='';status.textContent='A listing can have up to five photos. Remove one or choose fewer.';return;
+      }
+      reading=file.disabled=true;optionControls();
+      let rejected=0;
+      try{
+        for(const selected of chosen){
+          try{
+            const image=await readBlogImage(selected);
+            if(!here())return;
+            if(!image){rejected++;continue;}
+            const probe=make('img');probe.src=image.src;await probe.decode();
+            if(!here())return;
+            imageDraft.push(image);
+          }catch{rejected++;}
+        }
+      }finally{
+        if(here()){
+          reading=file.disabled=false;optionControls();file.value='';drawPhotos();
+          status.textContent=rejected?'Only valid PNG, JPG or WebP images up to 2 MB were added.':'Photos ready. Nothing was uploaded.';
+        }
+      }
+    };
+    function updateSaleForm(){
+      const auction=saleFormat.value==='auction';
+      buyNowLine.hidden=!auction;stockLine.hidden=auction;netLine.hidden=basis.value!=='weight';optionSet.hidden=auction;targetLine.hidden=auction;
+      if(keepTarget)keepTarget.hidden=auction;
+      priceLabel.textContent=(auction?'Starting bid (':'Example price (')+marketCurrencyLabels[currency.value]+')';
+      setupNote.textContent=auction?'One lot per auction. A blank start means it starts after sample approval. There is no bidding or payment in this preview.':
+        'A blank start means it starts after sample approval. Net pack weight describes what the buyer gets; packed weight is for postage only.';
+    }
+    saleFormat.onchange=updateSaleForm;
+    basis.onchange=()=>{updateSaleForm();drawOptions();};
+    currency.onchange=()=>{
+      updateSaleForm();
+      for(const [index,row] of variants.entries()){
+        const optionLabel=optionList.querySelector('label[for="market-option-price-'+row.id+'"]');
+        if(optionLabel)optionLabel.textContent='Option '+(index+1)+' price ('+marketCurrencyLabels[currency.value]+', optional)';
+      }
+      status.textContent='All prices use '+currency.value+'. Amounts have not been converted.';
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();if(!here()||reading||optionReading)return;
+      const auction=saleFormat.value==='auction';
+      if(auction&&variants.length){status.textContent='An auction is one lot. Switch back to Buy It Now and remove item options before saving it as an auction.';return;}
+      const options=variants.map(({key,name,amount,photo,available,netWeight,netWeightValue,netWeightUnit,stock})=>({key,name,amount,photo,available,netWeight:netWeightValue??netWeight,netWeightUnit,stock}));
+      const saleInput={saleFormat:saleFormat.value,saleBasis:basis.value,duration:duration.value,starts:starts.value,buyNow:buyNow.value,
+        netWeight:netWeight.value,netWeightUnit:netUnit.value,packedWeight:packedWeight.value,packedWeightUnit:packedUnit.value,condition:condition.value,defects:defects.value,delivery:delivery.value,stock:auction?'':stock.value};
+      if(!marketSaleDetails(saleInput,currency.value,amount.value.trim())){
+        status.textContent='Check weights, dates and stock. The optional Buy It Now price must be higher than the starting bid.';return;
+      }
+      let nextDraft=0;
+      if(!marketPriceValid(amount.value.trim(),currency.value)){status.textContent=currency.value==='JPY'?'Enter a whole positive yen amount.':'Enter a positive listing price with up to two decimal places.';return;}
+      if(!marketOptionRows(options,initial?.options??[],()=> 'draft-option-'+(++nextDraft),currency.value,basis.value)){status.textContent='Give each option a unique name, a valid price or blank, and its net weight if selling packs.';return;}
+      const checkoutInput={mode:auction?'auction-preview':'auto',value:auction?'':chosenInput.value,agreement:agreement.value,refund:refund.value};
+      const validation=sampleSellerCheckout({...checkoutInput,existingTarget:!auction&&initial?.checkout?.kind!=='auction-preview'?initial?.checkout:null});
+      if(!validation.ok){status.textContent=validation.reason;return;}
+      const savedId=state.store(view,result,{...saleInput,name:name.value,description:desc.value,amount:amount.value,currency:currency.value,category:category.value,images:imageDraft,options,shopSection:shopSection.value,checkout:checkoutInput},route.id);
+      if(!savedId){status.textContent='Check the name, price and description, or refresh if this preview is full.';return;}
+      go('#market-mine&saved='+savedId);
+    };
+    form.append(label('Listing name',name.id),name,label('Currency',currency.id),currency,priceLabel,amount,label('Category',category.id),category,label('Section in your shop (optional)',shopSection.id),shopSection,
+      label('Description',desc.id),desc,setup,checkout,optionSet,label('Listing photos',file.id),file,
+      make('p','Up to five PNG, JPG or WebP photos, 2 MB each. Nothing uploads.'),photos,submit,status,link('Cancel','#market'));
+    page.append(make('p','Only you can see this sample listing in this tab. Nothing is offered for sale.'),form);
+    updateSaleForm();drawPhotos();drawOptions();
+  }else if(route.kind==='listing'){
+    const item=state.list(view,result).find(row=>row.id===route.id&&(!route.saved||row.saved));
+    page.append(heading(item?.name??'Listing unavailable'),tab);
+    if(item){
+      const selected=item.options.find(option=>option.key===route.option);
+      const optionLink=key=>'#listing='+item.id+(key?'&option='+key:'')+(route.saved?'&from=saved':'');
+      const trading=(!item.window||item.window==='open')&&!item.sold&&(item.options.length>0||item.stock!==0);
+      const optionDisplay=!item.sold&&item.window!=='ended';
+      const available=Boolean(trading&&selected&&selected.available!==false&&selected.stock!==0);
+      page.append(make('p',(selected?.price??item.price)+' · '+item.category+reviewLabel(item)),make('p',item.description),make('p','Listing currency: '+item.currency+' · '+marketCurrencies[item.currency]),make('p','Sample listing. Seller contact and checkout are not available.'));
+      if(item.saleFormat){
+        const trade=make('section');trade.className='card';
+        trade.append(make('h3',item.saleFormat==='auction'?'Auction':'Buy It Now'));
+        if(item.saleFormat==='auction')trade.append(make('p','Starting bid: '+item.price));
+        for(const line of marketSaleSummary(item))trade.append(make('p',line));
+        if(item.opens&&item.closes)trade.append(make('p','Opens '+item.opens.slice(0,16).replace('T',' ')+' UTC · Ends '+item.closes.slice(0,16).replace('T',' ')+' UTC'));
+        if(item.window==='scheduled')trade.append(make('p','Scheduled · not open yet.'));
+        if(item.window==='ended')trade.append(make('p','Listing ended.'));
+        if(item.saleFormat==='auction')trade.append(make('p','Auction preview only. No bids or Buy It Now payments are accepted.'));
+        page.append(trade);
+      }
+      if(item.options.length||route.option){
+        const options=make('section');options.className='card market-option-selector';options.append(make('h3','Item options'));
+        const chooser=make('div');chooser.className='market-option-links';
+        for(const option of item.options){
+          const entry=link(option.name,optionLink(option.key));
+          if(option===selected)entry.setAttribute('aria-current','true');
+          const row=make('div');row.append(entry,make('small',!optionDisplay||option.available===false||option.stock===0?'Unavailable':'Available'));chooser.append(row);
+        }
+        options.append(chooser);
+        if(selected){
+          const detail=make('section');detail.className='market-selected-option';
+          detail.append(make('h4',selected.name),make('p','Option price: '+(selected.price??item.price)),make('p',optionDisplay&&selected.available!==false&&selected.stock!==0?'This option is available.':'This option is unavailable.'));
+          if(selected.netWeight)detail.append(make('p','Net weight: '+marketWeightText(selected.netWeight,selected.netWeightValue,selected.netWeightUnit)+' · '+marketUnitPrice(selected.amount||item.amount,item.currency,selected.netWeight)));
+          if(selected.stock!=null)detail.append(make('p','Stock: '+selected.stock+(item.saleBasis==='weight'?' packs':' items')));
+          if(selected.photo)detail.append(imageFor(selected.photo));
+          else detail.append(make('p','The seller hasn’t added a photo for this option.'));
+          options.append(detail);
+        }else options.append(make('p',route.option?'That option is no longer on this listing. Choose another option if available.':'Choose an option to see its price and photo.'));
+        page.append(options);
+      }
+      if(item.checkout){
+        const terms=make('section');terms.className='card sample-seller-terms';
+        terms.append(make('h3','Seller checkout and policies'),make('p','The seller handles payment and refunds. Nothing is payable in this preview.'));
+        const seen=new Set(),policies=[];
+        for(const [title,text,url] of [['Seller agreement',item.checkout.agreement,item.checkout.agreementURL],['Refund policy',item.checkout.refund,item.checkout.refundURL]]){
+          const detail=make('details');detail.append(make('summary',title));if(text)detail.append(make('p',text));
+          if(url)detail.append(make('p','Seller’s reference (not opened in this preview): '+url));
+          policies.push([title,detail]);terms.append(detail);
+        }
+        if(!item.own&&trading&&item.saleFormat!=='auction'&&(!item.checkout.agreement||!item.checkout.refund))terms.append(make('p','This listing uses a policy link. External policies and checkout cannot be opened or acknowledged in this offline preview.'));
+        if(!item.own&&trading&&item.saleFormat!=='auction'&&(item.options.length||route.option)&&!available)terms.append(make('p','Choose an available option before acknowledging these policies.'));
+        if(!item.own&&trading&&item.saleFormat!=='auction'&&(!(item.options.length||route.option)||available)&&item.checkout.agreement&&item.checkout.refund){
+          const box=Object.assign(make('input'),{type:'checkbox',id:'market-policy-ack',disabled:true});
+          const confirm=Object.assign(make('button','Confirm policies (preview only)'),{type:'button',disabled:true});
+          const acknowledgement=Object.assign(make('label','I’ve read the seller agreement and refund policy.'),{htmlFor:box.id});
+          for(const [title,detail] of policies)detail.ontoggle=()=>{if(detail.open)seen.add(title);box.disabled=seen.size<2;};
+          box.onchange=()=>{confirm.disabled=!box.checked||seen.size<2;};
+          confirm.onclick=()=>{if(currentView()===view&&target.contains(confirm)&&box.checked&&seen.size===2)status.textContent='Policies acknowledged in this preview. No checkout opened. This does not waive your rights.';};
+          terms.append(make('p','Open both policies before acknowledging them.'),box,acknowledgement,confirm);
+        }
+        page.append(terms);
+      }
+      if(item.shop&&item.review!=='Archived'&&item.review!=='Hidden by admin')page.append(link(state.shop(view,result,item.shop)?.name??marketShopTitle(item.shop),'#market-shop='+item.shop));
+      if(item.images.length){page.append(make('h3','Showcase photos'));for(const photo of item.images)page.append(imageFor(photo));}
+      if(item.own){
+        const buyerPreview=Object.assign(make('button','Preview as buyer'),{type:'button'});
+        buyerPreview.setAttribute('aria-pressed','false');
+        const controls=make('div'),previewNote=make('p');
+        previewNote.hidden=true;previewNote.textContent='Buyer preview. This copy is private and no checkout is enabled.';
+        buyerPreview.onclick=()=>{
+          if(!target.contains(controls)||currentView()!==view)return;
+          controls.hidden=!controls.hidden;previewNote.hidden=!controls.hidden;
+          buyerPreview.setAttribute('aria-pressed',String(controls.hidden));
+          buyerPreview.textContent=controls.hidden?'Exit buyer preview':'Preview as buyer';
+        };
+        page.append(buyerPreview,previewNote,controls);
+        if(state.canSubmit(view)&&['Draft','Declined'].includes(item.review)&&!item.checkout)controls.append(make('p',item.saleFormat==='auction'?'Add both seller policies before submitting this auction draft for review.':'Add the checkout and both seller policies before submitting this draft for review.'));
+        if(state.canSubmit(view)&&['Draft','Declined'].includes(item.review)&&item.checkout){
+          const review=Object.assign(make('button','Submit listing for review'),{type:'button'});
+          review.onclick=()=>{
+            if(currentView()!==view||!target.contains(review)||!state.submit(view,result,item.id))return;
+            renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing});
+            target.querySelector('h2')?.focus();
+          };
+          controls.append(review);
+        }
+        function change(action,name){
+          const button=Object.assign(make('button',name),{type:'button'});
+          button.onclick=()=>{
+            if(currentView()!==view||!target.contains(button)||!state.lifecycle(view,result,item.id,action))return;
+            renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing});target.querySelector('h2')?.focus();
+          };
+          controls.append(button);
+        }
+        if(item.review==='Approved'&&!item.sold)change('sold','Mark sold');
+        if(item.review==='Archived')change('restore','Restore as private draft');
+        else if(item.review!=='Hidden by admin')change('archive','Archive listing');
+        const remove=Object.assign(make('button','Remove private listing'),{type:'button'});
+        remove.onclick=()=>{if(currentView()===view&&target.contains(page)&&state.remove(view,result,item.id))go('#market');};
+        if(!['Archived','Hidden by admin'].includes(item.review)&&!item.sold)controls.append(link('Edit listing','#listing-edit='+item.id));
+        controls.append(remove);
+      }
+      if(!['Archived','Hidden by admin'].includes(item.review))page.append(saveButton(item,(saved,button)=>{
+        button.textContent=saved?'Remove from saved':'Save listing';
+        button.setAttribute('aria-label',(saved?'Remove from saved: ':'Save listing: ')+item.name);
+      }));
+      if(!item.own&&state.canReport(view)){
+        const current=state.reportStatus(view,item.id);
+        if(current&&current!=='Withdrawn')page.append(make('p','Your listing report: '+current));
+        else{
+          const form=make('form');
+          const label=Object.assign(make('label','Reason for listing report'),{htmlFor:'market-report-reason'});
+          const reason=Object.assign(make('select'),{id:'market-report-reason',required:true});
+          reason.add(new Option('Choose a reason',''));
+          for(const code of marketReportReasons)reason.add(new Option(code,code));
+          const button=Object.assign(make('button','Report listing'),{type:'submit'});
+          form.append(label,reason,button);
+          form.onsubmit=e=>{
+            e.preventDefault();
+            if(currentView()!==view||!target.contains(form)||!state.report(view,result,item.id,reason.value))return;
+            form.replaceWith(make('p','Your listing report: Pending'));
+            status.textContent='Sent to the sample admin queue. This is not a payment dispute.';
+          };
+          page.append(form);
+        }
+      }
+      const share=shareListing(doc,item);if(share)page.append(share);
+      page.append(status);
+    }else page.append(make('p','This listing isn’t available in this preview.'));
+    page.append(link(route.saved?'Back to Saved listings':'Back to Chattermarket',route.saved?'#market-saved':'#market'));
+  }else{
+    const design=route.shop?state.shop(view,result,route.shop):null;
+    if(route.shop&&!design){
+      page.append(heading('Storefront unavailable'),link('Back to Chattermarket','#market'));target.replaceChildren(page);return;
+    }
+    if(design){
+      appearance(page,design);storeHero(page,design);
+      if(view===route.shop)page.append(link('Customize my storefront','#market-shop-design='+view));
+    }else page.append(heading(route.mine?'My listings':route.saved?'Saved listings':'Chattermarket'));
+    page.append(tab,make('p','Browse fictional listings. Saves stay in this tab. No real listings, messages, or purchases.'));
+    page.append(link('Create listing','#listing-new'));
+    if(route.mine&&marketSeller(view))page.append(link('View my sample shop','#market-shop='+view),link('Customize my storefront','#market-shop-design='+view));
+    if(route.mine&&route.savedId&&state.list(view,result,false,'mine').some(row=>row.id===route.savedId)){
+      status.textContent='Saved in My listings for this sample view and open tab.';
+    }
+    if(route.shop)page.append(make('p','Only reviewed listings are shown in this shop. Shop sections don’t alter Chattermarket’s main categories.'));
+    const box=Object.assign(make('input'),{type:'search',placeholder:'Search listings'});
+    box.setAttribute('aria-label','Search listings');
+    const category=make('select');category.setAttribute('aria-label','Listing category');
+    category.add(new Option('All categories',''));
+    for(const name of marketCategories)category.add(new Option(name,name));
+    const saved=state.readFilter(view);
+    box.value=route.saved||route.mine||route.shop?'':saved.query;category.value=route.saved||route.mine||route.shop?'':saved.category;
+    const section=make('select');section.setAttribute('aria-label','Shop section');section.add(new Option('All shop sections',''));
+    for(const name of design?.sections??[])section.add(new Option(name,name));
+    const list=make('div');if(design)list.className='market-store-list';
+    const count=make('p');count.setAttribute('role','status');
+    function draw(){
+      const query=box.value.trim().toLocaleLowerCase('en-GB');
+      const items=state.list(view,result,route.saved,route.mine?'mine':route.saved?'all':'browse').filter(row=>
+        (!route.shop||row.shop===route.shop)&&(!section.value||row.shopSection===section.value)&&(!category.value||row.category===category.value)&&(!query||(row.name+' '+row.description+' '+(row.shopSection??'')).toLocaleLowerCase('en-GB').includes(query)));
+      if(design)items.sort((a,b)=>{
+        const rank=row=>row.id===design.featured?-1:design.sections.includes(row.shopSection)?design.sections.indexOf(row.shopSection):design.sections.length;
+        return rank(a)-rank(b);
+      });
+      list.replaceChildren();
+      count.textContent=items.length===1?'1 listing':items.length+' listings';
+      if(!items.length)list.append(make('p',route.mine?'You have no listings in this preview.':route.saved?'No saved listings yet.':'No listings match your search.'));
+      for(const row of items){
+        const card=make('article');card.className='card';
+        const name=make('h3');name.append(link(row.name,'#listing='+row.id+(route.saved?'&from=saved':'')));
+        const change=saveButton(row,(saved,button)=>{
+          if(route.saved){draw();tab.querySelector('[aria-current]')?.focus();return;}
+          button.textContent=saved?'Remove from saved':'Save listing';
+          button.setAttribute('aria-label',(saved?'Remove from saved: ':'Save listing: ')+row.name);
+        });
+        if(design&&row.id===design.featured){card.classList.add('market-store-featured');card.append(make('p','Featured listing'));}
+        card.append(name,make('p',(row.saleFormat==='auction'?'Auction · starting bid ':'')+row.price+' · '+row.category+reviewLabel(row)+(row.window==='scheduled'?' · Scheduled':'')));
+        if(route.shop&&row.shopSection)card.append(make('p','Shop section: '+row.shopSection));
+        if(row.options.length)card.append(make('p',row.options.length+' item options'));
+        if(row.images[0])card.append(imageFor(row.images[0],true));
+        if(!['Archived','Hidden by admin'].includes(row.review))card.append(change);
+        list.append(card);
+      }
+    }
+    function update(){if(!route.mine&&!route.shop&&!route.saved)state.setFilter(view,{query:box.value.slice(0,100),category:category.value});draw();}
+    box.maxLength=100;box.oninput=category.onchange=section.onchange=update;
+    if(!route.saved&&!route.mine)page.append(box,category);
+    if(design?.sections.length)page.append(section);
+    page.append(status,count,list);draw();
+  }
+  target.replaceChildren(page);
+}
