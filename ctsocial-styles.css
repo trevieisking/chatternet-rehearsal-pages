@@ -51,6 +51,20 @@
   .community-preview-doc #community-nav a{padding-inline:7px}
 }
 
+/* Small screens use the same navigation in a native, dismissible menu. */
+.community-preview-doc .phone-menu-toggle{display:none}
+.community-preview-doc dialog.phone-menu{display:none}
+@media(max-width:560px){
+  .community-preview-doc .phone-menu-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 52px;padding-inline:4px;font-size:.875rem}
+  .community-preview-doc .community-layout{display:block;width:100%;padding-inline:10px}
+  .community-preview-doc .community-side{display:none}
+  .community-preview-doc dialog.phone-menu[open]{display:block;position:fixed;inset:0 auto 0 0;margin:0;width:min(18rem,calc(100% - 24px));height:100dvh;max-width:none;max-height:none;padding:12px;border:0;border-inline-end:1px solid var(--line);background:var(--surface);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+  .community-preview-doc dialog.phone-menu::backdrop{background:#28203d88}
+  .community-preview-doc .phone-menu-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+  .community-preview-doc .phone-menu-heading h2{margin:0;font-size:1.05rem}
+  .community-preview-doc .phone-menu #community-nav a{padding-inline:10px;white-space:normal;overflow-wrap:anywhere}
+}
+
 /* Private Inbox overlay, independent of the approved header and side rail. */
 .sample-inbox{width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:clamp(12px,4vw,24px);border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);overflow-wrap:anywhere}
 .sample-inbox::backdrop{background:#28203d66}

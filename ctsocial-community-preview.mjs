@@ -33,6 +33,30 @@ import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.
 import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-friends-20261215';
 
 const picker=document.getElementById('sample-view');
+const menuToggle=document.getElementById('phone-menu-toggle');
+const phoneMenu=document.getElementById('phone-menu');
+const sideNavigation=document.getElementById('community-nav');
+const sideRail=sideNavigation.parentElement;
+const phoneLayout=matchMedia('(max-width:560px)');
+function closePhoneMenu(){
+  if(phoneMenu.open)phoneMenu.close();
+  if(sideNavigation.parentElement===phoneMenu)sideRail.append(sideNavigation);
+  menuToggle.setAttribute('aria-expanded','false');
+}
+menuToggle.onclick=()=>{
+  if(!phoneLayout.matches||phoneMenu.open)return;
+  phoneMenu.append(sideNavigation);
+  phoneMenu.showModal();
+  menuToggle.setAttribute('aria-expanded','true');
+};
+document.getElementById('phone-menu-close').onclick=closePhoneMenu;
+phoneMenu.addEventListener('close',()=>{if(!phoneMenu.open)closePhoneMenu();});
+phoneMenu.addEventListener('click',event=>{
+  const navLink=event.target.closest?.('#community-nav a');
+  if(event.target===phoneMenu||(navLink&&event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey))closePhoneMenu();
+});
+phoneLayout.addEventListener('change',event=>{if(!event.matches)closePhoneMenu();});
+window.addEventListener('hashchange',closePhoneMenu);
 const status=document.getElementById('sample-status');
 const target=document.getElementById('community');
 const header=document.querySelector('.brandbar');
