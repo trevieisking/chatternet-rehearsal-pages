@@ -322,6 +322,8 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
   }
   if(tab==='settings'){
     const form=formFor();
+    const jumpToSave=action('Jump to Save',()=>saveSettings.focus());
+    form.append(jumpToSave,make('p','This takes you to the Save button without saving your changes.'));
     const order=make('select');order.id='group-feed-order';order.add(new Option('Newest first','newest'));order.add(new Option('Oldest first','oldest'));order.value=settings.order;
     const who=make('select');who.id='group-feed-who';who.add(new Option('Active members','members'));who.add(new Option('Group owner only','owner'));who.value=settings.posting;
     const toggles={},draft=settings.design;
@@ -464,7 +466,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     }
     for(const box of Object.values(toggles))box.onchange=drawTabs;
     drawTabs();
-    submit(form,'Save group page settings',()=>{
+    const saveSettings=submit(form,'Save group page settings',()=>{
       if(!groupSafeTheme(draft.theme)){status.textContent=contrastHint;contrast.focus();return;}
       if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,design:draft})){
         redraw();const note=target.querySelector('[role=status]');if(note)note.textContent='Group page settings saved.';
