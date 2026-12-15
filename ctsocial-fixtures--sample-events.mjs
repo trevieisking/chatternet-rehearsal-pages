@@ -115,7 +115,7 @@ export function makeSampleEvents(memberships=()=>new Set(),now=()=>new Date(),ca
   };
 }
 
-export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null}={}){
+export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null,groupName=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
@@ -131,6 +131,11 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
   function editor(item=null){
     const details=make('details');details.className='event-host-editor';
     details.append(make('summary',item?'Edit event':'Create an event'));
+    if(groupScope){
+      const scopeNote=make('p','');
+      scopeNote.append(make('strong',groupName??'This group'),doc.createTextNode(' · Active group members only'));
+      details.append(scopeNote);
+    }
     const form=make('form');form.className='profile-builder-field';
     const feedback=make('p');feedback.setAttribute('role','status');
     const field=(labelText,key,type,max,required=false)=>{
@@ -160,7 +165,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       const values={title:title.value,start:start.value,end:end.value,location:locationField.value,description:description.value,capacity:capacity.value,audience:audience.value};
       if(item){
         if(!state.update(view,live.result,item.id,values)){feedback.textContent='Check the date, times and capacity. Capacity cannot be below existing RSVPs.';return;}
-        renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope});
+        renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName});
         const saved=target.querySelector('[data-event-update-note]');if(saved)saved.textContent='Event changes saved.';
       }else{
         const id=state.create(view,live.result,values);
@@ -198,7 +203,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
             confirm.onclick=()=>{
               const live=current();
               if(target.contains(controls)&&live.view===view&&state.cancel(view,live.result,item.id)){
-                renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope});
+                renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName});
                 target.querySelector('h2')?.focus();
               }
             };
@@ -235,7 +240,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
           if(!target.contains(screen))return;
           const live=current();if(live.view!==view)return;
           if(state.toggle(view,live.result,item.id)!==null){
-            if(item.hosted){renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope});target.querySelector('button[aria-pressed]')?.focus();}
+            if(item.hosted){renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName});target.querySelector('button[aria-pressed]')?.focus();}
             else draw();
           }else status.textContent='No space available for a new RSVP.';
         });
