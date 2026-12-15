@@ -22,10 +22,18 @@ export function makeSampleNotifications(){
       if(!['owner','member'].includes(view)||!visible(view,prefs,activityRows).some(n=>n.id===id)||!unseen(view,id))return false;
       if(!seen.has(view))seen.set(view,new Set());
       seen.get(view).add(id);return true;
+    },
+    markActivityRead(view,prefs={},activityRows=[]){
+      if(!['owner','member'].includes(view))return 0;
+      const ids=visible(view,prefs,activityRows).map(n=>n.id).filter(id=>unseen(view,id));
+      if(!ids.length)return 0;
+      if(!seen.has(view))seen.set(view,new Set());
+      for(const id of ids)seen.get(view).add(id);
+      return new Set(ids).size;
     }
   };
 }
-export function renderSampleNotifications(slot,summary,{openInbox,markRead}){
+export function renderSampleNotifications(slot,summary,{openInbox,markRead,markActivityRead,feedback=''}){
   const d=slot.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const status=make('p');
@@ -33,6 +41,7 @@ export function renderSampleNotifications(slot,summary,{openInbox,markRead}){
   const count=summary.activities.length+(summary.unreadMessages>0?1:0);
   status.textContent=!summary.eligible?'Notifications aren’t available in this sample view.':
     count===0?'No unread alerts are shown.':count+' unread '+(count===1?'alert':'alerts');
+  if(feedback)status.textContent=feedback+' '+status.textContent;
   slot.replaceChildren(status);
   if(summary.unreadMessages){
     const archived=summary.archivedUnreadMessages??0;
@@ -48,12 +57,16 @@ export function renderSampleNotifications(slot,summary,{openInbox,markRead}){
     }
   }
   if(summary.activities.length){
+    const markAll=Object.assign(make('button','Mark all activity read'),{type:'button'});
+    markAll.addEventListener('click',markActivityRead);
+    slot.append(make('h3','Community activity'),markAll,make('p','This won’t mark Inbox conversations as read.'));
     const list=make('ul');
     for(const notification of summary.activities){
       const item=make('li');
       const link=Object.assign(make('a',notification.label),{href:notification.destination});
       const read=Object.assign(make('button','Mark read'),{type:'button'});
       read.setAttribute('aria-label','Mark read: '+notification.text);
+      read.dataset.sampleMarkRead='';
       read.addEventListener('click',()=>markRead(notification.id));
       item.append(make('p',notification.text),link,d.createTextNode(' '),read);
       list.append(item);
