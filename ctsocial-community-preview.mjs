@@ -27,7 +27,7 @@ import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixt
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=focus-match-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-settings-return-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs?v=profile-settings-return-20261216';
-import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-settings-return-20261216';
+import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-audience-preview-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
 import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-reasons-20261216';
@@ -735,6 +735,11 @@ function refresh({moveFocus=false,fromHash=null}={}){
       refresh({moveFocus:true});actionMessage.textContent=message;
     },
     clock:prefs?.clock??'24',appearance:sampleAppearance,currentView:()=>picker.value,
+    audiencePreview:key==='owner'?role=>{
+      if(!['member','pending','signedOut'].includes(role)||!sampleSettings.mayOpenProfile(role,'sample-meadow')||!safety.canOpenProfile(role,'sample-meadow'))return null;
+      const fields=sampleSettings.myProfileFields(role,'sample-meadow');
+      return fields?{fields,friends:sampleSettings.mayReadProfileFriends(role,'sample-meadow')}:null;
+    }:null,
     profileTabs:id=>{
       const allowProfile=id=>sampleSettings.mayOpenProfile(key,id)&&safety.canOpenProfile(key,id);
       if(!allowProfile(id))return {posts:[],media:[],friends:null};
