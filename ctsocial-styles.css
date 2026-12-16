@@ -344,3 +344,8 @@
 /* Post bylines crop uploaded photos to the same square as the sample portrait. */
 #community [data-sample-post-byline] > .avatar{position:relative;inline-size:44px;block-size:44px;overflow:hidden}
 #community [data-sample-post-byline] > .avatar > .sample-avatar-upload{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;border-radius:0}
+
+#community .group-custom-page-links li{margin-block:.45rem}
+#community .group-custom-page-links li>small{display:block}
+#community .group-custom-page-links .group-page-cta{border:2px solid currentColor;border-radius:.55rem;padding:.35rem .75rem;text-decoration:none}
+#community .group-custom-page-links .group-page-cta:hover{text-decoration:underline}
