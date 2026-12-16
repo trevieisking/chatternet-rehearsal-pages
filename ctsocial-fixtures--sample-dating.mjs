@@ -315,7 +315,10 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       };
       content.append(undo);
     }
-    if(!current.length)content.append(make('p',route.matches?'No sample matches yet.':'No more sample profiles in this view.'));
+    if(!current.length){
+      if(route.matches)content.append(make('p','No sample matches yet.'));
+      else content.append(Object.assign(make('h3','No more sample profiles in this view.'),{tabIndex:-1}));
+    }
     const restoredCard=current.find(p=>p.id===restoredId);
     const cards=route.matches?current:restoredCard?[restoredCard]:current.slice(0,1);
     for(const person of cards){
@@ -374,7 +377,9 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
           const decision=state.choose(view,result,person.id,action);
           if(!decision)return;
           const feedback={match:'Mutual sample match. View it under Sample matches.',like:'Like saved in this preview. No mutual match yet.',pass:'Passed.',block:'Sample profile hidden for you.',unmatch:'Removed from your sample matches.'};
-          status.textContent=feedback[decision];draw();content.querySelector('[aria-current]')?.focus();
+          status.textContent=feedback[decision];draw();
+          if(route.matches)content.querySelector('[aria-current]')?.focus();
+          else content.querySelector('h3')?.focus();
           const next=content.querySelector('.dating-picture');
           if(!route.matches&&next&&d.defaultView.matchMedia('(max-width: 600px)').matches){
             const r=next.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
