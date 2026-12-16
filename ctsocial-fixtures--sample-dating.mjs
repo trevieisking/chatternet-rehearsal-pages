@@ -328,6 +328,15 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       const more=make('img');more.loading='lazy';more.src=person.extraPortrait;more.alt='Second fictional portrait of '+person.name;more.className='dating-picture';details.append(more,make('p','Hobbies: '+person.hobbies.join(', ')));
       const cardHeading=Object.assign(make('h3',person.name+' · '+person.age),{tabIndex:-1});
       card.append(cardHeading,make('p',person.area),img);
+      const choices=make('div');choices.className='dating-card-actions';
+      const safety=make('div');safety.className='dating-card-actions dating-card-safety';
+      if(!route.matches){
+        choices.setAttribute('role','group');choices.setAttribute('aria-label','Browse actions');
+        card.append(make('p',current.length+' available · Swipe portrait right to like or left to pass, or use the buttons.'));
+        if(person.requiresReview)card.append(make('p','Submit and get your Dating card approved before liking another sample member.'));
+        card.append(choices);
+      }
+      safety.setAttribute('role','group');safety.setAttribute('aria-label',route.matches?'Match and safety actions':'Profile safety actions');
       if(person.common.length)card.append(make('p','Shared hobbies: '+person.common.join(', ')));
       card.append(details);
       if(!route.matches){
@@ -363,14 +372,12 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
           form.append(list,label,draft,save,clear,status);box.append(form);card.append(box);
         }
       }
-      if(!route.matches)card.append(make('p',current.length+' available · Swipe portrait right to like or left to pass, or use the buttons.'));
       let down;
       if(!route.matches){
         img.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;down={x:e.clientX,y:e.clientY,id:e.pointerId};img.setPointerCapture?.(e.pointerId);};
         img.onpointercancel=()=>{down=null;};
         img.onpointerup=e=>{const start=down;down=null;if(!start||e.pointerId!==start.id)return;const x=e.clientX-start.x,y=e.clientY-start.y;if(Math.abs(x)>=55&&Math.abs(x)>Math.abs(y)*1.5&&!(x>0&&person.requiresReview))decide(x>0?'like':'pass');};
       }
-      if(person.requiresReview)card.append(make('p','Submit and get your Dating card approved before liking another sample member.'));
       const actions=route.matches?[['unmatch','Unmatch']]:person.requiresReview?[['pass','Pass']]:[['pass','Pass'],['like','Like']];
       function decide(action){
           if(currentView()!==view||!target.contains(page)||!content.contains(card))return;
@@ -391,7 +398,7 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       }
       for(const [action,label] of [...actions,['block','Block']]){
         const control=button(label);control.setAttribute('aria-label',label+': '+person.name);
-        card.append(control,d.createTextNode(' '));
+        (action==='like'||action==='pass'?choices:safety).append(control);
         if(action!=='unmatch'){control.onclick=()=>decide(action);continue;}
         control.setAttribute('aria-haspopup','dialog');
         const dialog=make('dialog'),title=make('h4','Unmatch with '+person.name+'?');
@@ -432,7 +439,7 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       };
       form.append(reasonLabel,reason,finish,cancel);
       rehearsal.append(reportTitle,make('p','Nothing is sent or saved in this preview. Reporting does not block this profile.'),form);
-      card.append(report,rehearsal);
+      safety.append(report);card.append(safety,rehearsal);
       content.append(card);
       if(restoredId===person.id)cardHeading.focus();
     }
