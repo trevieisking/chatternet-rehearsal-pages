@@ -127,7 +127,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     audio.addEventListener('ended',()=>{
       if(audio!==handle||!section.isConnected||currentView()!==view)return;
       const next=queued();
-      const active=d.activeElement;
+      const active=doc.activeElement;
       const queueHadFocus=queuePanel.contains(active);
       const playerHadFocus=player.contains(active);
       setQueue(null);
