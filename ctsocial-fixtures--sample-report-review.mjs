@@ -10,15 +10,16 @@ export function renderSampleReportReview(target,state,{view,currentView}){
   const title=heading('Moderation');
   const status=make('p');status.setAttribute('role','status');
   const filter=Object.assign(make('select'),{id:'sample-review-filter'});
-  for(const [id,label] of [['open','Open reports'],['decided','Reviewed reports']])
+  const filters=new Map([['open','Open reports'],['decided','Reviewed reports'],['follow-up','Needs follow-up'],['dismissed','Dismissed reports']]);
+  for(const [id,label] of filters)
     filter.append(Object.assign(make('option',label),{value:id}));
   const label=Object.assign(make('label','Show'),{htmlFor:filter.id});
   const queue=make('section');queue.setAttribute('aria-label','Report queue');
   function draw(restore=false){
     if(currentView()!=='moderator')return;
     const records=state.reviewQueue(view);
-    const visible=records.filter(row=>filter.value==='open'?row.decision==='open':row.decision!=='open');
-    queue.replaceChildren(make('h3',filter.value==='open'?'Open reports':'Reviewed reports'));
+    const visible=records.filter(row=>filter.value==='decided'?row.decision!=='open':row.decision===filter.value);
+    queue.replaceChildren(make('h3',filters.get(filter.value)));
     if(!visible.length)queue.append(make('p','No reports in this view.'));
     for(const row of visible){
       const card=make('article');card.className='card';
