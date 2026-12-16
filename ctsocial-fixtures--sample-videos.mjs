@@ -1,9 +1,10 @@
-import {sampleVideoClips} from './ctsocial-fixtures--sample-video-clips.mjs';
+import {sampleVideoClips} from './ctsocial-fixtures--sample-video-clips.mjs?v=group-video-picker-20261216';
 import {sampleMediaTabs,sampleMediaSearch} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 
 const videoExamples=[
   {id:'sample-video-garden',title:'A few seconds in the community garden',authorId:'sample-meadow',groupId:null,description:'A little purple light follows an illustrated garden path.'},
-  {id:'sample-video-night',title:'A lantern on the Night Watch path',authorId:'sample-robin-walk',groupId:'44444444-4444-4444-8444-444444444444',description:'A small lantern moves through a fictional moonlit landscape.'}
+  {id:'sample-video-night',title:'A lantern on the Night Watch path',authorId:'sample-robin-walk',groupId:'44444444-4444-4444-8444-444444444444',description:'A small lantern moves through a fictional moonlit landscape.'},
+  {id:'sample-video-night-gate',title:'A lantern at the Night Watch gate',authorId:'sample-robin-walk',groupId:'44444444-4444-4444-8444-444444444444',description:'A warm lantern flickers beside a gate on the fictional night walk.'}
 ];
 
 export function sampleVideosRoute(hash){
@@ -114,14 +115,51 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
         make('p',item.description));
       const play=Object.assign(make('button',item.local?'Play local video':'Play sample video'),{type:'button',className:'primary'});
       const player=make('div'),notice=make('p');notice.setAttribute('role','status');
-      screen.append(play,player,notice);
+      const rate=Object.assign(make('select'),{id:'sample-video-rate'});
+      for(const value of ['0.75','1','1.25','1.5','2'])rate.add(new Option(value+'×',value));
+      rate.value='1';
+      const rateLabel=Object.assign(make('label','Playback speed'),{htmlFor:rate.id});
+      const settings=make('div');settings.className='row';settings.append(rateLabel,rate);
+      rate.onchange=()=>{
+        if(currentView()!==view||!target.contains(screen))return;
+        const active=player.querySelector('video');
+        if(active)active.defaultPlaybackRate=active.playbackRate=Number(rate.value);
+      };
+      screen.append(play,player,settings,notice);
+      const sameGroup=item.groupId?rows.filter(row=>!row.local&&row.groupId===item.groupId):[];
+      if(sameGroup.length>1){
+        const picker=Object.assign(make('select'),{id:'sample-group-video-choice'});
+        for(const row of sameGroup)picker.add(new Option(row.title,row.id));
+        picker.value=item.id;
+        const label=Object.assign(make('label','Choose a group video'),{htmlFor:picker.id});
+        const choices=make('nav');choices.setAttribute('aria-label','Videos in '+item.groupName);choices.className='row';
+        const index=sameGroup.findIndex(row=>row.id===item.id);
+        const hashFor=row=>'#video='+row.id+(route.from?'&from='+route.from:'');
+        const open=id=>{
+          if(!target.contains(screen)||currentView()!==view)return;
+          const next=sameGroup.find(row=>row.id===id);
+          if(!next||next.id===item.id)return;
+          remember(next.id);go(hashFor(next));
+        };
+        picker.onchange=()=>open(picker.value);
+        const arrow=(name,row)=>{
+          const button=Object.assign(make('button',name),{type:'button'});
+          button.onclick=()=>open(row.id);
+          return button;
+        };
+        choices.append(label,picker);
+        if(index>0)choices.append(arrow('Previous group video',sameGroup[index-1]));
+        if(index+1<sameGroup.length)choices.append(arrow('Next group video',sameGroup[index+1]));
+        screen.append(choices);
+      }
       play.addEventListener('click',()=>{
-        if(play.disabled||!target.contains(screen))return;
+        if(play.disabled||!target.contains(screen)||currentView()!==view)return;
         const src=state.resolve(view,result,item.id);
         if(!src){notice.textContent='This sample video is unavailable.';return;}
         play.disabled=true;
         const video=Object.assign(make('video'),{controls:true,playsInline:true,preload:'none',className:'sample-video-player',tabIndex:0});
         video.setAttribute('aria-label',item.title);
+        video.defaultPlaybackRate=video.playbackRate=Number(rate.value);
         const episode=()=>player.contains(video)&&target.contains(screen);
         const fail=()=>{
           if(!episode())return;
