@@ -12,7 +12,7 @@ import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=seller-filter-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=report-filter-20261216';
-import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=reports-entry-20261216';
+import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-return-20261216';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
@@ -254,6 +254,7 @@ const groupWorkspace=makeSampleGroupWorkspace(groupLifecycle,(view,author)=>auth
 const sampleDating=gate(makeSampleDating(sampleApproval),{suggest:['dating'],enable:['dating'],pendingPass:['dating'],undoPass:['dating'],submitProfile:['dating'],save:['dating'],choose:{keys:['dating'],deny:null,applies:(_result,_id,action)=>['like','pass'].includes(action)},saveStarter:['dating','messaging']});
 const sampleMarket=gate(makeSampleMarket(sampleApproval,(view,seller)=>seller!=='owner'||canReadPublished(view,'sample-meadow')),{store:{keys:['market'],deny:null},submit:['market'],canSubmit:['market'],saveShop:['market'],lifecycle:{keys:['market'],applies:(_result,_id,action)=>action==='restore'}});
 const sampleReports=makeSampleReports();
+let reportReturn=null;
 const postingActions=gate(makeSampleInteractions(views,()=>new Date(),canReadPublished,sampleSettings.mayReadPostAudience),{publish:{keys:['posting'],deny:null},reply:['posting'],editPost:['posting'],editReply:['posting'],restorePost:['posting'],restoreReply:['posting']});
 const sampleActions=gate(postingActions, {publish:{keys:['media'],deny:null,applies:(_text,_audience,image)=>Boolean(image)},reply:{keys:['media'],applies:(_id,_text,image)=>Boolean(image)}});
 const currentSampleFeed=view=>groupWorkspace.extendFeed(view,groupLifecycle.extendFeed(view,sampleActions.snapshot(view)));
@@ -722,6 +723,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(datingRoute)renderSampleDating(target,sampleDating,result,datingRoute,{view:key,currentView:()=>picker.value});
   else if(marketRoute)eventFocus=renderSampleMarket(target,sampleMarket,result,marketRoute,{view:key,currentView:()=>picker.value,go:hash=>{location.hash=hash;},returnId:marketRoute.kind==='list'&&fromHash?sampleMarketRoute(fromHash)?.id:null,shareListing:(doc,item)=>samplePublicationShare(doc,'listing',item.id,()=>picker.value===key&&item.own&&item.review==='Approved'&&!item.sold&&(key==='member'||sampleSettings.maySharePublication(key)))});
   else if(reportsRoute)renderSampleReports(target,sampleReports,result,reportsRoute,{
+    back:reportReturn?.view===key&&reportReturn.reportHash===hash?reportReturn:null,
     view:key,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)}),go:hash=>{location.hash=hash;}
   });
   else if(person)renderPeople(target,key,person,{queryText:friendQuery,friendsScope,
@@ -837,7 +839,19 @@ function refresh({moveFocus=false,fromHash=null}={}){
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
     postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
-    postReport:(doc,post,from)=>sampleReports.postFor(key,result,post.id)?sampleReportLink(doc,post,from):null,
+    postReport:(doc,post,from)=>{
+      if(!sampleReports.postFor(key,result,post.id))return null;
+      const link=sampleReportLink(doc,post,from);
+      link.dataset.sampleReportPost=post.id;
+      link.onclick=event=>{
+        if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+        if(picker.value!==key||!target.contains(link)){event.preventDefault();return;}
+        const origin=location.hash||'#feed';
+        if(origin!==(hash||'#feed')){event.preventDefault();return;}
+        reportReturn={view:key,origin,reportHash:link.hash,id:post.id,label:route.kind==='group'?'Back to Group':route.kind==='home'?'Back to Home':route.scope==='joined-groups'?'Back to My group posts':route.scope==='friends'?'Back to Friends’ posts':route.scope==='featured'?'Back to Featured':route.kind==='saved'?'Back to Saved posts':'Back to Feed'};
+      };
+      return link;
+    },
     groupExtras:(panel,group)=>{
       appendSampleGroupMute(panel,{view:key,group,alerts:groupAlerts,currentView:()=>picker.value,onUpdate:()=>refreshNotices(key)});
       const clips=sampleVideos.list(key,result).filter(item=>!item.local&&item.groupId===group.id);
@@ -958,7 +972,10 @@ function refresh({moveFocus=false,fromHash=null}={}){
     : null;
   const fromHomeEvent=fromHash&&route.kind==='home'?sampleEventsRoute(fromHash):null;
   const homeEventReturn=fromHomeEvent?.from==='home'?[...target.querySelectorAll('[data-home-event]')].find(link=>link.dataset.homeEvent===fromHomeEvent.id):null;
-  (exactFeedOpener||profilePhotoOpener||profileVideoOpener||original||friend||eventFocus||homeEventReturn||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
+  const reportOpener=reportReturn?.view===key&&reportReturn.origin===hash&&reportReturn.reportHash===fromHash
+    ? [...target.querySelectorAll('[data-sample-report-post]')].find(link=>link.dataset.sampleReportPost===reportReturn.id&&!link.closest('[hidden]'))
+    : null;
+  (reportOpener||exactFeedOpener||profilePhotoOpener||profileVideoOpener||original||friend||eventFocus||homeEventReturn||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
 }
 document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault();
@@ -997,7 +1014,7 @@ settingsShortcut.addEventListener('click',()=>{
 picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
-  returnPerson=undefined;inboxProfileReturn=null;inboxAlertReturn=null;activityAlertReturn=null;
+  reportReturn=null;returnPerson=undefined;inboxProfileReturn=null;inboxAlertReturn=null;activityAlertReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';feedQueries.friends='';feedComments.all=true;feedComments.joined=true;feedComments.friends=true;featuredSort='likes';expandedFeedPosts.clear();
@@ -1025,7 +1042,10 @@ window.addEventListener('hashchange',event=>{
   const alertDestination=alertReturn?.view===picker.value&&alertReturn.destination===location.hash;
   const goingBack=alertReturn?.view===picker.value&&alertReturn.destination===fromHash&&alertReturn.origin===(location.hash||'#feed');
   if(!alertDestination)activityAlertReturn=null;
+  const returningFromReport=reportReturn?.reportHash===fromHash&&reportReturn.origin===location.hash;
+  if(reportReturn&&location.hash!==reportReturn.reportHash&&!returningFromReport)reportReturn=null;
   if(location.hash!=='#community-main')refresh({moveFocus:true,fromHash});
+  if(returningFromReport)reportReturn=null;
   if(goingBack){
     bellTrigger.closest('details').open=true;
     focusAlertReturn(alertReturn.destination,alertReturn.id);
