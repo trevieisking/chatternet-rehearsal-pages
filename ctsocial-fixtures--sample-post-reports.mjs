@@ -135,14 +135,18 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
     emailGuide.append(make('h3','Report a real concern by email'),
       make('p','This opens a blank email draft. Include only what the team needs to understand your concern. Don’t share passwords, payment details or other people’s private messages.'),
       link('Open report email draft','mailto:info@chatterfriendsstreambandit.co.uk?subject=Chatternet%20report'),createContactEmailCopy(doc));
-    page.append(heading('My Reports'),emailGuide,
-      make('h3','Sample reports'),
+    emailGuide.setAttribute('aria-labelledby','report-email-heading');
+    emailGuide.firstElementChild.id='report-email-heading';
+    const practice=make('section');practice.className='card';
+    practice.setAttribute('aria-labelledby','sample-reports-heading');
+    const sampleHeading=make('h3','Sample reports');sampleHeading.id='sample-reports-heading';
+    practice.append(sampleHeading,
       make('p','These are practice reports in this view only. Nothing is sent to staff, and refreshing clears them.'));
     const example=state.nextExample(view,result);
-    if(example)page.append(link('Try a sample report',sampleReportLink(doc,example).getAttribute('href')));
+    if(example)practice.append(link('Try a sample report',sampleReportLink(doc,example).getAttribute('href')));
     const rows=state.list(view,result);
     if(!rows.length){
-      page.append(make('p','No practice reports yet. Look for Report post beneath an eligible post in the sample Feed.'),
+      practice.append(make('p','No practice reports yet. Look for Report post beneath an eligible post in the sample Feed.'),
         link('Find a sample post to report','#feed'));
     }
     else{
@@ -153,8 +157,9 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
         if(row.note)item.append(make('p',row.note));
         list.append(item);
       }
-      page.append(list);
+      practice.append(list);
     }
+    page.append(heading('My Reports'),practice,emailGuide);
     if(rows.length)page.append(link('Back to Feed','#feed'));
   }else{
     const post=state.postFor(view,result,route.id);
