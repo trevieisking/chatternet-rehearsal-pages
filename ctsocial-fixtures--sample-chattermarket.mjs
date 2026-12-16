@@ -91,7 +91,7 @@ const exampleListings=[
       {key:'option-hdmi',name:'HDMI cable',price:'£8.00',photo:marketHDMIPhoto,available:true},
       {key:'option-long-hdmi',name:'Long HDMI cable',price:'£12.00',photo:null,available:false}
     ]},
-  {id:'planter',name:'Terracotta planter',category:'Home & Garden',price:'£8',description:'A small clay pot with a matching saucer. Fictional local pickup listing.'},
+  {id:'planter',name:'Terracotta planter',category:'Home & Garden',price:'£8',delivery:'pickup',description:'A small clay pot with a matching saucer. Fictional local pickup listing.'},
   {id:'controller',name:'Spare games controller',category:'Electronics',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
   {id:'sketchbook',name:'Blank sketchbook',category:'Hobbies',price:'£5',description:'A sketchbook with plain paper and a purple cover. Fictional listing.'}
 ];
@@ -251,16 +251,16 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
   return {eligible,list,shop,saveShop,shopItems,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
     setFilter:(view,filter)=>filters.set(view,filter)};
 }
-function marketSaleSummary(row){
+function marketSaleSummary(row,{includeBuyerFacts=true}={}){
   const summary=[];
   if(row.duration)summary.push('Listing duration: '+row.duration+(row.duration===1?' day':' days'));
   if(row.starts)summary.push('Requested start: '+row.starts.slice(0,16).replace('T',' ')+' UTC');
   if(row.buyNow)summary.push('Buy It Now: '+marketFormatPrice(row.buyNow,row.currency));
   if(row.netWeight)summary.push('Net pack weight: '+marketWeightText(row.netWeight,row.netWeightValue,row.netWeightUnit)+' · '+marketUnitPrice(row.amount,row.currency,row.netWeight));
   if(row.stock!=null)summary.push('Stock: '+row.stock+(row.saleBasis==='weight'?' packs':' items'));
-  if(row.condition)summary.push('Condition: '+marketConditions[row.condition]);
-  if(row.defects)summary.push('Condition details: '+row.defects);
-  if(row.delivery)summary.push('Delivery: '+marketDeliveries[row.delivery]);
+  if(includeBuyerFacts&&row.condition)summary.push('Condition: '+marketConditions[row.condition]);
+  if(includeBuyerFacts&&row.defects)summary.push('Condition details: '+row.defects);
+  if(includeBuyerFacts&&row.delivery)summary.push('Delivery: '+marketDeliveries[row.delivery]);
   return summary;
 }
 export function renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing=()=>null,returnId=null}){
@@ -602,7 +602,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         const trade=make('section');trade.className='card';
         trade.append(make('h3',item.saleFormat==='auction'?'Auction':'Buy It Now'));
         if(item.saleFormat==='auction')trade.append(make('p','Starting bid: '+item.price));
-        for(const line of marketSaleSummary(item))trade.append(make('p',line));
+        for(const line of marketSaleSummary(item,{includeBuyerFacts:false}))trade.append(make('p',line));
         if(item.opens&&item.closes)trade.append(make('p','Opens '+item.opens.slice(0,16).replace('T',' ')+' UTC · Ends '+item.closes.slice(0,16).replace('T',' ')+' UTC'));
         if(item.window==='scheduled')trade.append(make('p','Scheduled · not open yet.'));
         if(item.window==='ended')trade.append(make('p','Listing ended.'));
@@ -628,6 +628,21 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
           options.append(detail);
         }else options.append(make('p',route.option?'That option is no longer on this listing. Choose another option if available.':'Choose an option to see its price and photo.'));
         page.append(options);
+      }
+      if(!route.option||selected){
+        const facts=make('section');facts.className='card';
+        const title=make('h3','Buying details');title.id='market-buying-details';
+        facts.setAttribute('aria-labelledby',title.id);
+        const rows=make('dl');
+        const values=[
+          ['Condition',item.condition&&marketConditions[item.condition]],
+          ...(item.defects?[['Condition details',item.defects]]:[]),
+          ['Delivery or collection',item.delivery&&marketDeliveries[item.delivery]],
+          ['Seller',marketSeller(item.shop)&&marketShopTitle(item.shop)]
+        ];
+        for(const [label,value] of values)rows.append(make('dt',label),make('dd',value||'Not provided'));
+        facts.append(title,make('p','These details apply to the whole listing.'),rows);
+        page.append(facts);
       }
       if(item.checkout){
         const terms=make('section');terms.className='card sample-seller-terms';
