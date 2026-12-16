@@ -105,7 +105,14 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
         if(buttons.childElementCount)h.append(buttons);
       }
     }
-    h.append(fromProfile?link('Back to profile media',profileBack.profileHash):link('Back to Media',route.mine?'#media-mine':'#media'));
+    const backHash=fromProfile?profileBack.profileHash:route.mine?'#media-mine':'#media';
+    h.append(link(fromProfile?'Back to profile media':'Back to Media',backHash));
+    h.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(!target.contains(h)||currentView()!==view||doc.querySelector('dialog[open]'))return;
+      event.preventDefault();
+      go(backHash);
+    });
   }else{
     h.append(head('Media'),sampleMediaTabs(doc,'photos'),make('p','Browse the sample photo gallery. Nothing is uploaded.'));
     if(result.state!=='ready')h.append(make('p','Media is unavailable in this sample view.'));
