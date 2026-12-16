@@ -54,12 +54,12 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
     const title=kind==='poll'?questions[0].prompt:questionnaireText(input.title,110);
     if(!title)return null;
     const id='questionnaire-'+(++number);
-    items.set(id,{id,scope,kind,author:view,title,private:scope==='site'&&input.audience!=='community',questions,responses:new Map()});
+    items.set(id,{id,scope,kind,author:view,title,private:scope==='site'&&input.audience!=='community',afterClose:kind==='poll'&&input.pollResults==='after-close',closed:false,questions,responses:new Map()});
     return id;
   }
   function submit(view,scope,kind,id,values){
     const row=items.get(id);
-    if(!visible(view,scope,kind,row)||!Array.isArray(values)||values.length!==row.questions.length||
+    if(!visible(view,scope,kind,row)||row.closed||!Array.isArray(values)||values.length!==row.questions.length||
       (kind==='quiz'&&row.responses.has(view)))return false;
     const answers=row.questions.map((q,i)=>q.format==='typed'?questionnaireText(values[i],250):questionnaireSelection(values[i],q.format,q.options.length));
     if(answers.some((a,i)=>!a||(kind==='quiz'&&row.questions[i].format==='multiple'&&a.length!==row.questions[i].key.length)))return false;
@@ -72,24 +72,29 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   }
   function withdraw(view,scope,id){
     const row=items.get(id);
-    return visible(view,scope,'poll',row)&&row.responses.delete(view);
+    return visible(view,scope,'poll',row)&&!row.closed&&row.responses.delete(view);
+  }
+  function closePoll(view,scope,id){
+    const row=items.get(id);
+    if(!visible(view,scope,'poll',row)||row.author!==view||!row.afterClose||row.closed||!canCreate(view,scope,'poll'))return false;
+    row.closed=true;return true;
   }
   function list(view,scope,kind){
     return [...items.values()].reverse().filter(row=>visible(view,scope,kind,row)).map(row=>{
       const reply=row.responses.get(view);
       const liveResponses=[...row.responses].filter(([actor])=>enabled(actor,scope,kind)&&(!row.private||actor===row.author)&&canSeeAuthor(actor,row.author));
-      const poll=row.questions[0],isPoll=kind==='poll';
-      return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,
+      const poll=row.questions[0],isPoll=kind==='poll',showPollResults=isPoll&&(!row.afterClose||row.closed);
+      return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,closed:row.closed===true,afterClose:row.afterClose===true,
         questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options],...(kind==='quiz'&&q.format==='multiple'?{requiredSelections:q.key.length}:{})})),
         explanations:reply?.verdict?row.questions.map(q=>q.explanation??''):null,
         result:reply?.verdict?[...reply.verdict]:null,
         response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
-        participants:isPoll?liveResponses.length:null,
-        counts:isPoll&&poll.format!=='typed'?poll.options.map((_,i)=>liveResponses.filter(([,r])=>r.answers[0].includes(i)).length):null,
-        textReplies:isPoll&&poll.format==='typed'&&row.author===view?liveResponses.map(([,r])=>r.answers[0]):null};
+        participants:showPollResults?liveResponses.length:null,
+        counts:showPollResults&&poll.format!=='typed'?poll.options.map((_,i)=>liveResponses.filter(([,r])=>r.answers[0].includes(i)).length):null,
+        textReplies:showPollResults&&poll.format==='typed'&&row.author===view?liveResponses.map(([,r])=>r.answers[0]):null};
     });
   }
-  return {create,submit,withdraw,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
+  return {create,submit,withdraw,closePoll,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
 }
 
 export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView,groupName=null}){
@@ -123,6 +128,12 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       const audienceNote=make('p');
       audienceNote.append(make('strong',groupName),d.createTextNode(' · Active group members only'));
       form.append(audienceNote);
+    }
+    let pollResults=null;
+    if(kind==='poll'){
+      pollResults=make('select');
+      pollResults.add(new Option('While voting','while-open'));pollResults.add(new Option('After voting closes','after-close'));
+      labelField(form,'Show results',pollResults);
     }
     const fields=make('div');form.append(fields);
     const drafts=[];
@@ -218,7 +229,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
     form.append(button('Save '+kindName,'submit'));
     form.onsubmit=e=>{
       e.preventDefault();if(!here())return;
-      const id=state.create(view,scope,kind,{title:title?.value,audience:audience?.value,
+      const id=state.create(view,scope,kind,{title:title?.value,audience:audience?.value,pollResults:pollResults?.value,
         questions:drafts.map(({prompt,format,options,correct,typed,explanation})=>{
           const values=split(options.value);
           return {prompt:prompt.value,format:format.value,options:values,explanation:explanation?.value,
@@ -251,7 +262,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           results.append(item);
         });
         card.append(results);
-      }else{
+      }else if(!row.closed){
         const form=make('form');
         const firstInputs=[],selectionNotes=new Map();
         const read=row.questions.map((question,i)=>{
@@ -315,13 +326,32 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
         card.append(form);
       }
       if(kind==='poll'){
-        card.append(make('p',row.participants+' '+(row.participants===1?'response':'responses')));
+        if(row.afterClose){
+          card.append(make('p',row.closed?'Voting is closed.':'Results will appear after voting closes.'));
+          if(row.response!==null){
+            const response=Array.isArray(row.response)?row.response.map(i=>row.questions[0].options[i]).join(', '):row.response;
+            card.append(make('p','Your saved response: '+response));
+          }
+          if(!row.closed&&row.own&&state.canCreate(view,scope,kind)){
+            const actions=make('div'),close=button('Close voting');
+            close.onclick=()=>{
+              if(!here()||!actions.isConnected)return;
+              const confirm=button('Confirm close voting'),keep=button('Keep voting open');
+              confirm.onclick=()=>{if(here()&&confirm.isConnected&&state.closePoll(view,scope,row.id)){draw();say('Voting closed.');}};
+              keep.onclick=()=>{if(!here()||!keep.isConnected)return;actions.replaceChildren(close);close.focus();};
+              actions.replaceChildren(make('p','Close voting and reveal the results? New votes and withdrawals will stop.'),confirm,keep);
+              keep.focus();
+            };
+            actions.append(close);card.append(actions);
+          }
+        }
+        if(row.participants!==null)card.append(make('p',row.participants+' '+(row.participants===1?'response':'responses')));
         if(row.counts){
           const results=make('ul');row.counts.forEach((n,i)=>results.append(make('li',row.questions[0].options[i]+' · '+n)));card.append(results);
         }else if(row.textReplies){
           const privateText=make('details');privateText.append(make('summary','Written responses (creator only)'));
           const list=make('ul');row.textReplies.forEach(answer=>list.append(make('li',answer)));privateText.append(list);card.append(privateText);
-        }else card.append(make('p','Only the poll creator can read written responses.'));
+        }else if(!row.afterClose||row.closed)card.append(make('p','Only the poll creator can read written responses.'));
       }
       listing.append(card);
     }
