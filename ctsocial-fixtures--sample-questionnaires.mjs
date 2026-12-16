@@ -59,7 +59,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
     if(!visible(view,scope,kind,row)||!Array.isArray(values)||values.length!==row.questions.length||
       (kind==='quiz'&&row.responses.has(view)))return false;
     const answers=row.questions.map((q,i)=>q.format==='typed'?questionnaireText(values[i],250):questionnaireSelection(values[i],q.format,q.options.length));
-    if(answers.some(a=>!a))return false;
+    if(answers.some((a,i)=>!a||(kind==='quiz'&&row.questions[i].format==='multiple'&&a.length!==row.questions[i].key.length)))return false;
     if(kind==='quiz'){
       const verdict=row.questions.map((q,i)=>q.format==='typed'?q.key.includes(questionnaireKey(answers[i])):
         q.key.length===answers[i].length&&q.key.every((index,j)=>index===answers[i][j]));
@@ -77,7 +77,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
       const liveResponses=[...row.responses].filter(([actor])=>enabled(actor,scope,kind)&&(!row.private||actor===row.author)&&canSeeAuthor(actor,row.author));
       const poll=row.questions[0],isPoll=kind==='poll';
       return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,
-        questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options]})),
+        questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options],...(kind==='quiz'&&q.format==='multiple'?{requiredSelections:q.key.length}:{})})),
         result:reply?.verdict?[...reply.verdict]:null,
         response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
         participants:isPoll?liveResponses.length:null,
@@ -207,7 +207,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
         card.append(results);
       }else{
         const form=make('form');
-        const firstInputs=[];
+        const firstInputs=[],selectionNotes=new Map();
         const read=row.questions.map((question,i)=>{
           const box=make('fieldset');box.className='questionnaire-item';
           box.append(make('legend',(kind==='quiz'?(i+1)+'. '+question.prompt+' · ':'')+questionnaireFormats[question.format]));
@@ -224,13 +224,23 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             const label=make('label');label.className='questionnaire-option';label.append(field,d.createTextNode(answer));box.append(label);return field;
           });
           firstInputs.push(choices[0]);
+          if(question.requiredSelections){
+            const note=make('p');note.id=row.id+'-selection-'+i;
+            box.setAttribute('aria-describedby',note.id);box.append(note);
+            selectionNotes.set(i,note);
+          }
           return ()=>choices.flatMap((field,i)=>field.checked?[i]:[]);
         });
         const values=()=>read.map(get=>get());
-        const answered=value=>typeof value==='string'?Boolean(value.trim()):value.length>0;
+        const answered=(value,i)=>typeof value==='string'?Boolean(value.trim()):
+          row.questions[i].requiredSelections?value.length===row.questions[i].requiredSelections:value.length>0;
         if(kind==='quiz'){
           const progress=make('p');progress.setAttribute('role','status');
-          const update=()=>{progress.textContent=values().filter(answered).length+' of '+read.length+' questions answered';};
+          const update=()=>{
+            const answers=values();
+            for(const [i,note] of selectionNotes)note.textContent=answers[i].length+' of '+row.questions[i].requiredSelections+' selected';
+            progress.textContent=answers.filter(answered).length+' of '+read.length+' questions answered';
+          };
           form.addEventListener('input',update);form.append(progress);update();
         }
         form.append(button(kind==='poll'?'Save response':'Submit quiz','submit'));
@@ -238,8 +248,12 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           e.preventDefault();if(!here())return;
           const answers=values();
           if(kind==='quiz'){
-            const missing=answers.findIndex(value=>!answered(value));
-            if(missing!==-1){notice.textContent='Answer question '+(missing+1)+' before submitting.';firstInputs[missing]?.focus();return;}
+            const missing=answers.findIndex((value,i)=>!answered(value,i));
+            if(missing!==-1){
+              const needed=row.questions[missing].requiredSelections;
+              notice.textContent=needed?'Select '+needed+' answers for question '+(missing+1)+' before submitting.':'Answer question '+(missing+1)+' before submitting.';
+              firstInputs[missing]?.focus();return;
+            }
           }
           if(state.submit(view,scope,kind,row.id,answers)){
             draw();
