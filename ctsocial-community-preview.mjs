@@ -31,7 +31,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-undo-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=hyperlocal-v1-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-action-order-20261216';
 
 mountContactEmailCopy(document.querySelector('footer .contact-email-copy'));
 const picker=document.getElementById('sample-view');
@@ -1412,6 +1412,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
   const reportOpener=reportReturn?.view===key&&reportReturn.origin===hash&&reportReturn.reportHash===fromHash
     ? [...target.querySelectorAll('[data-sample-report-post]')].find(link=>link.dataset.sampleReportPost===reportReturn.id&&!link.closest('[hidden]'))
     : null;
+  const reportMenu=reportOpener?.closest('.feed-manage-post');
+  if(reportMenu)reportMenu.open=true;
   const hyperlocalOpener=hyperlocal&&hyperlocalOrigin?.view===key&&hyperlocalOrigin.board===hyperlocal.href&&hyperlocalOrigin.detail===fromHash
     ? [...target.querySelectorAll('[data-hyperlocal-item]')].find(link=>link.hash===fromHash):null;
   (hyperlocalOpener||reportOpener||exactFeedOpener||profilePhotoOpener||profileVideoOpener||profileSettingsOpener||collectionOpener||original||friend||eventFocus||homeEventReturn||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
