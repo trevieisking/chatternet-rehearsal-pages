@@ -1198,20 +1198,20 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             badge.textContent=item&&!recording?'Audio attached to draft':'Attach audio to draft';
             syncControls(item);
             panel.replaceChildren();
-            voiceDraft.replaceChildren();voiceDraft.hidden=!recording;
+            voiceDraft.replaceChildren();voiceDraft.hidden=!(quickComposer&&item);
             if(!item)return;
             const remove=button(recording?'Discard voice note':'Remove draft audio');
             remove.onclick=()=>{
               if(!dialog.contains(form)||!state.removeDraftAudio(view,selected.id))return;
               epoch++;checking=false;stopPlayback();showDraft();
-              (recording?recordStatus:draftStatus).textContent='Audio removed. Your text draft is unchanged.';(recording?record:file).focus();
+              (quickComposer?recordStatus:draftStatus).textContent='Audio removed. Your text draft is unchanged.';(quickComposer?record:file).focus();
             };
             if(recording){
               voiceDraft.append(make('strong','Voice note draft'),
                 audioControls('voice note draft',()=>state.draftAudioSource(view,selected.id),{compact:true}),
                 remove);
-            }else panel.append(make('p',item.name),
-              audioControls('draft audio',()=>state.draftAudioSource(view,selected.id)),
+            }else (quickComposer?voiceDraft:panel).append(make('p',item.name),
+              audioControls('draft audio',()=>state.draftAudioSource(view,selected.id),{compact:quickComposer}),
               remove,make('p','Audio stays unsent. Remove it to add a text-only sample reply.'));
           }
           async function choose(chosen){
@@ -1242,15 +1242,14 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           if(quickComposer){
             const attachmentPanel=make('div');attachmentPanel.className='sample-inbox-attachment-options';
             if(showPhotoControls)attachmentPanel.append(photoDetails);
-            attachmentPanel.append(draft,make('p','Video and other files are not available in this preview.'));
+            attachmentPanel.append(make('p',showPhotoControls?'Video and other files are not available in this preview.':'Attachments are not available in this view.'));
             attachments.append(attachmentToggle,attachmentPanel);
-            attachments.open=draft.open||photoDetails.open;
+            attachments.open=photoDetails.open;
             attachments.onkeydown=event=>{
               if(event.key!=='Escape'||!attachments.open)return;
               event.preventDefault();event.stopPropagation();
               attachments.open=false;attachmentToggle.focus();
             };
-            draft.append(panel,draftStatus);
             footer=form;form.classList.add('sample-inbox-quick-composer');
             recordingHint.id='sample-inbox-record-hint';
             recordingHint.className='sample-inbox-visually-hidden';
@@ -1280,7 +1279,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             event.preventDefault();
             if(readingPhoto||currentPhoto()){photoStatus.textContent='Draft photos cannot be sent in this preview.';return;}
             const item=state.draftAudio(view,selected.id),sendVoice=quickComposer&&item?.recorded;
-            if(checking||phase!=='idle'||item&&!sendVoice){draftStatus.textContent='Draft audio cannot be sent in this preview.';return;}
+            if(checking||phase!=='idle'||item&&!sendVoice){(quickComposer?recordStatus:draftStatus).textContent='Draft audio cannot be sent in this preview.';return;}
             if(sendVoice){
               if(!state.addSampleVoiceNote(view,selected.id)){status.textContent='Could not add your voice note. The draft is still here.';return;}
             }else{
