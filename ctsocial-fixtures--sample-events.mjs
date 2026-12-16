@@ -241,7 +241,13 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       if(!item.cancelled)screen.append(download,calendarStatus);
 
       const status=make('p');status.setAttribute('role','status');
-      if(state.canRespond(view,result,item.id)){
+      const remaining=item.capacity?Math.max(0,item.capacity-item.count):null;
+      const alreadyGoing=state.going(view,result,item.id);
+      const mayRespond=state.canRespond(view,result,item.id);
+      if(mayRespond&&remaining===0&&!alreadyGoing){
+        screen.append(make('p','This sample event is full. No new RSVP can be made right now.'));
+      }else if(mayRespond){
+        if(remaining!==null)screen.append(make('p',remaining===1?'1 place left.':remaining+' places left.'));
         const rsvp=Object.assign(make('button'),{type:'button',className:'primary'});
         function draw(){
           const checked=state.going(view,result,item.id);
