@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-audience-preview-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-reasons-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-hide-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
@@ -523,6 +523,7 @@ let featuredSort='likes';
 // Fictional data only. A preview link copy never records or proves a social share.
 const featuredSampleShares=Object.freeze({'dc36a2ec-a6ad-40cf-a7ef-8d1def82b6ff':3});
 const expandedFeedPosts=new Set();
+const hiddenFeed=new Map([['owner',new Set()],['member',new Set()]]);
 let welcomeIntent=sampleWelcomeIntent('#feed');
 let sampleUploadPanel=null;
 function refresh({moveFocus=false,fromHash=null}={}){
@@ -665,6 +666,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
     })};
   }
 
+  const hidden=route.kind==='feed'&&!feedTag&&result.state==='ready'?hiddenFeed.get(key):null;
+  if(hidden?.size)result={...result,posts:result.posts.filter(post=>!hidden.has(post.id))};
   const bookmarks=['saved','feed'].includes(route.kind)&&savedPosts.allowed(key)?savedPosts.visible(key):[];
   if(route.kind==='saved')result=savedPosts.allowed(key)?{...currentSampleFeed(key),posts:bookmarks}:{state:'unavailable'};
   const bookmarkedIds=new Set(bookmarks.map(post=>post.id));
@@ -841,6 +844,16 @@ function refresh({moveFocus=false,fromHash=null}={}){
       return {id:event.id,title:event.title,start:event.start,when:sampleEventTimeFormatter(prefs?.clock??'24')(event.start),groupName:event.groupName};
     }):null,
     postPicture:samplePostPictureNode,
+    postHide:hidden?post=>{
+      const hide=button('Hide this post',{className:'community-back'});hide.dataset.feedHidePost=post.id;
+      hide.onclick=()=>{
+        if(picker.value!==key||location.hash!==hash||!target.contains(hide)||!currentSampleFeed(key).posts?.some(row=>row.id===post.id))return;
+        hidden.add(post.id);refresh();
+        actionMessage.textContent='Post hidden in your sample Feed.';
+        target.querySelector('[data-undo-feed-hide]')?.focus();
+      };
+      return hide;
+    }:null,
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
     postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
@@ -918,6 +931,21 @@ function refresh({moveFocus=false,fromHash=null}={}){
       appendSampleFeedTags(panel,{selected:feedTag??'all',music,media,groups});
       if(!feedTag)appendSamplePollLinks(panel,samplePolls,result,{onSelect:rememberPoll});
     },memberships:joinedGroups,postByline:(doc,post)=>samplePostByline(doc,post,{name:ownName,clock:prefs?.clock??'24',avatar:sampleAppearance.read(key,'sample-meadow')?.avatar}),reactionTotals:prefs?.reactionTotals??true,commentAuthor:ownName,postActions:key==='owner'?post=>post.id.startsWith('sample-group-')?null:samplePostActions(post):null,compose:key==='owner'&&route.kind==='feed'&&!route.scope&&adminControls.allowed(key,'posting')?sampleComposer():null});
+  if(hidden?.size){
+    const actions=Object.assign(document.createElement('div'),{className:'row'});
+    const undo=button('Undo last hide');undo.dataset.undoFeedHide='';
+    const hint=Object.assign(document.createElement('p'),{textContent:'Hidden posts stay hidden for this viewer in Feed views until you refresh.'});
+    undo.onclick=()=>{
+      if(picker.value!==key||location.hash!==hash||!target.contains(undo))return;
+      const id=[...hidden].at(-1);if(!id||!hidden.delete(id))return;
+      refresh();
+      const restored=[...target.querySelectorAll('[data-feed-hide-post]')].find(node=>node.dataset.feedHidePost===id);
+      actionMessage.textContent=restored?'Post restored to your Feed.':'Hide undone. Your current Feed filters still apply.';
+      (restored??target.querySelector('h2[tabindex]'))?.focus();
+    };
+    actions.append(hint,undo);
+    target.querySelector('nav[aria-label="Feed views"]')?.after(actions);
+  }
   if(route.kind==='home'&&result.state==='ready')mountHomeSectionFinder(target,key);
   if(route.kind==='videos'&&key==='owner'&&result.state==='ready'&&adminControls.allowed(key,'media')&&adminControls.allowed(key,'posting')){
     const eligibleGroups=()=>currentSampleFeed(key).groups?.filter(group=>sampleMemberships(key).has(group.id))??[];
