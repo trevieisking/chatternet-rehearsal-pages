@@ -306,7 +306,7 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
   };
 }
 
-export function mountSampleInbox(doc,close,state){
+export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const dialog=make('dialog');
   dialog.className='sample-inbox';
@@ -497,6 +497,14 @@ export function mountSampleInbox(doc,close,state){
     const list=state.list(view,{showArchived:!!route.archived,unreadOnly:route.kind==='list'&&!route.archived&&route.unreadOnly===true,draftsOnly:route.kind==='list'&&!route.archived&&route.draftsOnly===true});
     const title=make('h2',route.kind==='outbox'?'Outbox · Sent':route.kind==='starred'?'Starred messages':route.kind==='list'?(route.archived?'Archived conversations':route.unreadOnly?'Inbox · Unread':route.draftsOnly?'Inbox · Drafts':isPage()?'Messages':'Inbox'):selected?(view==='member'?ownerName:selected.title)+' · '+selected.context:'Conversation unavailable');
     title.id='sample-inbox-title';title.tabIndex=-1;
+    if(selected)placeAvatar(title,selected.id);
+    function placeAvatar(label,id){
+      const avatar=threadAvatar(doc,view,id);
+      if(!avatar)return;
+      label.classList.add('sample-inbox-person');
+      const name=make('span',label.textContent);
+      label.replaceChildren(avatar,name);
+    }
     const closeButton=button(isPage()?'Back to previous page':'Close Inbox');
     closeButton.addEventListener('click',close);
     row.append(title,closeButton);
@@ -613,6 +621,7 @@ export function mountSampleInbox(doc,close,state){
           for(const t of visible){
             const card=make('div');card.className='card';
             const link=Object.assign(make('a',(view==='member'?ownerName:t.title)+' · '+t.context),{href:pageHref('#inbox='+t.id+(route.unreadOnly?'&from=unread':route.draftsOnly?'&from=drafts':''))});
+            placeAvatar(link,t.id);
             link.addEventListener('click',()=>{lastId=t.id;});
             if(restoreFocus&&lastId===t.id)focus=link;
             card.append(link,make('p',t.unread?'Unread':'Read'));
