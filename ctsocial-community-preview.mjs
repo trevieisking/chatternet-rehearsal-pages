@@ -574,7 +574,7 @@ function sampleAuthorControls(post,comment=null){
   return box;
 }
 function samplePostActions(post){
-  const section=document.createElement('div');
+  const section=document.createElement('div');section.className='feed-post-actions';
   const like=button('Like');
   like.setAttribute('aria-pressed',String(sampleActions.liked(post.id)));
   like.dataset.previewLike='';
@@ -583,31 +583,52 @@ function samplePostActions(post){
       finishAction(sampleActions.liked(post.id)?'Liked in this preview.':'Like removed in this preview.',post.id,'[data-preview-like]');
     }
   });
-  const details=document.createElement('details');
-  const summary=document.createElement('summary');
-  summary.textContent='Comment';
-  details.append(summary);
-  const form=document.createElement('form');
-  const input=document.createElement('textarea');
-  input.maxLength=500;input.rows=2;
-  input.setAttribute('aria-label','Write a sample comment');
-  input.value=replyDrafts.get(post.id)??'';
-  input.addEventListener('input',()=>{replyDrafts.set(post.id,input.value);});
-  const submit=button('Post comment',{type:'submit'});
-  const cancel=button('Cancel');
-  form.setAttribute('aria-label','Write a sample comment');
-  const picture=samplePostPictureField(document,{kind:'comment',get:()=>replyPictures.get(post.id)??null,set:image=>{if(image)replyPictures.set(post.id,image);else replyPictures.delete(post.id);},isCurrent:()=>picker.value==='owner'});
-  cancel.addEventListener('click',()=>{details.open=false;replyDrafts.delete(post.id);picture.clear();input.value='';summary.focus();});
-  form.append(input,picture.root,submit,cancel);details.append(form);
-  form.addEventListener('submit',event=>{
-    event.preventDefault();
-    if(!adminControls.allowed(picker.value,'posting')){actionMessage.textContent='Commenting is restricted for this sample account.';return;}
-    if(!picture.report())return;
-    if(!sampleActions.reply(picker.value,post.id,input.value,replyPictures.get(post.id)??null)){actionMessage.textContent='Enter a comment or add a picture, or refresh if this preview thread is full.';input.focus();return;}
-    replyDrafts.delete(post.id);picture.clear();
-    finishAction('Sample comment added.',post.id,'summary');
-  });
-  section.append(like,details);
+  const origin=location.hash;
+  const open=button('Comment');
+  open.dataset.feedComment='';
+  open.setAttribute('aria-haspopup','dialog');
+  open.setAttribute('aria-expanded','false');
+  const canUse=()=>picker.value==='owner'&&location.hash===origin&&target.contains(section)&&
+    adminControls.allowed('owner','posting')&&currentSampleFeed('owner').posts?.some(row=>row.id===post.id);
+  open.hidden=!adminControls.allowed('owner','posting');
+  open.onclick=()=>{
+    if(!canUse()||section.querySelector('dialog[open]'))return;
+    const modal=document.createElement('dialog');modal.className='feed-post-overlay feed-comment-overlay';
+    modal.setAttribute('aria-label','Write a comment');
+    const title=document.createElement('h3');title.textContent='Write a comment';
+    const context=document.createElement('p');
+    context.textContent=post.text?'On: '+post.text.trim().slice(0,120)+(post.text.trim().length>120?'…':''):'On this sample post';
+    const form=document.createElement('form');form.className='card composer';
+    const input=document.createElement('textarea');
+    input.maxLength=500;input.rows=4;input.setAttribute('aria-label','Write a sample comment');
+    input.value=replyDrafts.get(post.id)??'';
+    input.addEventListener('input',()=>{if(canUse()&&modal.open)replyDrafts.set(post.id,input.value);});
+    const submit=button('Post comment',{type:'submit',className:'primary'});
+    const close=button('Close draft');
+    close.onclick=()=>modal.close();
+    const notice=document.createElement('p');notice.setAttribute('role','status');
+    const picture=samplePostPictureField(document,{kind:'comment',get:()=>replyPictures.get(post.id)??null,
+      set:image=>{if(image)replyPictures.set(post.id,image);else replyPictures.delete(post.id);},
+      isCurrent:()=>modal.open&&canUse()&&adminControls.allowed('owner','media')});
+    picture.root.hidden=!adminControls.allowed('owner','media');
+    form.append(title,context,input,picture.root,notice,submit,close);modal.append(form);section.append(modal);
+    modal.addEventListener('close',()=>{
+      modal.remove();if(!section.querySelector('dialog[open]'))open.setAttribute('aria-expanded','false');
+      if(canUse()&&!section.querySelector('dialog[open]'))open.focus({preventScroll:true});
+    },{once:true});
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if(!modal.open||!canUse())return;
+      if(!picture.report())return;
+      if(!sampleActions.reply('owner',post.id,input.value,replyPictures.get(post.id)??null)){
+        notice.textContent='Enter a comment or add a picture, or refresh if this preview thread is full.';input.focus();return;
+      }
+      replyDrafts.delete(post.id);picture.clear();modal.close();
+      finishAction('Sample comment added.',post.id,'[data-feed-comment]');
+    });
+    modal.showModal();open.setAttribute('aria-expanded','true');input.focus();
+  };
+  section.append(like,open);
   const managing=sampleAuthorControls(post);if(managing)section.append(managing);
   return section;
 }
