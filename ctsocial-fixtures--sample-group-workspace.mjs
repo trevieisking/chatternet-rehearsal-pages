@@ -664,9 +664,13 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       if(!groupSafeTheme(draft.theme)){status.textContent=contrastHint;contrast.focus();return;}
       if(draft.custom.some(row=>!groupPageLinks(row.links))){status.textContent='Give each link or button a label and a full HTTPS address without a username or password.';return;}
       if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,eventCalendar:eventCalendar.checked,feedVideo:feedVideo.checked,design:draft})){
-        redraw();const note=target.querySelector('[role=status]');if(note)note.textContent='Group page settings saved.';
+        redraw();
+        const note=target.querySelector('[data-group-settings-saved]');
+        if(note){note.textContent='Group page settings saved.';note.focus();}
       }else status.textContent='Give every custom page a different name. Built-in names are reserved.';
     });
+    const saveNotice=make('p');saveNotice.setAttribute('role','status');saveNotice.tabIndex=-1;
+    saveNotice.dataset.groupSettingsSaved='';form.append(saveNotice);
   }else if(custom){
     const picture=samplePostPictureNode(doc,custom.picture);
     if(picture&&custom.picturePlacement==='above')main.append(picture);
