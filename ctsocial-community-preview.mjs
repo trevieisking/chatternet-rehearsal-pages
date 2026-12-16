@@ -971,6 +971,19 @@ function refresh({moveFocus=false,fromHash=null}={}){
       (restored??target.querySelector('h2[tabindex]'))?.focus();
     };
     actions.append(hint,undo);
+    if(hidden.size>1){
+      const restore=button('Restore all hidden posts');
+      restore.onclick=()=>{
+        if(picker.value!==key||location.hash!==hash||!target.contains(restore)||!hidden.size)return;
+        const ids=new Set(hidden);
+        hidden.clear();
+        refresh();
+        const first=[...target.querySelectorAll('[data-feed-hide-post]')].find(node=>ids.has(node.dataset.feedHidePost));
+        actionMessage.textContent='Hidden posts restored. Your current Feed filters still apply.';
+        (first??target.querySelector('h2[tabindex]'))?.focus();
+      };
+      actions.append(restore);
+    }
     target.querySelector('nav[aria-label="Feed views"]')?.after(actions);
   }
   if(route.kind==='home'&&result.state==='ready')mountHomeSectionFinder(target,key);
