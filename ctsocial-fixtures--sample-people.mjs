@@ -105,6 +105,8 @@ export function peopleRoute(hash){
   if(hash==='#friends')return {kind:'friends'};
   if(!hash.startsWith('#profile'))return null;
   if(hash==='#profile')return {kind:'profile',id:'sample-meadow',from:'feed'};
+  const collection=/^#profile=(sample-[a-z]+(?:-[a-z]+)?)(?:&from=(friends))?&tab=media&collection=([a-z-]{1,36})$/.exec(hash);
+  if(collection)return {kind:'profile',id:collection[1],from:collection[2]??'feed',tab:'media',collection:collection[3]};
   const match=/^#profile=(sample-[a-z]+(?:-[a-z]+)?)(?:&from=(friends))?(?:&tab=(about|posts|media|friends|appearance))?$/.exec(hash);
   const route={kind:'profile',id:match?.[1]??null,from:match?.[2]??'feed'};
   if(match?.[3])route.tab=match[3];return route;
@@ -314,11 +316,30 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         }
       }else if(selected==='media'){
         inner.append(el('h3','Profile media'));
-        if(ownsProfile)inner.append(link('#media-mine','Add photos'),link('#videos','Add videos'),el('p','Added files stay Only me in this offline preview.'));
-        for(const [kind,caption] of [['Photo','Photos'],['Video','Videos']]){
+        const mediaHash='#profile='+profile.id+(route.from==='friends'?'&from=friends':'')+'&tab=media';
+        // A curated fictional pair; rely on the same current viewer/author filter as the gallery.
+        const collectionItems=profile.id==='sample-meadow'
+          ? ['#photo=sample-photo-garden','#video=sample-video-garden'].map(href=>data.media.find(item=>item.href===href&&item.audience==='Community'))
+          : [];
+        const collectionReady=collectionItems.length===2&&collectionItems.every(Boolean);
+        const collectionTitle='Community garden collection';
+        const validCollection=route.collection==='community-garden'&&collectionReady;
+        if(route.collection){
+          inner.append(el('h4',validCollection?collectionTitle:'Collection unavailable'),link(mediaHash,'Back to profile collections'));
+        }else{
+          if(ownsProfile)inner.append(link('#media-mine','Add photos'),link('#videos','Add videos'),el('p','Added files stay Only me in this offline preview.'));
+          const collections=el('section','','profile-gallery');collections.append(el('h4','Collections'));
+          if(collectionReady){
+            const opener=link(mediaHash+'&collection=community-garden',collectionTitle);
+            opener.dataset.profileCollection='';collections.append(opener,el('p','A photo and a short video from the garden.'));
+          }else collections.append(el('p','No collections are available in this view.'));
+          inner.append(collections);
+        }
+        const shown=route.collection?(validCollection?collectionItems:[]):data.media;
+        if(!route.collection||validCollection)for(const [kind,caption] of [['Photo','Photos'],['Video','Videos']]){
           const gallery=el('section','','profile-gallery');gallery.append(el('h4',caption));
           const grid=el('div','','profile-gallery-grid');
-          const items=data.media.filter(item=>item.kind===kind);
+          const items=shown.filter(item=>item.kind===kind);
           if(!items.length)gallery.append(el('p','No '+caption.toLowerCase()+' are available in this view.'));
           for(const item of items){
             const tile=el('article','','card');
