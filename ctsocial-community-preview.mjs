@@ -400,13 +400,24 @@ let feedAddDestination=null;
 function sampleFeedAdd(view){
   const make=(tag,value='')=>Object.assign(document.createElement(tag),{textContent:value});
   const host=make('section');host.className='feed-add-tools';host.setAttribute('aria-label','Add to Feed');
-  const details=make('div');details.className='feed-add-menu';
+  const dialog=make('dialog');dialog.className='feed-add-menu';dialog.id='sample-feed-add-menu';
   const summary=button('');summary.className='feed-add-toggle';summary.setAttribute('aria-expanded','false');
-  summary.setAttribute('aria-controls','sample-feed-add-actions');
-  const plus=make('span','+');plus.setAttribute('aria-hidden','true');summary.append(plus,document.createTextNode(' Add'));
-  const actions=make('div');actions.className='feed-add-actions';actions.id='sample-feed-add-actions';actions.hidden=true;
-  const toggle=open=>{actions.hidden=!open;summary.setAttribute('aria-expanded',String(open));};
-  summary.onclick=()=>{if(canUse())toggle(actions.hidden);};
+  summary.setAttribute('aria-controls',dialog.id);summary.setAttribute('aria-label','Add');summary.setAttribute('aria-haspopup','dialog');
+  summary.title='Add to Feed';
+  const plus=make('span','+');plus.setAttribute('aria-hidden','true');summary.append(plus);
+  const heading=make('h3','Add to Feed');heading.id='sample-feed-add-title';
+  dialog.setAttribute('aria-labelledby',heading.id);
+  const close=button('Close',{className:'feed-add-close'});
+  const actions=make('div');actions.className='feed-add-actions';
+  const closeMenu=()=>{if(dialog.open)dialog.close();summary.setAttribute('aria-expanded','false');};
+  summary.onclick=()=>{
+    if(!canUse()||dialog.open)return;
+    dialog.showModal();summary.setAttribute('aria-expanded','true');
+    actions.querySelector('button,a')?.focus();
+  };
+  close.onclick=()=>{closeMenu();summary.focus();};
+  dialog.addEventListener('close',()=>{if(!dialog.open)summary.setAttribute('aria-expanded','false');});
+  dialog.addEventListener('click',event=>{if(event.target===dialog){closeMenu();summary.focus();}});
   const form=sampleComposer();
   form.hidden=!draftText&&!draftPostPicture;
   const text=form.querySelector('#sample-new-post');
@@ -416,7 +427,7 @@ function sampleFeedAdd(view){
     const item=button(label);
     item.onclick=()=>{
       if(!canUse()||(image&&!adminControls.allowed(view,'media')))return;
-      form.hidden=false;toggle(false);
+      form.hidden=false;closeMenu();
       if(image){picture.open=true;picture.querySelector('input[type=file]').focus();}
       else text.focus();
     };
@@ -435,10 +446,9 @@ function sampleFeedAdd(view){
   if(communityQuestions.canCreate(view,'site','poll'))visit('Create a poll','#polls');
   visit('Write a blog','#blog-write');
   if(communityQuestions.canCreate(view,'site','quiz'))visit('Create a quiz','#quizzes');
-  details.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!actions.hidden){event.preventDefault();toggle(false);summary.focus();}
-  });
-  details.append(summary,actions);host.append(details,form);
+  const panel=make('div');panel.className='feed-add-panel';
+  const header=make('div');header.className='feed-add-panel-head';header.append(heading,close);
+  panel.append(header,actions);dialog.append(panel);host.append(summary,dialog,form);
   return host;
 }
 function sampleComposer(){
