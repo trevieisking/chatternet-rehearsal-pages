@@ -505,3 +505,13 @@
 .sample-hyperlocal-list li{border:1px solid var(--line,#674385);border-radius:.65rem;padding:.25rem .7rem}
 .sample-hyperlocal-list p{margin:.15rem 0 .5rem}
 .sample-hyperlocal a.community-back{min-height:44px;align-content:center}
+
+/* Local working-copy controls inside the existing photo viewer. */
+.sample-photo-editor{margin-block:.75rem}
+.sample-photo-editor button{min-height:44px;margin:.2rem .35rem .2rem 0;max-width:100%}
+.sample-photo-editor canvas{display:block;max-width:100%;height:auto;margin-block:.45rem;border-radius:.4rem}
+.sample-photo-editor canvas.sample-photo-crop-preview{max-height:12rem;width:auto;object-fit:contain}
+.sample-photo-editor fieldset{min-width:0;margin-block:.6rem}
+.sample-photo-crop-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .6rem}
+.sample-photo-crop-fields label{display:grid;gap:.2rem}
+.sample-photo-crop-fields input{width:100%;min-width:0;min-height:44px;font:inherit}
