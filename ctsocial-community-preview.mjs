@@ -91,6 +91,55 @@ const explanation={
   moderator:'Simulated moderator: manage fictional accounts and review sample reports.'
 };
 const viewerKey='chatternet-fictional-view';
+// Static navigation only: never index member names, messages, posts or private routes.
+function mountHomeSectionFinder(root,view){
+  const welcome=root.querySelector('.community-home .community-welcome');
+  if(!welcome)return;
+  const doc=root.ownerDocument;
+  const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const entries=[
+    ['Feed','Read recent and featured posts.','#feed','updates timeline'],
+    ['Groups','Find communities and My Groups.','#groups','clubs'],
+    ['Friends','Find connections and friend requests.','#friends','people'],
+    ['Events','See what’s coming up.','#events','calendar'],
+    ['Polls','Find polls and vote.','#polls','votes'],
+    ['Quizzes','Find a practice quiz.','#quizzes','questions'],
+    ['Blogs','Read articles and vlogs.','#blogs','writing'],
+    ['Media','Find photos and videos.','#media','gallery pictures'],
+    ['Music','Browse tracks and music videos.','#music','audio tracks'],
+    ['Chattermarket','Browse sample listings.','#market','shopping buy sell'],
+    ['Dating','Explore the fictional Dating preview.','#dating','matches'],
+    ['Reports','Find reporting options and your practice reports.','#reports','report safety abuse help'],
+  ];
+  if(view==='owner')entries.push(['Settings','Manage privacy, accessibility and preferences.','#settings','account']);
+  if(view==='member')entries.push(['Safety settings','Manage sample blocks and safety options.','#settings','privacy settings']);
+  const section=make('section');section.className='card';
+  section.setAttribute('aria-label','Find a section');
+  const field=Object.assign(make('input'),{type:'search',id:'sample-home-section-search',maxLength:80,placeholder:'Try “privacy” or “report”'});
+  field.style.width='100%';
+  const label=Object.assign(make('label','Find a section'),{htmlFor:field.id});
+  const hint=make('p','Search page names, not people or posts.');
+  hint.id='sample-home-section-hint';field.setAttribute('aria-describedby',hint.id);
+  const status=make('p');status.setAttribute('role','status');status.hidden=true;
+  const links=make('ul');links.setAttribute('aria-label','Matching sections');links.hidden=true;
+  field.oninput=()=>{
+    if(!section.isConnected||picker.value!==view)return;
+    const words=field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    links.replaceChildren();links.hidden=true;status.hidden=!words.length;
+    if(!words.length){status.textContent='';return;}
+    const matches=entries.filter(entry=>words.every(word=>entry.join(' ').toLowerCase().includes(word)));
+    status.textContent=matches.length?matches.length+(matches.length===1?' section found':' sections found'):'No sections match. Try a page name.';
+    if(!matches.length)return;
+    for(const [name,blurb,href] of matches){
+      const item=make('li');
+      const anchor=Object.assign(make('a',name),{href,className:'community-back'});
+      anchor.onclick=event=>{if(!section.isConnected||picker.value!==view)event.preventDefault();};
+      item.append(anchor,make('p',blurb));links.append(item);
+    }
+    links.hidden=false;
+  };
+  section.append(label,field,hint,status,links);welcome.after(section);
+}
 const homeStarterSeen=new Set();
 const homeStarterKey=view=>'chatternet-preview-home-starter-'+view;
 function shouldShowHomeStarter(view){
@@ -844,6 +893,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
       appendSampleFeedTags(panel,{selected:feedTag??'all',music,media,groups});
       if(!feedTag)appendSamplePollLinks(panel,samplePolls,result,{onSelect:rememberPoll});
     },memberships:joinedGroups,postByline:(doc,post)=>samplePostByline(doc,post,{name:ownName,clock:prefs?.clock??'24',avatar:sampleAppearance.read(key,'sample-meadow')?.avatar}),reactionTotals:prefs?.reactionTotals??true,commentAuthor:ownName,postActions:key==='owner'?post=>post.id.startsWith('sample-group-')?null:samplePostActions(post):null,compose:key==='owner'&&route.kind==='feed'&&!route.scope&&adminControls.allowed(key,'posting')?sampleComposer():null});
+  if(route.kind==='home'&&result.state==='ready')mountHomeSectionFinder(target,key);
   if(route.kind==='videos'&&key==='owner'&&result.state==='ready'&&adminControls.allowed(key,'media')&&adminControls.allowed(key,'posting')){
     const eligibleGroups=()=>currentSampleFeed(key).groups?.filter(group=>sampleMemberships(key).has(group.id))??[];
     sampleUploadPanel=mountSampleVideoUpload(target,eligibleGroups(),{mayUse:scope=>
