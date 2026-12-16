@@ -130,7 +130,7 @@ export function sampleFriends(view){
   return {friends:profiles.filter(p=>p.id==='sample-robin-art'),discover:profiles.filter(p=>p.id!=='sample-robin-art')};
 }
 
-export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},friendsScope="all",setFriendsScope=()=>{},allowProfile=()=>true,stillFriends=()=>true,profileMessage=()=>null,profileActions=()=>null,ownName=people['sample-meadow'].name,profileFields=()=>null,profileTabs=()=>({posts:[],media:[],friends:null}),contacts=null,contactChanged=()=>{},requestScope='',appearance=null,currentView=()=>view,clock='24'}={}){
+export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},friendsScope="all",setFriendsScope=()=>{},allowProfile=()=>true,stillFriends=()=>true,profileMessage=()=>null,profileActions=()=>null,ownName=people['sample-meadow'].name,profileFields=()=>null,audiencePreview=null,profileTabs=()=>({posts:[],media:[],friends:null}),contacts=null,contactChanged=()=>{},requestScope='',appearance=null,currentView=()=>view,clock='24'}={}){
   const doc=target.ownerDocument;
   const el=(tag,text,cls)=>Object.assign(doc.createElement(tag),{textContent:text,className:cls??''});
   const link=(href,label)=>Object.assign(el('a',label),{href,className:'community-back'});
@@ -270,6 +270,36 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
       const editPrivacy=link('#settings','Edit profile and privacy');editPrivacy.dataset.profileSettings='';
       actions.append(editPrivacy,link('#profile=sample-meadow&tab=appearance','Edit pictures and links'),link('#profile-builder=edit','Edit the 20 profile answers'));
       inner.append(actions);
+      if(audiencePreview){
+        const open=Object.assign(el('button','View my profile as'),{type:'button'});
+        open.setAttribute('aria-haspopup','dialog');
+        const dialog=el('dialog','');
+        const dialogTitle=Object.assign(el('h3','View my profile as'),{id:'profile-audience-preview-title'});
+        dialog.setAttribute('aria-labelledby',dialogTitle.id);
+        const select=Object.assign(el('select',''),{id:'profile-audience-preview-role'});
+        for(const [id,label] of [['member','Sample friend'],['pending','Sample subscriber'],['signedOut','Signed out']])select.add(new Option(label,id));
+        const label=Object.assign(el('label','Preview as'),{htmlFor:select.id});
+        const output=el('section','');output.setAttribute('aria-label','Visible profile details');output.setAttribute('aria-live','polite');
+        const close=Object.assign(el('button','Close audience preview'),{type:'button'});
+        const draw=()=>{
+          output.replaceChildren();
+          if(currentView()!==view)return;
+          const visible=audiencePreview(select.value);
+          if(!visible){output.append(el('p','This viewer can’t open your profile.'));return;}
+          output.append(el('h4',ownName));
+          const list=el('dl','');
+          const fields=[['Handle',visible.fields.handle],['About',visible.fields.bio],['Town or broad area',visible.fields.town],['Interests',visible.fields.interests],
+            ...visible.fields.extras.map(row=>[row.label,row.value]),['Friends list',visible.friends?'Visible to this viewer':'Private for this viewer']];
+          for(const [name,value] of fields)if(value)list.append(el('dt',name),el('dd',value));
+          output.append(list);
+        };
+        select.onchange=draw;
+        open.onclick=()=>{if(currentView()===view&&open.isConnected&&!dialog.open){draw();dialog.showModal();select.focus();}};
+        close.onclick=()=>dialog.close();
+        dialog.onclose=()=>{output.replaceChildren();if(open.isConnected&&currentView()===view)open.focus();};
+        dialog.append(dialogTitle,el('p','Read-only check of your applied About and Friends visibility. This won’t switch your account or change a setting. Posts and media keep their own audience rules.'),label,select,output,close);
+        actions.append(open);inner.append(dialog);
+      }
     }
     const messageLink=profileMessage(doc,view,profile.id);
     if(messageLink)inner.append(messageLink);
