@@ -9,7 +9,7 @@ import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fi
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
 import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs?v=undo-pass-20261216';
-import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=seller-filter-20261216';
+import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-price-sort-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=report-filter-20261216';
 import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-review-20261216';
