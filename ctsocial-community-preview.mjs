@@ -139,6 +139,55 @@ function mountHomeSectionFinder(root,view){
     links.hidden=false;
   };
   section.append(label,field,hint,status,links);welcome.after(section);
+  if(['owner','member'].includes(view))mountHomeFavourites(section,view,entries);
+}
+const homeFavouritesByView=new Map();
+function mountHomeFavourites(after,view,entries){
+  const doc=after.ownerDocument,make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const max=3,key='chatternet-preview-home-favourites-'+view;
+  const allowed=new Map(entries.map(([name,,href])=>[href,name]));
+  let initial=homeFavouritesByView.get(view);
+  if(!initial){
+    try{initial=JSON.parse(sessionStorage.getItem(key)??'[]');}catch{initial=[];}
+  }
+  let selected=Array.isArray(initial)?[...new Set(initial.filter(href=>allowed.has(href)))].slice(0,max):[];
+  const section=make('section');section.className='card home-favourites';section.setAttribute('aria-labelledby','home-favourites-heading');
+  const heading=make('h3','Favourites');heading.id='home-favourites-heading';
+  const links=make('nav');links.className='community-returns';links.setAttribute('aria-label','Favourite sections');
+  const empty=make('p','Pin up to three sections you use most.');
+  const chooser=make('details');
+  const items=make('div');items.className='home-favourites-choices';
+  const notice=make('p');notice.setAttribute('role','status');
+  const buttons=new Map();
+  const here=()=>section.isConnected&&picker.value===view;
+  function draw(){
+    links.replaceChildren(...selected.map(href=>{
+      const entry=Object.assign(make('a',allowed.get(href)),{href,className:'community-back'});
+      entry.onclick=event=>{if(!here()||!selected.includes(href))event.preventDefault();};
+      return entry;
+    }));
+    links.hidden=!selected.length;empty.hidden=!!selected.length;
+    for(const [href,pin] of buttons){
+      const on=selected.includes(href),name=allowed.get(href);
+      pin.textContent=(on?'Remove ':'Pin ')+name;
+      pin.dataset.homePin=String(on);
+    }
+  }
+  for(const [href,name] of allowed){
+    const pin=Object.assign(make('button'),{type:'button'});
+    pin.onclick=()=>{
+      if(!here())return;
+      const on=selected.includes(href);
+      if(!on&&selected.length>=max){notice.textContent='You have three favourites. Remove one before pinning '+name+'.';return;}
+      selected=on?selected.filter(value=>value!==href):[...selected,href];
+      homeFavouritesByView.set(view,selected);
+      try{sessionStorage.setItem(key,JSON.stringify(selected));}catch{}
+      draw();notice.textContent=name+(on?' removed from favourites.':' pinned to favourites.');
+    };
+    buttons.set(href,pin);items.append(pin);
+  }
+  chooser.append(make('summary','Choose favourites'),items,notice);
+  section.append(heading,empty,links,chooser);after.after(section);draw();
 }
 const homeStarterSeen=new Set();
 const homeStarterKey=view=>'chatternet-preview-home-starter-'+view;

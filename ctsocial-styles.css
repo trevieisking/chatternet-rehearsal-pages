@@ -398,3 +398,8 @@
  .community-preview-doc footer.wrap{width:min(1010px,calc(100% - var(--community-menu-width) - 2rem));margin-inline-start:max(calc((100% - 1010px)/2),calc(var(--community-menu-width) + 1rem))}
  .community-preview-doc .community-side{position:fixed;inset-inline-start:0;top:var(--community-header-height);width:var(--community-menu-width)}
 }
+
+#community .home-favourites summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-weight:700;width:fit-content}
+#community .home-favourites-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr));gap:.35rem}
+#community .home-favourites-choices button{min-height:44px;min-width:0;overflow-wrap:anywhere}
+#community .home-favourites-choices button[data-home-pin=true]{background:#ede2fb;color:#49276e}
