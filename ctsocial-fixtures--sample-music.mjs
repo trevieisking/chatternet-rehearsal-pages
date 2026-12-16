@@ -62,11 +62,12 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   const note=make('p');note.setAttribute('role','status');
   const player=make('div');
   const queuePanel=make('section');queuePanel.setAttribute('aria-label','Play next queue');queuePanel.hidden=true;
-  let audio=null,url=null,opener=null,playingId=null,queuedId=null;
+  let audio=null,url=null,opener=null,playingId=null,queuedId=null,repeatOn=false;
   const queued=()=>demos.find(track=>track.id===queuedId&&state.source(view,result,track.id));
   function setQueue(id){
     queuedId=id;
     const track=queued();
+    if(audio)audio.loop=repeatOn&&!track;
     queuePanel.hidden=!track;
     queuePanel.replaceChildren();
     if(!track)return;
@@ -82,7 +83,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     if(clearQueue)setQueue(null);
     if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null;}
     if(url){URL.revokeObjectURL(url);url=null;}
-    player.replaceChildren();opener=null;playingId=null;
+    player.replaceChildren();opener=null;playingId=null;repeatOn=false;
   }
   const list=make('ul');
   list.setAttribute('aria-label','Audio tracks');
@@ -112,8 +113,17 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     if(typeof source!=='string')url=URL.createObjectURL(source);
     audio.src=url??source;
     const close=button('Close player');
+    const repeat=button('Repeat track');repeat.setAttribute('aria-pressed','false');
+    repeat.onclick=()=>{
+      if(audio!==handle||!section.isConnected||currentView()!==view)return;
+      repeatOn=!repeatOn;
+      const next=queued();
+      handle.loop=repeatOn&&!next;
+      repeat.setAttribute('aria-pressed',String(repeatOn));
+      note.textContent=repeatOn?(next?'Repeat on. Play next takes priority.':'Repeat on for this track.'):'Repeat off.';
+    };
     const controls=make('section');controls.setAttribute('aria-label','Now playing');
-    controls.append(make('h3',item.title),audio,close);
+    controls.append(make('h3',item.title),audio,close,repeat);
     player.append(controls);
     close.onclick=()=>{
       const origin=opener;
