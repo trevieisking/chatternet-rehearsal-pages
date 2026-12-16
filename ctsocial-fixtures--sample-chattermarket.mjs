@@ -10,6 +10,16 @@ const marketCurrencyLabels={GBP:'£',EUR:'€',USD:'USD',CAD:'CAD',AUD:'AUD',NZD
 const marketPriceValid=(amount,currency)=>Object.hasOwn(marketCurrencies,currency)&&
   (currency==='JPY'?/^\d{1,5}$/:/^\d{1,5}(?:\.\d{1,2})?$/).test(amount)&&Number(amount)>0;
 const marketFormatPrice=(amount,currency)=>new Intl.NumberFormat('en-GB',{style:'currency',currency}).format(Number(amount));
+export function marketBrowsePrice(row){
+  if(row.saleFormat==='auction')return 'Auction · starting bid '+row.price;
+  if(!row.options.length)return row.price;
+  const prices=row.options.filter(option=>option.available!==false&&option.stock!==0)
+    .map(option=>Number(option.amount||row.amount));
+  if(!prices.length)return 'No options available';
+  const low=Math.min(...prices),high=Math.max(...prices);
+  const first=marketFormatPrice(low,row.currency);
+  return low===high?first:first+'–'+marketFormatPrice(high,row.currency)+' · available options';
+}
 const marketDurations=[1,3,5,7,10,14,30];
 export function sortMarketByPrice(rows,order){
   if(!['low','high'].includes(order))return [...rows];
@@ -93,9 +103,9 @@ const marketHDMIPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAA
 const exampleListings=[
   {id:'cables',name:'Desk cable selection',category:'Computers & accessories',amount:'5',price:'£5.00',
     description:'Illustrated sample listing to try different cable options. Nothing is for sale.',options:[
-      {key:'option-usb',name:'USB cable',price:'£5.00',photo:marketUSBPhoto,available:true},
-      {key:'option-hdmi',name:'HDMI cable',price:'£8.00',photo:marketHDMIPhoto,available:true},
-      {key:'option-long-hdmi',name:'Long HDMI cable',price:'£12.00',photo:null,available:false}
+      {key:'option-usb',amount:'5',name:'USB cable',price:'£5.00',photo:marketUSBPhoto,available:true},
+      {key:'option-hdmi',amount:'8',name:'HDMI cable',price:'£8.00',photo:marketHDMIPhoto,available:true},
+      {key:'option-long-hdmi',amount:'12',name:'Long HDMI cable',price:'£12.00',photo:null,available:false}
     ]},
   {id:'planter',name:'Terracotta planter',category:'Home & Garden',amount:'8',price:'£8',delivery:'pickup',description:'A small clay pot with a matching saucer. Fictional local pickup listing.'},
   {id:'controller',name:'Spare games controller',category:'Electronics',amount:'15',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
@@ -813,7 +823,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
           button.setAttribute('aria-label',(saved?'Remove from saved: ':'Save listing: ')+row.name);
         });
         if(design&&row.id===design.featured){card.classList.add('market-store-featured');card.append(make('p','Featured listing'));}
-        card.append(name,make('p',(row.saleFormat==='auction'?'Auction · starting bid ':'')+row.price+' · '+row.category+reviewLabel(row)+(row.window==='scheduled'?' · Scheduled':'')));
+        card.append(name,make('p',(showSort?marketBrowsePrice(row):(row.saleFormat==='auction'?'Auction · starting bid ':'')+row.price)+' · '+row.category+reviewLabel(row)+(row.window==='scheduled'?' · Scheduled':'')));
         if(route.shop&&row.shopSection)card.append(make('p','Shop section: '+row.shopSection));
         if(row.options.length)card.append(make('p',row.options.length+' item options'));
         if(row.images[0])card.append(imageFor(row.images[0],true));
