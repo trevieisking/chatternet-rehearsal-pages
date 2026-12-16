@@ -168,12 +168,18 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       content.append(make('p','Dating isn’t available in this sample view.'));return;
     }
     if(!state.active(view,result)){
-      const start=button(state.paused(view,result)?'Resume Dating preview':'Try fictional Dating');
+      const paused=state.paused(view,result);
+      const start=button(paused?'Resume Dating preview':'Try fictional Dating');
       start.onclick=()=>{
         if(currentView()!==view||!target.contains(page)||!state.enable(view,result))return;
         draw();heading.focus();
       };
-      content.append(make('p','This sample is opt-in. Nothing appears on Feed or your profile.'),start);
+      const visibility=make('p',paused
+        ? 'Your sample card is hidden while paused. Resuming can show it again if it was already approved.'
+        : 'You can browse fictional profiles without showing a Dating card of your own. Your card can only appear to other sample daters after you submit it for review and it is approved.');
+      visibility.id='dating-entry-visibility';
+      start.setAttribute('aria-describedby',visibility.id);
+      content.append(visibility,make('p','Your Dating card never appears on Feed or your regular profile.'),start);
       return;
     }
     const menu=make('nav');menu.setAttribute('aria-label','Dating preview sections');
