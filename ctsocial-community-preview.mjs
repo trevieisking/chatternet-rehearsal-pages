@@ -23,7 +23,7 @@ import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fix
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=poll-vote-filters-20261216';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=event-date-range-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
-import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=activity-filter-20261216';
+import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notification-unread-20261216';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=chat-shared-media-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=settings-reset-confirm-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs?v=profile-settings-return-20261216';
@@ -322,6 +322,11 @@ function refreshNotices(view=picker.value,feedback=''){
         refreshNotices(view,'Activity marked as read.');
         (alertPanel.querySelector('[data-sample-mark-read]')??alertPanel.querySelector('a[href="#inbox"]')??bellTrigger).focus({preventScroll:true});
       }
+    },
+    markUnread:id=>{
+      if(picker.value!==view||!notices.markUnread(view,id,prefs,getSampleActivity(view)))return;
+      refreshNotices(view,'Activity marked unread. Your Inbox was not changed.');
+      ([...alertPanel.querySelectorAll('[data-sample-mark-read]')].find(button=>button.dataset.sampleMarkRead===id)??bellTrigger).focus({preventScroll:true});
     },
     markActivityRead:()=>{
       if(picker.value!==view)return;
