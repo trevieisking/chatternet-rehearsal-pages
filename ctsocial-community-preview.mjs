@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-about-read-more-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-your-rsvp-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-manage-top-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
@@ -532,7 +532,14 @@ function sampleAuthorControls(post,comment=null){
   const box=document.createElement('details');
   const summary=document.createElement('summary');summary.textContent=comment?'Manage comment':'Manage post';box.append(summary);
   const edit=button('Edit '+label),remove=button('Remove '+label);
-  box.append(edit,remove);
+  if(comment)box.append(edit,remove);
+  else{
+    box.className='feed-manage-post';
+    const actions=document.createElement('div');actions.className='feed-post-manage-options';actions.append(edit,remove);box.append(actions);
+    box.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&box.open&&!box.querySelector('dialog[open]')){event.preventDefault();box.open=false;summary.focus();}
+    });
+  }
   const origin=location.hash;
   const here=()=>picker.value==='owner'&&location.hash===origin&&target.contains(box);
   for(const control of [edit,remove])control.setAttribute('aria-haspopup','dialog');
@@ -648,7 +655,6 @@ function samplePostActions(post){
     modal.showModal();open.setAttribute('aria-expanded','true');input.focus();
   };
   section.append(like,open);
-  const managing=sampleAuthorControls(post);if(managing)section.append(managing);
   return section;
 }
 let returnOrigin;
@@ -1005,6 +1011,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }:null,
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
+    postManage:key==='owner'?post=>post.id.startsWith('sample-group-')?null:sampleAuthorControls(post):null,
     postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
     postReport:(doc,post,from)=>{
       reportLinkResult??=reportableSnapshot(key);
