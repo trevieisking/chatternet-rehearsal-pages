@@ -905,7 +905,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
             const name=story.id==='sample-meadow'?ownName:person.name;
             const btn=Object.assign(make('button'),{type:'button'});
             btn.setAttribute('aria-label',name+': '+story.title);
-            btn.append(sampleAvatar(doc,person),make('span',name));
+            const avatar=sampleAppearance.read(key,person.id)?.avatar;
+            btn.append(sampleAvatar(doc,person,false,avatar),make('span',name));
             btn.onclick=()=>{
               if(!tray.isConnected||!allow(story))return;
               const dialog=make('dialog'), heading=make('h3',story.title), close=Object.assign(make('button','Close story'),{type:'button'});
