@@ -29,6 +29,11 @@ export function sortMarketByPrice(rows,order){
 }
 const marketConditions={'':'Not specified',new:'New',used:'Used',refurbished:'Refurbished',parts:'For parts or repair'};
 const marketDeliveries={'':'Not specified',pickup:'Collection only',post:'Postage only',both:'Collection or postage'};
+export function marketMatchesDelivery(method, filter){
+  if(filter==='pickup'||filter==='post')return method===filter||method==='both';
+  if(filter==='unknown')return !method;
+  return true;
+}
 const marketDay=24*60*60*1000;
 function marketDateTime(raw){
   if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(raw))return null;
@@ -803,6 +808,9 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     for(const [value,label] of [['default','Default order'],['low','Price: low to high'],['high','Price: high to low']])sort.add(new Option(label,value));
     sort.value=showSort?saved.sort??'default':'default';
     if(!sort.value)sort.value='default';
+    const deliveryFilter=Object.assign(make('select'),{id:'sample-market-delivery-filter'});
+    for(const [value,label] of [['','Any delivery option'],['pickup','Collection available'],['post','Postage available'],['unknown','Not specified']])deliveryFilter.add(new Option(label,value));
+    deliveryFilter.value=showSort&&['pickup','post','unknown'].includes(saved.delivery)?saved.delivery:'';
     const sortNote=Object.assign(make('p','Prices sort within each currency. Auctions use their starting bid.'),{id:'sample-market-sort-note'});
     sort.setAttribute('aria-describedby',sortNote.id);
     const count=make('p');count.setAttribute('role','status');
@@ -812,7 +820,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     function draw(){
       const query=box.value.trim().toLocaleLowerCase('en-GB');
       let items=state.list(view,result,route.saved,route.mine?'mine':route.saved?'all':'browse').filter(row=>
-        (!route.mine||sellerFilter.value==='all'||sellerStatus(row)===sellerFilter.value)&&(!route.shop||row.shop===route.shop)&&(!section.value||row.shopSection===section.value)&&(!category.value||row.category===category.value)&&(!query||(row.name+' '+row.description+' '+(row.shopSection??'')).toLocaleLowerCase('en-GB').includes(query)));
+        (!route.mine||sellerFilter.value==='all'||sellerStatus(row)===sellerFilter.value)&&(!showSort||marketMatchesDelivery(row.delivery,deliveryFilter.value))&&(!route.shop||row.shop===route.shop)&&(!section.value||row.shopSection===section.value)&&(!category.value||row.category===category.value)&&(!query||(row.name+' '+row.description+' '+(row.shopSection??'')).toLocaleLowerCase('en-GB').includes(query)));
       if(design)items.sort((a,b)=>{
         const rank=row=>row.id===design.featured?-1:design.sections.includes(row.shopSection)?design.sections.indexOf(row.shopSection):design.sections.length;
         return rank(a)-rank(b);
@@ -840,15 +848,16 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         list.append(card);
       }
     }
-    function update(){if(!route.mine&&!route.shop&&!route.saved)state.setFilter(view,{query:box.value.slice(0,100),category:category.value,sort:sort.value});draw();}
-    box.maxLength=100;box.oninput=category.onchange=section.onchange=sort.onchange=update;
+    function update(){if(!route.mine&&!route.shop&&!route.saved)state.setFilter(view,{query:box.value.slice(0,100),category:category.value,sort:sort.value,delivery:deliveryFilter.value});draw();}
+    box.maxLength=100;box.oninput=category.onchange=section.onchange=sort.onchange=deliveryFilter.onchange=update;
     if(!route.saved&&!route.mine){
       const filters=make('div');filters.className='profile-builder-field';
       filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter listings');
       const clear=Object.assign(make('button','Clear listing filters'),{type:'button'});
-      clear.onclick=()=>{box.value='';category.value='';section.value='';sort.value='default';update();box.focus();};
+      clear.onclick=()=>{box.value='';category.value='';section.value='';sort.value='default';deliveryFilter.value='';update();box.focus();};
       filters.append(box,category);
-      if(showSort)filters.append(Object.assign(make('label','Sort listings'),{htmlFor:sort.id}),sort,sortNote);
+      if(showSort)filters.append(Object.assign(make('label','Delivery options'),{htmlFor:deliveryFilter.id}),deliveryFilter,
+        Object.assign(make('label','Sort listings'),{htmlFor:sort.id}),sort,sortNote);
       if(design?.sections.length)filters.append(section);
       filters.append(clear);page.append(filters);
     }
