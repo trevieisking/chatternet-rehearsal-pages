@@ -50,7 +50,7 @@ export function sampleHomeInboxDescription(unread){
   return unread>0?unread+' unread '+(unread===1?'conversation':'conversations')+'.':'See your conversations.';
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,postManage=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null,explainFeedPosts=false,postHide=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,postManage=null,mergePersonalPostActions=false,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null,explainFeedPosts=false,postHide=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -396,7 +396,9 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     if(postActions||postBookmark)card.dataset.samplePostId=post.id;
     if(navigation)card.className='card post';
     const byline=postByline?.(doc,post);
-    const manage=postManage?.(post);
+    const bookmark=postBookmark?.(post),hide=postHide?.(post);
+    const extras=mergePersonalPostActions?[bookmark,hide].filter(Boolean):[];
+    const manage=postManage?.(post,extras);
     if(manage){
       const head=make('div','');head.className='sample-post-head';
       if(byline)head.append(byline);
@@ -464,8 +466,10 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     const report=postReport?.(doc,post,from);
     if(report)card.append(report);
     const share=postShare?.(doc,post);if(share)card.append(share);
-    const bookmark=postBookmark?.(post);if(bookmark)card.append(bookmark);
-    const hide=postHide?.(post);if(hide)card.append(hide);
+    if(!mergePersonalPostActions||!manage){
+      if(bookmark)card.append(bookmark);
+      if(hide)card.append(hide);
+    }
     return card;
   }
 }
