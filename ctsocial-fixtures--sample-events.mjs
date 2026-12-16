@@ -126,7 +126,7 @@ export function sampleEventTimeFormatter(clock='24'){
   };
 }
 
-export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null,groupName=null,calendarEnabled=true}={}){
+export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null,groupName=null,calendarEnabled=true,hyperlocalBack=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
@@ -277,6 +277,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       else if(item.groupId&&state.isParticipant(view))screen.append(make('p','Join '+item.groupName+' to RSVP.'));
       else screen.append(make('p','RSVP is unavailable in this sample view.'));
     }
+    if(item&&!groupScope&&hyperlocalBack)screen.append(link('Back to Hyperlocal',hyperlocalBack));
     screen.append(link(groupScope?'Back to group events':route.from==='home'?'Back to Home':'Back to Events',route.from==='home'&&!groupScope?'#home':eventsHome));
     if(route.from!=='home')addFeedBack();
     target.replaceChildren(screen);
