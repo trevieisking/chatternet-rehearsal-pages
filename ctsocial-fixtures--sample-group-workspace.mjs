@@ -81,6 +81,25 @@ export function sampleGroupWorkspaceRoute(hash){
   }
   return route;
 }
+const groupPageLinkLimit=4;
+function groupPageLinks(rows){
+  if(rows==null)return [];
+  if(!Array.isArray(rows)||rows.length>groupPageLinkLimit)return null;
+  const links=[];
+  for(const row of rows){
+    const label=typeof row?.label==='string'?row.label.trim():'';
+    const address=typeof row?.url==='string'?row.url.trim():'';
+    if(!label&&!address)continue;
+    if(!label||label.length>50||address.length>500||!/^https:\/\//i.test(address)||/[\s\\\u0000-\u001f\u007f]/u.test(address)||!['link','button'].includes(row.style))return null;
+    try{
+      const url=new URL(address);
+      if(url.protocol!=='https:'||!url.hostname.includes('.')||url.username||url.password||url.port)return null;
+      links.push({label,url:url.href,style:row.style});
+    }catch{return null;}
+  }
+  return links;
+}
+const copyGroupPageLinks=row=>(row.links??[]).map(link=>({...link}));
 export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=null){
   const records=new Map(),eventStores=new Map(),collapsedStarts=new Map();
   let next=0,nextGroupEvent=0;
@@ -96,7 +115,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     if(!accessible(view,id))return null;
     const {pages,order,posting,design}=state(id);
     const maySeeCustom=managed(view,id)||eligibleOwnerContent(view,id);
-    const custom=maySeeCustom?design.custom.map(row=>({...row})):[];
+    const custom=maySeeCustom?design.custom.map(row=>({...row,links:copyGroupPageLinks(row)})):[];
     const tabOrder=design.tabOrder.filter(key=>maySeeCustom||groupCoreTabs.includes(key));
     return {pages:{...pages},order,posting,design:{...design,theme:{...design.theme},tabOrder,custom}};
   }
@@ -110,7 +129,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
       const theme=groupSafeTheme(d.theme);
       if(!Object.hasOwn(groupLayouts,d.layout)||!groupTemplateMenus[d.layout].includes(placement)||!theme||!Object.hasOwn(groupColors,d.tabColor)||!Object.hasOwn(groupColors,d.menuColor)||
         !Array.isArray(d.custom)||d.custom.length>8||!Array.isArray(d.tabOrder))return false;
-      const custom=d.custom.map(row=>({key:row?.key,label:workspaceText(row?.label,35),body:workspaceText(row?.body,1200)}));
+      const custom=d.custom.map(row=>({key:row?.key,label:workspaceText(row?.label,35),body:workspaceText(row?.body,1200),links:groupPageLinks(row?.links)}));
       const keys=[...groupCoreTabs,...custom.map(row=>row.key)];
       const highestCustom=d.highestCustom;
       if(!Number.isSafeInteger(highestCustom)||highestCustom<design.highestCustom||
@@ -119,7 +138,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
           return !Number.isSafeInteger(n)||n>highestCustom||(n<=design.highestCustom&&!design.custom.some(old=>old.key===row.key));
         }))return false;
       const labels=[...Object.values(groupWorkspaceLabels),...custom.map(row=>row.label)].map(value=>value.toLowerCase());
-      if(custom.some(row=>typeof row.key!=='string'||!/^custom-[1-9][0-9]*$/.test(row.key)||!row.label)||
+      if(custom.some(row=>!row.links||typeof row.key!=='string'||!/^custom-[1-9][0-9]*$/.test(row.key)||!row.label)||
         new Set(keys).size!==keys.length||new Set(labels).size!==labels.length||
         d.tabOrder.length!==keys.length||new Set(d.tabOrder).size!==keys.length||d.tabOrder.some(key=>!keys.includes(key)))return false;
       design={layout:d.layout,menu:placement.startsWith('side')?'side':'top',placement,theme,tabColor:d.tabColor,menuColor:d.menuColor,highestCustom,tabOrder:[...d.tabOrder],custom};
@@ -531,6 +550,36 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
           name.oninput=()=>{row.label=name.value;grip.textContent='↕ '+tabName(key);
             up.setAttribute('aria-label','Move '+tabName(key)+' up');down.setAttribute('aria-label','Move '+tabName(key)+' down');renderVisual();};
           body.oninput=()=>{row.body=body.value;};
+          row.links??=[];
+          const linkEditor=make('details');
+          linkEditor.append(make('summary','Links and buttons for custom page '+index),make('p','Add up to four labelled HTTPS links or buttons. They open in a new tab after you save.'));
+          const linkList=make('div');
+          const addLink=action('Add link or button',()=>{
+            if(row.links.length>=groupPageLinkLimit)return;
+            row.links.push({label:'',url:'',style:'link'});
+            drawLinks(row.links.length-1);
+          });
+          function drawLinks(focusIndex=-1){
+            linkList.replaceChildren();
+            for(const [j,entry] of row.links.entries()){
+              const box=make('fieldset'),prefix='group-page-'+key+'-link-'+(j+1);
+              box.append(make('legend','Link '+(j+1)));
+              const label=field(box,'Link label',prefix+'-label','text',50);
+              const address=field(box,'HTTPS address',prefix+'-address','text',500);
+              const style=Object.assign(make('select'),{id:prefix+'-style'});
+              style.add(new Option('Text link','link'));style.add(new Option('Button','button'));
+              label.value=entry.label;address.value=entry.url;style.value=entry.style;
+              label.oninput=()=>{entry.label=label.value;};
+              address.oninput=()=>{entry.url=address.value;};
+              style.onchange=()=>{entry.style=style.value;};
+              const remove=action('Remove link '+(j+1),()=>{row.links.splice(j,1);drawLinks();addLink.focus();});
+              box.append(Object.assign(make('label','Display as'),{htmlFor:style.id}),style,remove);
+              linkList.append(box);
+              if(j===focusIndex)label.focus();
+            }
+            addLink.disabled=row.links.length>=groupPageLinkLimit;
+          }
+          linkEditor.append(linkList,addLink);li.append(linkEditor);drawLinks();
           const duplicate=action('Duplicate custom page '+index,()=>{
             const at=draft.custom.indexOf(row),position=draft.tabOrder.indexOf(key);
             if(at<0||position<0)return;
@@ -545,7 +594,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
             }
             const next='custom-'+(++draft.highestCustom);
             clearTemplateUndo();clearPageUndo();
-            draft.custom.splice(at+1,0,{key:next,label,body:row.body});
+            draft.custom.splice(at+1,0,{key:next,label,body:row.body,links:copyGroupPageLinks(row)});
             draft.tabOrder.splice(position+1,0,next);
             drawTabs();list.querySelector('#group-title-'+next)?.focus();
             live.textContent=label+' added to your draft. Nothing was saved.';
@@ -568,12 +617,24 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     drawTabs();
     const saveSettings=submit(form,'Save group page settings',()=>{
       if(!groupSafeTheme(draft.theme)){status.textContent=contrastHint;contrast.focus();return;}
+      if(draft.custom.some(row=>!groupPageLinks(row.links))){status.textContent='Give each link or button a label and a full HTTPS address without a username or password.';return;}
       if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,design:draft})){
         redraw();const note=target.querySelector('[role=status]');if(note)note.textContent='Group page settings saved.';
       }else status.textContent='Give every custom page a different name. Built-in names are reserved.';
     });
   }else if(custom){
-    const body=make('p',custom.body||'This group page doesn’t have any text yet.');body.className='group-custom-body';main.append(body);
+    if(custom.body||!custom.links?.length){
+      const body=make('p',custom.body||'This group page doesn’t have any text yet.');body.className='group-custom-body';main.append(body);
+    }
+    if(custom.links?.length){
+      const list=make('ul');list.className='group-custom-page-links';list.setAttribute('aria-label','Page links and buttons');
+      for(const row of custom.links){
+        const item=make('li');
+        const a=Object.assign(make('a',row.label),{href:row.url,target:'_blank',rel:'noopener noreferrer',referrerPolicy:'no-referrer',className:row.style==='button'?'community-back group-page-cta':'community-back'});
+        item.append(a,make('small',new URL(row.url).hostname+' · Opens in a new tab'));list.append(item);
+      }
+      main.append(list);
+    }
   }else if(tab==='members'){
     const search=make('div');search.className='profile-builder-field';
     const input=field(search,'Find a member in this group','group-member-search','search',100);
