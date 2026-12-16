@@ -180,14 +180,18 @@ export function renderSampleGroupLifecycle(target,state,view,id,{currentView,fro
   const page=make('section');page.className='card';
   const title=make('h2');title.tabIndex=-1;
   const status=make('p');status.setAttribute('role','status');
+  const membership=make('section');
+  membership.className='group-membership-strip';
+  membership.setAttribute('aria-label','Group membership');
   const body=make('div');
   const back=Object.assign(make('a',from==='home'?'Back to Home':from==='feed'?'Back to Feed':from==='my-group-posts'?'Back to My group posts':'Back to Groups'),{href:from==='home'?'#home':from==='feed'?'#feed':from==='my-group-posts'?'#my-group-posts':'#groups',className:'community-back'});
-  page.append(title,status,body,back);
+  page.append(title,status,membership,body,back);
   function action(label,onClick){
     const b=make('button',label);b.type='button';b.onclick=()=>{if(target.contains(b)&&currentView()===view)onClick();};return b;
   }
   function draw(message=''){
-    const row=state.groupProjection(view,id);body.replaceChildren();status.textContent=message;
+    const row=state.groupProjection(view,id);
+    body.replaceChildren();membership.replaceChildren();membership.hidden=!row;status.textContent=message;
     body.classList.remove('group-overview-layout');page.classList.remove('group-custom-theme','group-overview-page');
     for(const key of ['layout','menu','placement','tabColor','menuColor'])delete page.dataset[key];
     for(const key of ['accent','link','text','background'])page.style.removeProperty('--group-custom-'+key);
@@ -200,9 +204,9 @@ export function renderSampleGroupLifecycle(target,state,view,id,{currentView,fro
     const workspaceNav=workspaceLinks?.(doc,body,view,id,page);
     body.append(make('p','Fictional group. Actions stay in this preview.'));
     if(row.about)body.append(make('h3','About us'),make('p',row.about));
-    if(state.canManage(view,id))body.append(Object.assign(make('a','Manage group'),{href:'#group-edit='+id,className:'community-back'}));
     const labels={visitor:row.mode==='join'?'Not joined':'Not a member',owner:'Group owner',active:'Member',pending:'Request pending',declined:'Request declined',resubmit:'Rules or questions changed. Send a new request.'};
-    body.append(make('p',labels[row.role]));
+    membership.append(make('p',labels[row.role]));
+    if(state.canManage(view,id))membership.append(Object.assign(make('a','Manage group'),{href:'#group-edit='+id,className:'community-back'}));
     if(row.rules.length){
       const list=make('ul');for(const rule of row.rules)list.append(make('li',rule));
       body.append(make('h3','Group rules'),list);
@@ -228,10 +232,10 @@ export function renderSampleGroupLifecycle(target,state,view,id,{currentView,fro
           else status.textContent='Answer the questions and agree to the rules where required.';
         };
         body.append(form);
-      }else body.append(action(label,()=>{if(state.change(view,id,key)){draw(text);title.focus();}}));
+      }else membership.append(action(label,()=>{if(state.change(view,id,key)){draw(text);title.focus();}}));
     }
     if(row.role==='active'){
-      const controls=make('div');body.append(controls);
+      const controls=make('div');controls.className='group-membership-leave';membership.append(controls);
       controls.append(action('Leave group',()=>{
         const stay=action('Stay in group',()=>{draw();title.focus();});
         controls.replaceChildren(make('p','Leave this sample group? You’ll lose access to member posts and give up any places you booked at its events.'),

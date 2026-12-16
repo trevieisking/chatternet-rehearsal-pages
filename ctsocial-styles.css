@@ -514,3 +514,10 @@
 #community .feed-post-reason>summary{box-sizing:border-box;display:block;min-height:44px;margin:0;padding:.45rem .55rem;align-content:center;text-align:start}
 #community .feed-post-reason>summary{display:list-item;cursor:pointer;font-size:.9rem}
 #community .feed-post-reason p{margin:.15rem .55rem .5rem;overflow-wrap:anywhere;font-size:.9rem}
+
+/* Group overview: membership comes before the separate custom page navigation. */
+#community .group-membership-strip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem .65rem;padding:.45rem .7rem;margin-block:.45rem .7rem;border:1px solid var(--line);border-radius:.65rem}
+#community .group-membership-strip>p{margin:0;overflow-wrap:anywhere;font-weight:650}
+#community .group-membership-strip :is(button,.community-back){min-height:44px;margin:0;align-content:center}
+#community .group-membership-leave{display:flex;flex-wrap:wrap;gap:.35rem;max-width:100%}
+#community .group-membership-leave>p{flex-basis:100%;margin:.2rem 0}
