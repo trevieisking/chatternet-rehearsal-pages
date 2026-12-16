@@ -188,7 +188,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         const panel=el('section','','card');panel.append(title('Profile appearance unavailable'),back);target.replaceChildren(panel);return;
       }
       const panel=el('section','','card');
-      panel.append(title('Profile pictures and links'),el('p','For a wide cover, try 1600 × 600. All of the photo stays visible. A square image works best for the small round avatar.'));
+      panel.append(title('Profile pictures and links'),el('p','For a wide cover, try 1600 × 600. All of the photo stays visible. A square image works best for the square profile avatar.'));
       panel.append(el('p','Pictures and links are for this fictional preview only. Refreshing the page clears them.'));
       const form=el('form','','profile-builder-field');
       const draft={cover:art?.cover??null,avatar:art?.avatar??null,links:art?.links??[]};
