@@ -231,7 +231,11 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
       }
       search.addEventListener('input',draw);scope.addEventListener('change',draw);
       clear.onclick=()=>{search.value='';scope.value='all';draw();search.focus();};
-      draw();section.append(controls,count,entries);
+      draw();
+      // Keep the exact opener when present; otherwise return to the control
+      // that explains why a removed bookmark is no longer in this list.
+      if(returnId&&!route.vlogs&&scope.value==='saved'&&!entries.querySelector('[data-blog-return]'))scope.dataset.blogReturn='';
+      section.append(controls,count,entries);
     }
   }else if(route.kind==='blog'){
     const article=state.get(view,result,route.id);
