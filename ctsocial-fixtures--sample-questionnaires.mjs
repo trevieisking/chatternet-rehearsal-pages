@@ -304,6 +304,15 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             box.setAttribute('aria-describedby',note.id);box.append(note);
             selectionNotes.set(i,note);
           }
+          if(kind==='poll'&&question.format==='multiple'){
+            const count=make('p');count.id=row.id+'-poll-selected-'+i;count.setAttribute('role','status');
+            box.setAttribute('aria-describedby',count.id);box.append(count);
+            const updateCount=()=>{
+              const selected=choices.filter(field=>field.checked).length;
+              count.textContent=selected+(selected===1?' option selected.':' options selected.');
+            };
+            box.addEventListener('change',updateCount);updateCount();
+          }
           return ()=>choices.flatMap((field,i)=>field.checked?[i]:[]);
         });
         const values=()=>read.map(get=>get());
@@ -329,6 +338,10 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
               notice.textContent=needed?'Select '+needed+' answers for question '+(missing+1)+' before submitting.':'Answer question '+(missing+1)+' before submitting.';
               firstInputs[missing]?.focus();return;
             }
+          }
+          if(kind==='poll'&&row.questions[0].format==='multiple'&&!answers[0].length){
+            notice.textContent='Choose at least one option before saving your response.';
+            firstInputs[0]?.focus();return;
           }
           if(state.submit(view,scope,kind,row.id,answers)){
             draw();
