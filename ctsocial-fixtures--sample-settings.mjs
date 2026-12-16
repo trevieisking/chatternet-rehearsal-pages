@@ -201,14 +201,30 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
     row.append(labelLine,control,help);
     return row;
   }
+  const groups=['Profile','Privacy','Reading and display','In-app notifications']
+    .map(text=>Object.assign(make('h3',text),{tabIndex:-1}));
+  const shortcuts=Object.assign(make('nav'),{className:'row'});
+  shortcuts.setAttribute('aria-label','Settings shortcuts');
+  const jumpTo=where=>{
+    if(!target.contains(where))return;
+    where.focus({preventScroll:true});
+    where.scrollIntoView({block:'center'});
+  };
+  for(const group of groups){
+    const jump=Object.assign(make('button',group.textContent),{type:'button'});
+    jump.onclick=()=>jumpTo(group);
+    shortcuts.append(jump);
+  }
+  const top=Object.assign(make('button','Back to top of Settings'),{type:'button'});
+  top.onclick=()=>jumpTo(heading);
   fill(data);
-  form.append(make('h3','Profile'),field(nameLabel,displayName,nameHelp),
+  form.append(groups[0],field(nameLabel,displayName,nameHelp),
     ...profileInputs.flatMap(row=>[field(row.label,row.value,make('p','Use only details you want to enter in this preview.')),check(row.visible,row.visibleLabel,'Only applies when your profile is visible.')]),
-    make('h3','Privacy'),field(profileLabel,visibility,profileHelp),chosenHolder,field(friendLabel,friendVisibility,friendHelp),field(publicationLabel,publications,publicationHelp),field(audienceLabel,audience,audienceHelp),postChosenHolder,
-    make('h3','Reading and display'),field(clockLabel,clock,clockHelp),
+    groups[1],field(profileLabel,visibility,profileHelp),chosenHolder,field(friendLabel,friendVisibility,friendHelp),field(publicationLabel,publications,publicationHelp),field(audienceLabel,audience,audienceHelp),postChosenHolder,
+    groups[2],field(clockLabel,clock,clockHelp),
     check(larger,'Larger text','Makes post and page text larger without changing the top bar or side menu.'),
     check(totals,'Show reaction totals','Only changes what you see. Likes and comment counts still work.'),
-    make('h3','In-app notifications'),check(activityAlerts,'Community activity alerts','Show sample Home and Groups alerts in the bell.'),
+    groups[3],check(activityAlerts,'Community activity alerts','Show sample Home and Groups alerts in the bell.'),
     check(messageAlerts,'Unread Inbox alerts','Show the Inbox summary in the bell. Turning this off does not mark messages read.'),buttons,notice);
   form.addEventListener('submit',event=>{
     event.preventDefault();
@@ -273,7 +289,7 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   };
   closeReview.onclick=()=>privacy.close();
   privacy.onclose=()=>{if(target.contains(focusAfter))focusAfter.focus();};
-  section.append(review,privacy,resetDialog,form,back);
+  section.append(shortcuts,review,privacy,resetDialog,form,top,back);
 
   target.replaceChildren(section,...(safetyPanel?[safetyPanel]:[]),renderSettingsCatalog(d));
 }
