@@ -719,7 +719,27 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
   }else if(tab==='feed'){
     if(sharedPost)main.append(Object.assign(make('a','See all group posts'),{href:'#group-section='+id+'&feed',className:'community-back'}));
     else if(state.canPost(view,id)){
+      const modal=make('dialog');modal.className='feed-post-overlay group-post-overlay';
+      modal.setAttribute('aria-label','New group post');
       const form=formFor(),text=field(form,'Write a group post','group-feed-text','textarea',650);
+      const feedback=make('p');feedback.setAttribute('role','status');
+      const scope=make('p','Posting to '+base.name+'. This is a sample post.');
+      form.prepend(scope);
+      let generation=0;
+      const current=token=>open()&&modal.open&&generation===token&&state.canPost(view,id);
+      const launch=action('Write group post',()=>{
+        if(modal.open||!state.canPost(view,id))return;
+        generation++;
+        modal.showModal();launch.setAttribute('aria-expanded','true');text.focus({preventScroll:true});
+      });
+      launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-expanded','false');
+      launch.dataset.groupPostLaunch='';
+      modal.append(make('h3','New group post'),form);main.append(launch,modal);
+      modal.addEventListener('close',()=>{
+        if(modal.open)return;
+        launch.setAttribute('aria-expanded','false');
+        if(open())launch.focus({preventScroll:true});
+      });
       const file=field(form,'Add one photo (optional)','group-feed-photo','file');file.accept='image/png,image/jpeg,image/webp';
       const pic=make('div');form.append(pic,make('p',settings.feedVideo?'One PNG, JPG or WebP, up to 2 MB. Or choose one audio or video file below.':'One PNG, JPG or WebP, up to 2 MB. Or choose one audio file below.'));
       const kind=make('select');kind.id='group-feed-media-kind';kind.add(new Option(settings.feedVideo?'No audio or video':'No audio',''));kind.add(new Option('Audio (MP3 or WAV)','audio'));if(settings.feedVideo)kind.add(new Option('Video (MP4 or WebM)','video'));
@@ -730,27 +750,34 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       kind.onchange=()=>{media.value='';media.disabled=!kind.value;media.accept=kind.value==='audio'?'audio/mpeg,audio/wav,audio/x-wav':'video/mp4,video/webm';};
       kind.onchange();
       let photo=null,reading=false;
+      form.append(feedback);
       const send=submit(form,'Post to group Feed',async()=>{
-        if(reading)return;
+        const token=generation;if(reading||!current(token))return;
         const chosen=media.files?.[0];
-        if(kind.value&&!chosen){status.textContent=settings.feedVideo?'Choose an audio or video file, or select No audio or video.':'Choose an audio file, or select No audio.';return;}
+        if(kind.value&&!chosen){feedback.textContent=settings.feedVideo?'Choose an audio or video file, or select No audio or video.':'Choose an audio file, or select No audio.';return;}
         reading=send.disabled=true;
         try{
-          const done=await state.post(view,id,{text:text.value,image:photo,media:chosen?{kind:kind.value,file:chosen,title:mediaTitle.value}:null},open);
-          if(!open())return;
-          if(done)redraw();else status.textContent=settings.feedVideo?'Write a post or choose one valid photo, audio or video file.':'Write a post or choose a valid photo or audio file.';
+          const done=await state.post(view,id,{text:text.value,image:photo,media:chosen?{kind:kind.value,file:chosen,title:mediaTitle.value}:null},()=>current(token));
+          if(!current(token))return;
+          if(done){
+            redraw();
+            const notice=target.querySelector('.group-builder-page > [role=status]');
+            if(notice)notice.textContent='Sample post added to '+base.name+'.';
+            target.querySelector('[data-group-post-launch]')?.focus({preventScroll:true});
+          }else feedback.textContent=settings.feedVideo?'Write a post or choose one valid photo, audio or video file.':'Write a post or choose a valid photo or audio file.';
         }finally{if(open()){reading=send.disabled=false;}}
       });
+      form.append(action('Close draft',()=>modal.close()));
       file.onchange=async()=>{
-        const chosen=file.files?.[0];if(!chosen||!open()||reading)return;
+        const token=generation,chosen=file.files?.[0];if(!chosen||!current(token)||reading)return;
         reading=file.disabled=send.disabled=true;
         try{
-          const value=await readBlogImage(chosen);if(!open())return;
-          if(!value){status.textContent='Choose a valid PNG, JPG or WebP up to 2 MB.';return;}
-          const img=make('img');img.src=value.src;await img.decode();if(!open())return;
+          const value=await readBlogImage(chosen);if(!current(token))return;
+          if(!value){feedback.textContent='Choose a valid PNG, JPG or WebP up to 2 MB.';return;}
+          const img=make('img');img.src=value.src;await img.decode();if(!current(token))return;
           photo={...value,alt:'Photo attached to group post'};img.alt=photo.alt;img.className='sample-post-picture';
           pic.replaceChildren(img,action('Remove attached photo',()=>{photo=null;pic.replaceChildren();file.focus();}));
-        }catch{if(open())status.textContent='The photo could not be opened.';}
+        }catch{if(current(token))feedback.textContent='The photo could not be opened.';}
         finally{if(open()){reading=file.disabled=send.disabled=false;file.value='';}}
       };
     }else main.append(make('p','Only this group’s owner can post here right now.'));
