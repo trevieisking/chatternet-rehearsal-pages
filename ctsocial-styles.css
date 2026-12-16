@@ -553,3 +553,9 @@
 #community .sample-poll-ballot button{min-height:44px}
 #community .sample-poll-feedback:empty{margin:0}
 #community .sample-poll-results{margin-block:.9rem;padding-block-start:.3rem;border-block-start:1px solid var(--line)}
+
+/* Keep the earned score, review filter and practice action together above the review. */
+#community .quiz-result-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem .7rem;margin-block:.55rem;padding-block:.3rem;border-block-end:1px solid var(--line)}
+#community .quiz-result-head h4{margin:0;overflow-wrap:anywhere}
+#community .quiz-result-actions{display:flex;flex-wrap:wrap;gap:.35rem;max-width:100%}
+#community .quiz-result-actions button{min-height:44px;margin:0}
