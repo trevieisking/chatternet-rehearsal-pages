@@ -1,3 +1,4 @@
+import {samplePhotoEditor,samplePhotoEditorRoute} from './ctsocial-fixtures--sample-photo-editor.mjs?v=my-photos-v1-20261216';
 import {readBlogImage,blogImageMax} from './ctsocial-fixtures--sample-blogs.mjs?v=blogs-20261215';
 import {sampleMediaArt} from './ctsocial-fixtures--sample-media-art.mjs';
 
@@ -106,7 +107,14 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
       const details=make('details');
       details.append(make('summary','Photo details'),make('p',authorFor(photo.authorId)+' · '+photo.scope),make('p',photo.alt));
       if(photo.storyId)details.append(link('Read the original sample blog','#blog='+photo.storyId));
-      h.append(stage,details);
+      h.append(stage);
+      if(view==='owner'&&route.mine&&photo.id==='sample-photo-garden'&&
+        photo.src===sampleMediaArt['sample-photo-garden']&&!fromProfile&&!feedBack&&
+        doc.location.hash===samplePhotoEditorRoute){
+        h.append(samplePhotoEditor(h,stage,{src:photo.src,alt:photo.alt,
+          authorised:()=>target.contains(h)&&currentView()==='owner'&&doc.location.hash===samplePhotoEditorRoute}));
+      }
+      h.append(details);
       if(!fromProfile){
         const query=String(browse.query??'').trim().toLocaleLowerCase('en-GB');
         const inSearch=Boolean(query&&lastPhoto===photo.id&&matches(photo,query));
