@@ -23,7 +23,7 @@ import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fix
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=home-event-time-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
-import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=activity-return-20261216';
+import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=activity-filter-20261216';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=focus-match-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=home-event-time-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
@@ -286,12 +286,18 @@ const getRequestAlerts=view=>sampleFriendRequestAlerts(view,safety,id=>sampleSet
 const getSampleActivity=view=>[...getRequestAlerts(view),...groupAlerts.list(view)];
 const alertPanel=tools.querySelector('[data-sample-notifications]');
 const bellTrigger=tools.querySelector('summary[aria-label="Notifications"]');
-let activityAlertReturn=null;
+let activityAlertReturn=null,activityFilterView=null,activityFilter='unread';
 function refreshNotices(view=picker.value,feedback=''){
+  if(view!==activityFilterView){activityFilterView=view;activityFilter='unread';}
   const prefs=sampleSettings.read(view)??{};
   const data=notices.list(view,inboxState.list(view,{all:true}),prefs,getSampleActivity(view));
   renderSampleNotifications(alertPanel,data,{
-    feedback,
+    feedback,activityFilter,
+    setActivityFilter:mode=>{
+      if(picker.value!==view||!['unread','all'].includes(mode))return;
+      activityFilter=mode;refreshNotices(view);
+      alertPanel.querySelector('[data-activity-filter="'+mode+'"]')?.focus({preventScroll:true});
+    },
     openInbox:event=>{
       if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
       if(picker.value!==view){event.preventDefault();return;}

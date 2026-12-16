@@ -14,7 +14,7 @@ export function makeSampleNotifications(){
       const unread=prefs.messageAlerts===false?[]:inboxThreads.filter(t=>t.unread&&!t.muted);
       return {
         eligible:true,
-        activities:visible(view,prefs,activityRows).filter(n=>unseen(view,n.id)).map(n=>({...n})),
+        activities:visible(view,prefs,activityRows).map(n=>({...n,unread:unseen(view,n.id)})),
         unreadMessages:unread.length,archivedUnreadMessages:unread.filter(t=>t.archived).length
       };
     },
@@ -33,12 +33,13 @@ export function makeSampleNotifications(){
     }
   };
 }
-export function renderSampleNotifications(slot,summary,{openInbox,openActivity,markRead,markActivityRead,feedback=''}){
+export function renderSampleNotifications(slot,summary,{openInbox,openActivity,markRead,markActivityRead,activityFilter='unread',setActivityFilter,feedback=''}){
   const d=slot.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const status=make('p');
   status.setAttribute('role','status');
-  const count=summary.activities.length+(summary.unreadMessages>0?1:0);
+  const unreadActivity=summary.activities.filter(n=>n.unread);
+  const count=unreadActivity.length+(summary.unreadMessages>0?1:0);
   status.textContent=!summary.eligible?'Notifications aren’t available in this sample view.':
     count===0?'No unread alerts are shown.':count+' unread '+(count===1?'alert':'alerts');
   if(feedback)status.textContent=feedback+' '+status.textContent;
@@ -57,11 +58,23 @@ export function renderSampleNotifications(slot,summary,{openInbox,openActivity,m
     }
   }
   if(summary.activities.length){
-    const markAll=Object.assign(make('button','Mark all activity read'),{type:'button'});
-    markAll.addEventListener('click',markActivityRead);
-    slot.append(make('h3','Community activity'),markAll,make('p','This won’t mark Inbox conversations as read.'));
-    const list=make('ul');
-    for(const notification of summary.activities){
+    const controls=make('div');controls.setAttribute('role','group');controls.setAttribute('aria-label','Community activity filter');
+    for(const [mode,label] of [['unread','Unread'],['all','All']]){
+      const button=Object.assign(make('button',label),{type:'button'});
+      button.dataset.activityFilter=mode;button.setAttribute('aria-pressed',String(mode===activityFilter));
+      button.onclick=()=>setActivityFilter?.(mode);
+      controls.append(button);
+    }
+    slot.append(make('h3','Community activity'),controls);
+    if(unreadActivity.length){
+      const markAll=Object.assign(make('button','Mark all activity read'),{type:'button'});
+      markAll.addEventListener('click',markActivityRead);
+      slot.append(markAll,make('p','This won’t mark Inbox conversations as read.'));
+    }
+    const rows=activityFilter==='all'?summary.activities:unreadActivity;
+    if(!rows.length){slot.append(make('p','No unread community activity.'));return;}
+    const list=make('ul');list.setAttribute('aria-label','Community activity');
+    for(const notification of rows){
       const item=make('li');
       const link=Object.assign(make('a',notification.label),{href:notification.destination});
       link.dataset.sampleActivityId=notification.id;
@@ -70,7 +83,9 @@ export function renderSampleNotifications(slot,summary,{openInbox,openActivity,m
       read.setAttribute('aria-label','Mark read: '+notification.text);
       read.dataset.sampleMarkRead='';
       read.addEventListener('click',()=>markRead(notification.id));
-      item.append(make('p',notification.text),link,d.createTextNode(' '),read);
+      item.append(make('p',notification.text),link,d.createTextNode(' '));
+      if(notification.unread)item.append(read);
+      else item.append(make('small','Read'));
       list.append(item);
     }
     slot.append(list);
