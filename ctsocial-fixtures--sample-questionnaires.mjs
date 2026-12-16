@@ -1,6 +1,7 @@
 // Offline sample state only. Keep live answer validation and stored keys server-side.
 const questionnaireFormats={single:'Pick one',multiple:'Pick several',typed:'Type an answer'};
 const questionnaireText=(value,max)=>typeof value==='string'&&value.trim().length<=max?value.trim():'';
+const explanationLimit=300;
 const questionnaireKey=value=>value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
 function questionnaireChoices(values,min,max,maxChars){
   if(!Array.isArray(values)||values.length<min||values.length>max)return null;
@@ -19,14 +20,16 @@ export function quizKeyAfterOptionEdit(options,selected,format){
 function questionnaireQuestion(source,kind){
   const prompt=questionnaireText(source?.prompt,160),format=source?.format;
   if(!prompt||!Object.hasOwn(questionnaireFormats,format))return null;
+  const explanation=kind==='quiz'?questionnaireText(source.explanation,explanationLimit):'';
+  if(kind==='quiz'&&source.explanation!=null&&(typeof source.explanation!=='string'||source.explanation.trim().length>explanationLimit))return null;
   if(format==='typed'){
     const key=kind==='quiz'?questionnaireChoices(source.key,1,6,100)?.map(questionnaireKey):null;
-    return kind==='quiz'&&!key?null:{prompt,format,options:[],key};
+    return kind==='quiz'&&!key?null:{prompt,format,options:[],key,explanation};
   }
   const options=questionnaireChoices(source.options,2,6,70);
   if(!options)return null;
   const key=kind==='quiz'?questionnaireSelection(source.key,format,options.length):null;
-  return kind==='quiz'&&!key?null:{prompt,format,options,key};
+  return kind==='quiz'&&!key?null:{prompt,format,options,key,explanation};
 }
 
 export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true,includeSiteDemo=false}){
@@ -34,7 +37,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   if(includeSiteDemo)items.set('sample-starter-quiz',{
     id:'sample-starter-quiz',scope:'site',kind:'quiz',author:'demo',title:'Chatternet warm-up quiz',private:false,demo:true,responses:new Map(),
     questions:[
-      {prompt:'Which page shows discussions in one place?',format:'single',options:['Feed','Music','Settings'],key:[0]},
+      {prompt:'Which page shows discussions in one place?',format:'single',options:['Feed','Music','Settings'],key:[0],explanation:'Feed gathers discussions in one place; Music is for listening.'},
       {prompt:'Which two pages help you find people or communities?',format:'multiple',options:['Friends','Groups','Music'],key:[0,1]},
       {prompt:'Complete the name: Chatter…',format:'typed',options:[],key:['net','chatternet']}
     ]
@@ -78,6 +81,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
       const poll=row.questions[0],isPoll=kind==='poll';
       return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,
         questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options],...(kind==='quiz'&&q.format==='multiple'?{requiredSelections:q.key.length}:{})})),
+        explanations:reply?.verdict?row.questions.map(q=>q.explanation??''):null,
         result:reply?.verdict?[...reply.verdict]:null,
         response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
         participants:isPoll?liveResponses.length:null,
@@ -161,11 +165,13 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       };
       format.onchange=update;options.oninput=update;update();
       if(kind==='quiz'){
+        const explanation=labelField(box,'Answer explanation (optional)',area(2,explanationLimit));
+        box.append(make('p','Learners see this explanation only after submitting the quiz.'));
         const remove=button('Remove question '+index);remove.onclick=()=>{
           if(!here()||drafts.length<2||box!==fields.lastElementChild)return;
           drafts.pop();box.remove();showRemove();
         };box.append(remove);
-        drafts.push({prompt,format,options,correct,typed,remove});
+        drafts.push({prompt,format,options,correct,typed,explanation,remove});
       }else drafts.push({prompt,format,options,correct,typed});
       fields.append(box);return prompt;
     }
@@ -213,9 +219,9 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
     form.onsubmit=e=>{
       e.preventDefault();if(!here())return;
       const id=state.create(view,scope,kind,{title:title?.value,audience:audience?.value,
-        questions:drafts.map(({prompt,format,options,correct,typed})=>{
+        questions:drafts.map(({prompt,format,options,correct,typed,explanation})=>{
           const values=split(options.value);
-          return {prompt:prompt.value,format:format.value,options:values,
+          return {prompt:prompt.value,format:format.value,options:values,explanation:explanation?.value,
             key:format.value==='typed'?split(typed?.value??''):quizKeyAfterOptionEdit(values,correct,format.value)};
         })});
       if(!id){say('Check every question. Choice questions need two to six different options. For quizzes, select the correct choices or enter accepted written answers.');return;}
@@ -237,7 +243,13 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
         score.dataset.sampleQuizScore=row.id;
         card.append(score);
         const results=make('ol');
-        row.result.forEach((correct,i)=>results.append(make('li',row.questions[i].prompt+' · '+(correct?'Correct':'Incorrect'))));
+        row.result.forEach((correct,i)=>{
+          const item=make('li');
+          item.append(make('span',row.questions[i].prompt+' · '+(correct?'Correct':'Incorrect')));
+          const explanation=row.explanations?.[i];
+          if(explanation)item.append(make('p','Explanation: '+explanation));
+          results.append(item);
+        });
         card.append(results);
       }else{
         const form=make('form');
