@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-about-read-more-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-manage-role-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-folded-search-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
