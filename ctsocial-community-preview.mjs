@@ -3,7 +3,7 @@ import {mountSampleVideoUpload} from './ctsocial-fixtures--sample-video-upload.m
 import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs';
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quiz-progress-20261216';
-import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=group-undo-20261216';
+import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=home-event-time-20261216';
 import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=group-policy-20261215';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-20261215';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
@@ -21,11 +21,11 @@ import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} 
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=profile-photo-20261216';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-author-20261216';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
-import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=event-local-time-20261216';
+import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=home-event-time-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notices-20261215';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=full-messages-20261216';
-import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=clock-help-20261216';
+import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=home-event-time-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-square-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
@@ -727,8 +727,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     homeEvents:route.kind==='home'&&result.state==='ready'?sampleEvents.list(result,key).filter(event=>
       !event.cancelled&&event.audience!=='only-me'&&(!event.groupId||joinedGroups.has(event.groupId))&&
       Date.parse(event.start)>Date.now()).slice(0,2).map(event=>{
-      const format=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:prefs?.clock==='12'?'h12':'h23'});
-      return {id:event.id,title:event.title,start:event.start,when:format.format(new Date(event.start))+' UTC',groupName:event.groupName};
+      return {id:event.id,title:event.title,start:event.start,when:sampleEventTimeFormatter(prefs?.clock??'24')(event.start),groupName:event.groupName};
     }):null,
     postPicture:samplePostPictureNode,
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,

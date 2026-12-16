@@ -115,19 +115,25 @@ export function makeSampleEvents(memberships=()=>new Set(),now=()=>new Date(),ca
   };
 }
 
+export function sampleEventTimeFormatter(clock='24'){
+  const dateOptions={weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:clock==='12'?'h12':'h23'};
+  const localFormat=new Intl.DateTimeFormat('en-GB',{...dateOptions,timeZoneName:'longOffset'});
+  const utcFormat=new Intl.DateTimeFormat('en-GB',{...dateOptions,timeZone:'UTC'});
+  return (start,utc=false)=>{
+    const instant=new Date(start);
+    return utc?utcFormat.format(instant)+' UTC':localFormat.formatToParts(instant).map(({type,value})=>
+      type==='timeZoneName'?(value==='GMT'?'UTC+00:00':value.replace(/^GMT/,'UTC')):value).join('');
+  };
+}
+
 export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null,groupName=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
   const heading=(label)=>Object.assign(make('h2',label),{tabIndex:-1});
-  const dateOptions={weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:clock==='12'?'h12':'h23'};
-  const localFormat=new Intl.DateTimeFormat('en-GB',{...dateOptions,timeZoneName:'longOffset'});
-  const utcFormat=new Intl.DateTimeFormat('en-GB',{...dateOptions,timeZone:'UTC'});
+  const labelEventTime=sampleEventTimeFormatter(clock);
   function dateLine(event,utc=false){
-    const instant=new Date(event.start);
-    const label=utc?utcFormat.format(instant)+' UTC':localFormat.formatToParts(instant).map(({type,value})=>
-      type==='timeZoneName'?(value==='GMT'?'UTC+00:00':value.replace(/^GMT/,'UTC')):value).join('');
-    return Object.assign(make('time',label),{dateTime:event.start});
+    return Object.assign(make('time',labelEventTime(event.start,utc)),{dateTime:event.start});
   }
   const screen=make('section');screen.className='card';
   const eventsHome=groupScope?'#group-section='+groupScope+'&events':'#events';
