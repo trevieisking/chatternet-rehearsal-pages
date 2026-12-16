@@ -106,10 +106,18 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
       const note=Object.assign(make('textarea'),{id:'sample-report-note',rows:4,maxLength:400,placeholder:'Add a note (optional)'});
       const reasonLabel=Object.assign(make('label','Reason'),{htmlFor:select.id});
       const noteLabel=Object.assign(make('label','Note (optional)'),{htmlFor:note.id});
+      const noteLimit=Object.assign(make('p'),{id:'sample-report-note-limit'});
+      note.setAttribute('aria-describedby',noteLimit.id);
+      const updateNoteLimit=()=>{
+        const remaining=Math.max(0,note.maxLength-note.value.length);
+        noteLimit.textContent=remaining+' character'+(remaining===1?'':'s')+' left';
+      };
+      note.addEventListener('input',updateNoteLimit);
+      updateNoteLimit();
       const reviewButton=Object.assign(make('button','Review sample report'),{type:'submit',className:'primary'});
       const reviewPanel=make('section');reviewPanel.setAttribute('aria-label','Review sample report');reviewPanel.hidden=true;
       const status=make('p');status.setAttribute('role','status');
-      form.append(reasonLabel,select,noteLabel,note,reviewButton);
+      form.append(reasonLabel,select,noteLabel,note,noteLimit,reviewButton);
       form.onsubmit=e=>{
         e.preventDefault();
         if(!target.contains(form)||form.hidden)return;
