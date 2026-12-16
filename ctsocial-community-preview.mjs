@@ -396,6 +396,51 @@ function sampleBookmark(post,view,onSavedPage,selected){
   };
   return save;
 }
+let feedAddDestination=null;
+function sampleFeedAdd(view){
+  const make=(tag,value='')=>Object.assign(document.createElement(tag),{textContent:value});
+  const host=make('section');host.className='feed-add-tools';host.setAttribute('aria-label','Add to Feed');
+  const details=make('div');details.className='feed-add-menu';
+  const summary=button('');summary.className='feed-add-toggle';summary.setAttribute('aria-expanded','false');
+  summary.setAttribute('aria-controls','sample-feed-add-actions');
+  const plus=make('span','+');plus.setAttribute('aria-hidden','true');summary.append(plus,document.createTextNode(' Add'));
+  const actions=make('div');actions.className='feed-add-actions';actions.id='sample-feed-add-actions';actions.hidden=true;
+  const toggle=open=>{actions.hidden=!open;summary.setAttribute('aria-expanded',String(open));};
+  summary.onclick=()=>{if(canUse())toggle(actions.hidden);};
+  const form=sampleComposer();
+  form.hidden=!draftText&&!draftPostPicture;
+  const text=form.querySelector('#sample-new-post');
+  const picture=form.querySelector('details');picture.hidden=!adminControls.allowed(view,'media');
+  const canUse=()=>host.isConnected&&picker.value===view&&adminControls.allowed(view,'posting')&&['','#feed'].includes(location.hash);
+  const start=(label,image=false)=>{
+    const item=button(label);
+    item.onclick=()=>{
+      if(!canUse()||(image&&!adminControls.allowed(view,'media')))return;
+      form.hidden=false;toggle(false);
+      if(image){picture.open=true;picture.querySelector('input[type=file]').focus();}
+      else text.focus();
+    };
+    actions.append(item);
+  };
+  const visit=(label,href)=>{
+    const link=Object.assign(make('a',label),{href});
+    link.onclick=event=>{
+      if(!canUse()){event.preventDefault();return;}
+      if(event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)feedAddDestination={view,href};
+    };
+    actions.append(link);
+  };
+  start('Write a post');
+  if(adminControls.allowed(view,'media')){start('Add an image',true);visit('Preview a video','#videos');}
+  if(communityQuestions.canCreate(view,'site','poll'))visit('Create a poll','#polls');
+  visit('Write a blog','#blog-write');
+  if(communityQuestions.canCreate(view,'site','quiz'))visit('Create a quiz','#quizzes');
+  details.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!actions.hidden){event.preventDefault();toggle(false);summary.focus();}
+  });
+  details.append(summary,actions);host.append(details,form);
+  return host;
+}
 function sampleComposer(){
   const form=document.createElement('form');
   form.className='card composer';
@@ -957,7 +1002,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
       const groups=sampleVideos.list(key,result).filter(item=>!item.local&&item.groupId).map(item=>({title:item.title,href:'#video='+item.id,label:'From Groups · '+item.groupName}));
       appendSampleFeedTags(panel,{selected:feedTag??'all',music,media,groups});
       if(!feedTag)appendSamplePollLinks(panel,samplePolls,result,{onSelect:rememberPoll});
-    },memberships:joinedGroups,postByline:(doc,post)=>samplePostByline(doc,post,{name:ownName,clock:prefs?.clock??'24',avatar:sampleAppearance.read(key,'sample-meadow')?.avatar}),reactionTotals:prefs?.reactionTotals??true,commentAuthor:ownName,postActions:key==='owner'?post=>post.id.startsWith('sample-group-')?null:samplePostActions(post):null,compose:key==='owner'&&route.kind==='feed'&&!route.scope&&adminControls.allowed(key,'posting')?sampleComposer():null});
+    },memberships:joinedGroups,postByline:(doc,post)=>samplePostByline(doc,post,{name:ownName,clock:prefs?.clock??'24',avatar:sampleAppearance.read(key,'sample-meadow')?.avatar}),reactionTotals:prefs?.reactionTotals??true,commentAuthor:ownName,postActions:key==='owner'?post=>post.id.startsWith('sample-group-')?null:samplePostActions(post):null,compose:key==='owner'&&route.kind==='feed'&&!route.scope&&adminControls.allowed(key,'posting')?sampleFeedAdd(key):null});
   if(hidden?.size){
     const actions=Object.assign(document.createElement('div'),{className:'row'});
     const undo=button('Undo last hide');undo.dataset.undoFeedHide='';
@@ -1026,6 +1071,15 @@ function refresh({moveFocus=false,fromHash=null}={}){
   refreshNotices(key);
   if(inboxRoute){renderInbox();return;}
   if(!moveFocus)return;
+  const addDestination=feedAddDestination;feedAddDestination=null;
+  if(addDestination?.view===key&&addDestination.href===hash&&result.state==='ready'){
+    if(hash==='#videos'&&adminControls.allowed(key,'media'))eventFocus=target.querySelector('#local-video-title')??eventFocus;
+    else if((hash==='#polls'||hash==='#quizzes')&&communityQuestions.canCreate(key,'site',hash==='#polls'?'poll':'quiz')){
+      const editor=target.querySelector('.sample-questionnaires details');
+      if(editor){editor.open=true;eventFocus=editor.querySelector('input,textarea,select')??eventFocus;}
+    }
+    if(eventFocus){eventFocus.focus();return;}
+  }
   const original=(route.kind==='feed'||route.kind==='directory'||route.kind==='home')&&returnOrigin
     ? [...target.querySelectorAll('[data-group-origin]')].find(a=>a.dataset.groupOrigin===returnOrigin&&!a.closest('[hidden]'))
     : null;
