@@ -380,6 +380,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     form.append(colours,contrast,make('h4','Design preview'),visual,editDetails);
     const list=make('ol');list.className='group-tab-editor';
     const live=make('p');live.setAttribute('aria-live','polite');
+    let preTemplateOrder=null;
     const pageStarter=Object.assign(make('select'),{id:'group-page-starter'});
     for(const [key,{label}] of groupPageStarters)pageStarter.append(Object.assign(make('option',label),{value:key}));
     const add=action('Add custom page',()=>{
@@ -389,6 +390,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       const used=new Set([...Object.values(groupWorkspaceLabels),...draft.custom.map(row=>row.label)].map(label=>label.trim().toLowerCase()));
       let label=template.title;
       for(let suffix=2;used.has(label.toLowerCase())&&template.title;suffix++)label=template.title+' '+suffix;
+      clearTemplateUndo();
       draft.custom.push({key,label,body:template.body});draft.tabOrder.push(key);pageStarter.value='blank';
       drawTabs();list.querySelector('#group-title-'+key)?.focus();
       live.textContent='Draft page added. Edit it, then save group page settings to keep it.';
@@ -399,16 +401,29 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     const applyStarter=action('Apply to draft menu',()=>{
       const choice=groupMenuStarters.get(starter.value);if(!choice)return;
       let index=0;
-      draft.tabOrder=draft.tabOrder.map(key=>groupCoreTabs.includes(key)?choice.order[index++]:key);
+      const nextOrder=draft.tabOrder.map(key=>groupCoreTabs.includes(key)?choice.order[index++]:key);
+      if(nextOrder.some((key,i)=>key!==draft.tabOrder[i])){
+        preTemplateOrder=[...draft.tabOrder];undoStarter.hidden=false;
+      }
+      draft.tabOrder=nextOrder;
       dragging=null;drawTabs();live.textContent=choice.label+' applied to your draft. Save group page settings to keep it.';
     });
+    const undoStarter=action('Undo template',()=>{
+      if(!preTemplateOrder)return;
+      draft.tabOrder=preTemplateOrder;
+      clearTemplateUndo();dragging=null;drawTabs();
+      live.textContent='Previous draft menu order restored. Nothing was saved.';
+      (applyStarter.disabled?starter:applyStarter).focus();
+    });
+    function clearTemplateUndo(){preTemplateOrder=null;undoStarter.hidden=true;}
+    undoStarter.hidden=true;
     applyStarter.disabled=true;
     starter.onchange=()=>{applyStarter.disabled=!groupMenuStarters.has(starter.value);};
     form.append(make('h4','Add a custom page'),Object.assign(make('label','New page template'),{htmlFor:pageStarter.id}),pageStarter,add,
       make('p','Start blank or choose a template. New pages only show in the menu after you save.'),
-      make('h4','Arrange the menu'),Object.assign(make('label','Menu template'),{htmlFor:starter.id}),starter,applyStarter,
+      make('h4','Arrange the menu'),Object.assign(make('label','Menu template'),{htmlFor:starter.id}),starter,applyStarter,undoStarter,live,
       make('p','Templates reorder the built-in pages only. Custom pages stay where you put them, and hidden pages stay off.'),
-      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list,live);
+      make('p','Drag a tab grip, or use the Up and Down buttons on a phone or keyboard.'),list);
     function tabName(key){return groupWorkspaceLabels[key]??(draft.custom.find(row=>row.key===key)?.label||'New custom page');}
     function renderVisual(){
       const readable=groupSafeTheme(draft.theme);
@@ -427,6 +442,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     function reorder(from,to,direction=0){
       const pos=draft.tabOrder.indexOf(from),dest=draft.tabOrder.indexOf(to);
       if(pos<0||dest<0||pos===dest)return;
+      clearTemplateUndo();
       draft.tabOrder.splice(pos,1);draft.tabOrder.splice(dest,0,from);
       drawTabs();live.textContent=tabName(from)+' moved to position '+(dest+1)+'.';
       if(direction){const row=[...list.children].find(li=>li.dataset.key===from);const control=row?.querySelector(direction<0?'[data-up]':'[data-down]');
@@ -457,7 +473,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
           name.oninput=()=>{row.label=name.value;grip.textContent='↕ '+tabName(key);
             up.setAttribute('aria-label','Move '+tabName(key)+' up');down.setAttribute('aria-label','Move '+tabName(key)+' down');renderVisual();};
           body.oninput=()=>{row.body=body.value;};
-          li.append(action('Remove custom page '+index,()=>{draft.custom=draft.custom.filter(r=>r!==row);
+          li.append(action('Remove custom page '+index,()=>{clearTemplateUndo();draft.custom=draft.custom.filter(r=>r!==row);
             draft.tabOrder=draft.tabOrder.filter(k=>k!==key);drawTabs();add.focus();}));
         }
         list.append(li);
