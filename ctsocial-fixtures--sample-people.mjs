@@ -324,6 +324,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
             }
             const mediaLink=link(item.href,item.title);
             if(item.photo)mediaLink.dataset.profilePhoto='';
+            if(item.kind==='Video')mediaLink.dataset.profileVideo='';
             tile.append(mediaLink,el('p',item.audience));grid.append(tile);
           }
           gallery.append(grid);inner.append(gallery);
