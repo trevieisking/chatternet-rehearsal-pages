@@ -24,7 +24,7 @@ import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents} from './ctsocial-fixtures--sample-events.mjs?v=group-event-20261215';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notices-20261215';
-import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=inbox-20261215';
+import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=full-messages-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-20261215';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-square-20261216';
@@ -107,9 +107,9 @@ try{
   if(Object.hasOwn(views,saved))picker.value=saved;
 }catch{}
 let inboxResumeHash='',backgroundHash=null,inboxLastRoute=null,inboxScroll=null,inboxProfileReturn=null;
-const inboxEntry=tools.querySelector('a[href="#inbox"]');
+const inboxEntry=tools.querySelector('a[href="#messages"]');
 const messagesTrigger=tools.querySelector('summary[aria-label="Messages"]');
-let inboxLaunchFocus=messagesTrigger;
+let inboxLaunchFocus=messagesTrigger,inboxPageActive=false;
 const rememberInboxScroll=()=>{inboxScroll={left:window.scrollX,top:window.scrollY};};
 messagesTrigger.addEventListener('pointerdown',rememberInboxScroll);
 messagesTrigger.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')rememberInboxScroll();});
@@ -118,8 +118,14 @@ const adminControls=makeSampleAdminControls();
 const gate=(store,rules)=>gateSampleMutations(store,adminControls,rules);
 const inboxState=gate(makeSampleInbox(safety),{reply:['messaging'],editReply:['messaging'],setReaction:['messaging'],addSamplePhoto:['messaging','media'],setDraftPhoto:{keys:['messaging','media'],recheck:3}});
 const sampleInbox=mountSampleInbox(document,()=>{
+  const wasPage=inboxPageActive;
   history.replaceState(null,'',inboxResumeHash||'#feed');
   refresh({moveFocus:true});
+  if(wasPage){
+    (inboxLaunchFocus.isConnected?inboxLaunchFocus:messagesTrigger).focus({preventScroll:true});
+    if(inboxScroll)window.scrollTo({...inboxScroll,behavior:'instant'});
+    inboxScroll=null;
+  }
 },inboxState);
 window.addEventListener('pagehide',sampleInbox.cancelMedia);
 window.addEventListener('pagehide',()=>stopSampleGroupMedia(target));
@@ -448,6 +454,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
   if(signedOut){
     sampleUploadPanel?.dispose();sampleUploadPanel=null;
     if(location.hash!=='#welcome'&&location.hash!=='#signup-preview')welcomeIntent=sampleWelcomeIntent(location.hash);
+    sampleInbox.setPage(null);inboxPageActive=false;
     sampleInbox.dismiss();
     inboxLastRoute=null;inboxScroll=null;backgroundHash=null;
     stopSampleVideos(target);stopSampleMusic(target);stopSampleMusicVideo(target);stopSampleGroupMedia(target);
@@ -468,6 +475,10 @@ function refresh({moveFocus=false,fromHash=null}={}){
     return;
   }
   const inboxRoute=sampleInboxRoute(location.hash);
+  const fullMessages=Boolean(inboxRoute&&(location.hash==='#messages'||location.hash.endsWith('&mode=page')));
+  if(inboxPageActive&&!fullMessages){
+    sampleInbox.setPage(null);inboxPageActive=false;inboxLastRoute=null;backgroundHash=null;
+  }
   stopSampleGroupMedia(target);
   const hash=inboxRoute?inboxResumeHash:location.hash;
   const wasInInbox=sampleInbox.dialog.open;
@@ -499,6 +510,17 @@ function refresh({moveFocus=false,fromHash=null}={}){
     inboxLastRoute=inboxRoute;
     refreshMessenger(key,ownName);refreshNotices(key);
   };
+  if(fullMessages){
+    sampleUploadPanel?.dispose();sampleUploadPanel=null;
+    stopSampleVideos(target);stopSampleMusic(target);stopSampleMusicVideo(target);
+    backgroundHash=null;inboxPageActive=true;
+    for(const current of document.querySelectorAll('#community-nav [aria-current]'))current.removeAttribute('aria-current');
+    sampleInbox.setPage(target);
+    status.textContent=explanation[key];
+    renderInbox();
+    messengerDock.hidden=true;
+    return;
+  }
   if(inboxRoute&&backgroundHash!==null){renderInbox();return;}
   sampleUploadPanel?.dispose();sampleUploadPanel=null;
   stopSampleVideos(target);
