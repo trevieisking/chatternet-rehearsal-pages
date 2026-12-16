@@ -644,7 +644,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         for(const option of item.options){
           const entry=link(option.name,optionLink(option.key));
           if(option===selected)entry.setAttribute('aria-current','true');
-          const row=make('div');row.append(entry,make('small',!optionDisplay||option.available===false||option.stock===0?'Unavailable':'Available'));chooser.append(row);
+          const row=make('div');row.append(entry,make('small',!optionDisplay||option.available===false||option.stock===0?'Unavailable':'Available'),make('small',option.photo?'Option photo':'No option photo'));chooser.append(row);
         }
         options.append(chooser);
         if(selected){
@@ -652,10 +652,13 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
           detail.append(make('h4',selected.name),make('p','Option price: '+(selected.price??item.price)),make('p',optionDisplay&&selected.available!==false&&selected.stock!==0?'This option is available.':'This option is unavailable.'));
           if(selected.netWeight)detail.append(make('p','Net weight: '+marketWeightText(selected.netWeight,selected.netWeightValue,selected.netWeightUnit)+' · '+marketUnitPrice(selected.amount||item.amount,item.currency,selected.netWeight)));
           if(selected.stock!=null)detail.append(make('p','Stock: '+selected.stock+(item.saleBasis==='weight'?' packs':' items')));
-          if(selected.photo)detail.append(imageFor(selected.photo));
-          else detail.append(make('p','The seller hasn’t added a photo for this option.'));
+          if(selected.photo){
+            const photo=make('figure');
+            photo.append(imageFor(selected.photo),make('figcaption','Option photo: '+selected.name));
+            detail.append(photo);
+          }else detail.append(make('p','The seller hasn’t added a photo for this option.'));
           options.append(detail);
-        }else options.append(make('p',route.option?'That option is no longer on this listing. Choose another option if available.':'Choose an option to see its price and photo.'));
+        }else options.append(make('p',route.option?'That option is no longer on this listing. Choose another option if available.':'Choose an option to see its price and any option photo.'));
         page.append(options);
       }
       if(!route.option||selected){
@@ -696,7 +699,13 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         page.append(terms);
       }
       if(item.shop&&item.review!=='Archived'&&item.review!=='Hidden by admin')page.append(link(state.shop(view,result,item.shop)?.name??marketShopTitle(item.shop),'#market-shop='+item.shop));
-      if(item.images.length){page.append(make('h3','Showcase photos'));for(const photo of item.images)page.append(imageFor(photo));}
+      if(item.images.length){
+        page.append(make('h3','Showcase photos'));
+        if(selected)page.append(make('p','These photos show the listing as a whole, not just the selected option.'));
+        for(const photo of item.images)page.append(imageFor(photo));
+      }else if(!item.options.length&&!route.option){
+        page.append(make('p','No listing photos added.'));
+      }
       if(item.own){
         const buyerPreview=Object.assign(make('button','Preview as buyer'),{type:'button'});
         buyerPreview.setAttribute('aria-pressed','false');
