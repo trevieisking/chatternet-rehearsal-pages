@@ -23,7 +23,7 @@ import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fix
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=home-event-time-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
-import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notices-20261215';
+import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=activity-return-20261216';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=full-messages-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=home-event-time-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs';
@@ -237,6 +237,7 @@ const getRequestAlerts=view=>sampleFriendRequestAlerts(view,safety,id=>sampleSet
 const getSampleActivity=view=>[...getRequestAlerts(view),...groupAlerts.list(view)];
 const alertPanel=tools.querySelector('[data-sample-notifications]');
 const bellTrigger=tools.querySelector('summary[aria-label="Notifications"]');
+let activityAlertReturn=null;
 function refreshNotices(view=picker.value,feedback=''){
   const prefs=sampleSettings.read(view)??{};
   const data=notices.list(view,inboxState.list(view,{all:true}),prefs,getSampleActivity(view));
@@ -249,6 +250,16 @@ function refreshNotices(view=picker.value,feedback=''){
       rememberInboxScroll();
       enterSampleInbox(bellTrigger);
       inboxAlertReturn={view,origin:inboxResumeHash,href};
+    },
+    openActivity:(event,id)=>{
+      if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      const selected=data.activities.find(row=>row.id===id);
+      if(picker.value!==view||!selected||!getSampleActivity(view).some(row=>row.id===id)&&id!=='activity-welcome'){
+        event.preventDefault();return;
+      }
+      const origin=location.hash||'#feed',destination=selected.destination;
+      if(origin===destination){event.preventDefault();return;}
+      activityAlertReturn={id,view,origin,destination};
     },
     markRead:id=>{
       if(picker.value===view&&notices.markRead(view,id,prefs,getSampleActivity(view))){
@@ -265,15 +276,17 @@ function refreshNotices(view=picker.value,feedback=''){
     }
   });
 }
-function focusAlertReturn(href){
-  ([...alertPanel.querySelectorAll('a[href]')].find(link=>link.getAttribute('href')===href)??bellTrigger).focus({preventScroll:true});
+function focusAlertReturn(href,id=null){
+  ([...alertPanel.querySelectorAll('a[href]')].find(link=>
+    link.getAttribute('href')===href&&(!id||link.dataset.sampleActivityId===id))??bellTrigger).focus({preventScroll:true});
 }
 bellTrigger.closest('details').addEventListener('toggle',event=>{
   if(!event.currentTarget.open)return;
   const active=document.activeElement;
   const focusedHref=alertPanel.contains(active)?active.getAttribute('href'):null;
+  const focusedId=focusedHref?active.dataset.sampleActivityId:null;
   refreshNotices();
-  if(focusedHref)focusAlertReturn(focusedHref);
+  if(focusedHref)focusAlertReturn(focusedHref,focusedId);
 });
 
 const settingsShortcut=tools.querySelector('a[href="#settings"]');
@@ -851,6 +864,10 @@ function refresh({moveFocus=false,fromHash=null}={}){
     const adminBack=Object.assign(document.createElement('a'),{href:'#admin',className:'community-back',textContent:'Back to Admin overview'});
     target.firstElementChild?.append(adminBack);
   }
+  if(activityAlertReturn?.view===key&&activityAlertReturn.destination===hash){
+    const back=Object.assign(document.createElement('a'),{href:activityAlertReturn.origin,className:'community-back',textContent:'Back to Notifications'});
+    (target.querySelector('h2')??target.firstElementChild)?.after(back);
+  }
   const section=inSettings||inProfileBuilder||inWelcome?null:inAdmin&&key==='moderator'?'#admin':inModeration&&key==='moderator'?'#moderation':reportsRoute?'#reports':marketRoute?'#market':datingRoute?'#dating':inMusic?'#music':(eventRoute||route.from==='events')?'#events':inQuizzes?'#quizzes':(pollRoute||route.from==='polls')?'#polls':blogRoute?'#blogs':(mediaRoute||videoRoute)?'#media':person?(person.kind==='friends'||person.kind==='friend-request'||person.from==='friends'?'#friends':person.id==='sample-meadow'&&key==='owner'?'#profile':null):route.kind==='home'||route.from==='home'?'#home':route.kind==='directory'||route.kind==='group-editor'||route.kind==='group-workspace'||route.from==='groups'?'#groups':'#feed';
   for(const link of document.querySelectorAll('#community-nav a')){
     if(link.hash==='#welcome')link.hidden=true;
@@ -911,7 +928,7 @@ settingsShortcut.addEventListener('click',()=>{
 picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
-  returnPerson=undefined;inboxProfileReturn=null;inboxAlertReturn=null;
+  returnPerson=undefined;inboxProfileReturn=null;inboxAlertReturn=null;activityAlertReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';feedQueries.friends='';feedComments.all=true;feedComments.joined=true;feedComments.friends=true;featuredSort='likes';expandedFeedPosts.clear();
@@ -934,6 +951,15 @@ window.addEventListener('hashchange',event=>{
   const open=tools.querySelector('details[open]');
   if(open)open.open=false;
   if(location.hash==='#welcome'&&picker.value==='signedOut'&&new URL(event.oldURL).hash!=='#signup-preview')welcomeIntent=sampleWelcomeIntent('#feed');
-  if(location.hash!=='#community-main')refresh({moveFocus:true,fromHash:new URL(event.oldURL).hash});
+  const fromHash=new URL(event.oldURL).hash;
+  const alertReturn=activityAlertReturn;
+  const alertDestination=alertReturn?.view===picker.value&&alertReturn.destination===location.hash;
+  const goingBack=alertReturn?.view===picker.value&&alertReturn.destination===fromHash&&alertReturn.origin===(location.hash||'#feed');
+  if(!alertDestination)activityAlertReturn=null;
+  if(location.hash!=='#community-main')refresh({moveFocus:true,fromHash});
+  if(goingBack){
+    bellTrigger.closest('details').open=true;
+    focusAlertReturn(alertReturn.destination,alertReturn.id);
+  }
 });
 refresh({moveFocus:groupRoute(location.hash).kind!=='feed'});
