@@ -259,6 +259,8 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
     const avatar=sampleAvatar(doc,profile,true,art?.avatar);
     const custom=profileFields(view,profile.id);
     inner.append(avatar,title(profile.id==='sample-meadow'?ownName:profile.name));
+    // The interest is already part of this eligible fictional profile and Friends card.
+    if(!custom&&profile.interest)inner.append(el('p','Interest: '+profile.interest,'sample-profile-interest'));
     if(custom&&ownsProfile){
       const actions=el('nav','','sample-profile-actions');actions.setAttribute('aria-label','Profile editing');
       actions.append(link('#settings','Edit profile and privacy'),link('#profile=sample-meadow&tab=appearance','Edit pictures and links'),link('#profile-builder=edit','Edit the 20 profile answers'));
@@ -278,7 +280,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         if(custom.handle)inner.append(el('p','@'+custom.handle));
         if(custom.interests)inner.append(el('p',custom.interests));
         if(custom.town)inner.append(el('p',custom.town));
-      }else inner.append(el('p',profile.interest));
+      }
       if(custom?.bio||!custom)inner.append(el('h3','About'),el('p',custom?.bio??profile.about));
       if(art?.links.length){
         const list=el('ul','','sample-profile-websites');list.setAttribute('role','list');
