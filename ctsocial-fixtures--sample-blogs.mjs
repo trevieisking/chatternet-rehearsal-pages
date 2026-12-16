@@ -49,6 +49,11 @@ function validBlogImage(image){
 
 export function sampleBlogsRoute(hash){
   if(hash==='#blogs')return {kind:'blogs'};
+  if(hash==='#vlogs')return {kind:'blogs',vlogs:true};
+  if(hash.startsWith('#vlog=')){
+    const id=hash.slice('#vlog='.length);
+    return {kind:'blog',vlogs:true,id:/^sample-blog-[a-z0-9-]+$/.test(id)?id:null};
+  }
   if(hash==='#blog-write'||hash==='#blog-preview')return {kind:hash.slice(1)};
   if(!hash.startsWith('#blog='))return null;
   const id=hash.slice('#blog='.length);
@@ -113,7 +118,7 @@ export function makeSampleBlogs({now=()=>new Date(),canReadAuthor=()=>true}={}){
   };
 }
 
-export function renderSampleBlogs(target,state,result,route,{view,currentView=()=>view,authorFor,go,clock='24',shareBlog=()=>null,browse={query:'',scope:'all'},returnId=null}){
+export function renderSampleBlogs(target,state,result,route,{view,currentView=()=>view,authorFor,go,clock='24',shareBlog=()=>null,browse={query:'',scope:'all'},returnId=null,clipFor=()=>null}){
   const d=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -153,13 +158,45 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
     }
     return extras;
   }
+  function tabs(){
+    const row=make('nav');row.setAttribute('aria-label','Blog sections');row.className='row';
+    for(const [text,hash,vlogs] of [['Blogs','#blogs',false],['Vlogs','#vlogs',true]]){
+      const entry=link(text,hash);
+      if(Boolean(route.vlogs)===vlogs)entry.setAttribute('aria-current','page');
+      row.append(entry);
+    }
+    return row;
+  }
+  function vlogPlayer(article,clip){
+    const panel=make('section');panel.setAttribute('aria-label','Vlog video');
+    const play=Object.assign(make('button','Play sample vlog'),{type:'button',className:'primary'});
+    const status=make('p');status.setAttribute('role','status');
+    panel.append(make('h3',clip.title),make('p','Silent sample: '+clip.description),play,status);
+    play.onclick=()=>{
+      if(!target.contains(play)||currentView()!==view||play.hidden)return;
+      const src=clipFor(article,true);
+      if(typeof src!=='string'){status.textContent='This sample vlog is unavailable.';return;}
+      const video=Object.assign(make('video'),{controls:true,playsInline:true,preload:'none',className:'sample-video-player',tabIndex:0});
+      video.setAttribute('aria-label',clip.title);
+      const fail=()=>{
+        if(!target.contains(video))return;
+        video.pause();video.removeAttribute('src');video.load();video.remove();play.hidden=false;
+        status.textContent='The clip couldn’t play. Try Play again.';play.focus();
+      };
+      video.addEventListener('error',fail,{once:true});
+      video.addEventListener('playing',()=>{status.textContent='';},{once:true});
+      play.hidden=true;status.textContent='Opening sample vlog…';
+      panel.append(video);video.src=src;video.focus();video.play().catch(fail);
+    };
+    return panel;
+  }
   if(route.kind==='blogs'){
-    section.append(heading('Blogs'),make('p','Read longer stories from the sample community.'));
+    section.append(heading(route.vlogs?'Vlogs':'Blogs'),tabs(),make('p',route.vlogs?'Read a story and play its short fictional clip.':'Read longer stories from the sample community.'));
     if(result.state!=='ready')section.append(make('p','Blogs aren’t available in this sample view.'));
     else{
-      if(view==='owner')section.append(link(state.draft(view).title||state.draft(view).text?'Continue sample draft':'Write a sample blog','#blog-write'));
+      if(view==='owner'&&!route.vlogs)section.append(link(state.draft(view).title||state.draft(view).text?'Continue sample draft':'Write a sample blog','#blog-write'));
       const search=Object.assign(make('input'),{type:'search',id:'find-sample-blog',maxLength:120,value:browse.query});
-      const label=Object.assign(make('label','Find a blog'),{htmlFor:search.id});
+      const label=Object.assign(make('label',route.vlogs?'Find a vlog':'Find a blog'),{htmlFor:search.id});
       const scope=Object.assign(make('select'),{id:'blog-scope'});
       for(const [value,name] of [['all','All blogs'],['community','Community blogs'],['group','Group blogs'],...(state.canBookmark(view)?[['saved','Saved for later']]:[]),...(view==='owner'?[['private','Only me']]:[])])scope.add(new Option(name,value));
       scope.value=browse.scope;
@@ -168,21 +205,23 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
       const clear=Object.assign(make('button','Clear blog filters'),{type:'button'});
       const controls=make('div');controls.className='profile-builder-field';
       controls.setAttribute('role','group');controls.setAttribute('aria-label','Filter blogs');
-      controls.append(label,search,scopeLabel,scope,clear);
+      controls.append(label,search);if(!route.vlogs)controls.append(scopeLabel,scope);controls.append(clear);
       const entries=make('div');
       const count=make('p');count.setAttribute('role','status');
+      const clipForVisible=article=>Boolean(clipFor(article));
       function draw(){
         browse.query=search.value;browse.scope=scope.value;
-        const rows=scope.value==='saved'?state.savedList(view,result,search.value):state.list(view,result,search.value).filter(article=>scope.value==='all'||
+        const rows=route.vlogs?state.list(view,result,search.value).filter(clipForVisible):scope.value==='saved'?state.savedList(view,result,search.value):state.list(view,result,search.value).filter(article=>scope.value==='all'||
           (scope.value==='community'&&!article.groupId&&article.audience==='Public')||
           (scope.value==='group'&&Boolean(article.groupId))||
           (scope.value==='private'&&article.audience==='Only me'));
-        count.textContent=rows.length===1?'1 blog shown.':rows.length+' blogs shown.';
+        const noun=route.vlogs?'vlog':'blog';
+        count.textContent=rows.length===1?'1 '+noun+' shown.':rows.length+' '+noun+'s shown.';
         entries.replaceChildren();
-        if(!rows.length)entries.append(make('p',scope.value==='saved'&&!search.value.trim()?'No saved blogs in this preview.':'No blogs found.'));
+        if(!rows.length)entries.append(make('p',route.vlogs?'No vlogs found.':scope.value==='saved'&&!search.value.trim()?'No saved blogs in this preview.':'No blogs found.'));
         for(const article of rows){
           const card=make('article');card.className='card';
-          const h=make('h3'),open=link(article.title,'#blog='+article.id);
+          const h=make('h3'),open=link(article.title,(route.vlogs?'#vlog=':'#blog=')+article.id);
           if(article.id===returnId)open.dataset.blogReturn='';
           h.append(open);
           const excerpt=article.text.split(/\n+/)[0].slice(0,145);
@@ -196,11 +235,14 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
     }
   }else if(route.kind==='blog'){
     const article=state.get(view,result,route.id);
-    section.append(heading(article?.title??'Blog unavailable'));
-    if(!article)section.append(make('p','This blog isn’t available in this sample view.'));
+    const clip=route.vlogs&&article?clipFor(article):null;
+    const visible=article&&(!route.vlogs||clip);
+    section.append(heading(visible?article.title:route.vlogs?'Vlog unavailable':'Blog unavailable'));
+    if(!visible)section.append(make('p',route.vlogs?'This vlog isn’t available in this sample view.':'This blog isn’t available in this sample view.'));
     else{
       section.append(details(article),paragraphs(article.text),blogMedia(article));
-      if(state.canBookmark(view)){
+      if(clip)section.append(vlogPlayer(article,clip));
+      if(!route.vlogs&&state.canBookmark(view)){
         const bookmark=Object.assign(make('button'),{type:'button'});
         const feedback=make('p');feedback.setAttribute('role','status');
         const label=marked=>{bookmark.textContent=marked?'Remove from saved blogs':'Save for later';};
@@ -220,8 +262,8 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
         };
         section.append(bookmark,openSaved,feedback);
       }
-      const share=shareBlog(d,article);if(share)section.append(share);
-      if(article.audience!=='Only me'){
+      const share=route.vlogs?null:shareBlog(d,article);if(share)section.append(share);
+      if(!route.vlogs&&article.audience!=='Only me'){
         const more=make('details'),author=authorFor(article.authorId);
         more.append(make('summary','More by '+author.name));
         const rows=state.list(view,result).filter(row=>row.id!==article.id&&row.authorId===article.authorId&&row.audience!=='Only me');
@@ -334,7 +376,7 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
       section.append(link('Back to editing','#blog-write'),submit,notice,make('p','This adds a fictional blog here only. Nothing goes live.'));
     }
   }
-  if(route.kind!=='blogs')section.append(link('Back to Blogs','#blogs'));
+  if(route.kind!=='blogs')section.append(route.vlogs?link('Back to Vlogs','#vlogs'):link('Back to Blogs','#blogs'));
   section.append(link('Back to Feed','#feed'));
   target.replaceChildren(section);
   return section.querySelector('[data-blog-return]');
