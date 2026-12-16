@@ -50,7 +50,7 @@ export function sampleHomeInboxDescription(unread){
   return unread>0?unread+' unread '+(unread===1?'conversation':'conversations')+'.':'See your conversations.';
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,postManage=null,mergePersonalPostActions=false,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null,explainFeedPosts=false,postHide=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,postManage=null,mergePersonalPostActions=false,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,homeHyperlocal=false,featured=null,friendPosts=null,explainFeedPosts=false,postHide=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -79,6 +79,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     if(result.state==='ready'){
       items.push(['Find friends','Pick up a connection or discover someone new.','#friends'],
         ['See events','Find upcoming community events.','#events']);
+      if(homeHyperlocal)items.push(['Open Hyperlocal','Browse sample notices and events by area.','#hyperlocal']);
       if(homeInbox)items.push(['Open Inbox',sampleHomeInboxDescription(homeInbox.unread),'#inbox',homeInbox.launch]);
     }
     for(const [label,description,href,launch] of items){
