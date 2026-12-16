@@ -531,7 +531,26 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
           name.oninput=()=>{row.label=name.value;grip.textContent='↕ '+tabName(key);
             up.setAttribute('aria-label','Move '+tabName(key)+' up');down.setAttribute('aria-label','Move '+tabName(key)+' down');renderVisual();};
           body.oninput=()=>{row.body=body.value;};
-          li.append(action('Remove custom page '+index,()=>{
+          const duplicate=action('Duplicate custom page '+index,()=>{
+            const at=draft.custom.indexOf(row),position=draft.tabOrder.indexOf(key);
+            if(at<0||position<0)return;
+            if(draft.custom.length>=8){live.textContent='This preview supports up to eight custom pages.';return;}
+            const used=new Set([...Object.values(groupWorkspaceLabels),...draft.custom.map(page=>page.label)].map(label=>label.trim().toLowerCase()));
+            const base=row.label.trim()||'New page';
+            let label='';
+            for(let copy=1;!label||used.has(label.toLowerCase());copy++){
+              const suffix=copy===1?' copy':' copy '+copy;
+              const prefix=base.slice(0,35-suffix.length).replace(/[\uD800-\uDBFF]$/u,'').trimEnd();
+              label=prefix+suffix;
+            }
+            const next='custom-'+(++draft.highestCustom);
+            clearTemplateUndo();clearPageUndo();
+            draft.custom.splice(at+1,0,{key:next,label,body:row.body});
+            draft.tabOrder.splice(position+1,0,next);
+            drawTabs();list.querySelector('#group-title-'+next)?.focus();
+            live.textContent=label+' added to your draft. Nothing was saved.';
+          });
+          li.append(duplicate,action('Remove custom page '+index,()=>{
             const at=draft.custom.indexOf(row),position=draft.tabOrder.indexOf(key);
             if(at<0||position<0)return;
             clearTemplateUndo();
