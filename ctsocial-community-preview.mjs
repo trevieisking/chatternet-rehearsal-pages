@@ -28,7 +28,7 @@ import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixt
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=messenger-document-draft-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=inbox-local-time-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs?v=profile-settings-return-20261216';
-import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-undo-20261216';
+import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-settings-layout-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
 import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-shortcuts-layout-20261216';

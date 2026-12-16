@@ -528,3 +528,10 @@
   #community .community-home>.community-shortcuts>.community-shortcut{min-width:0;padding:.55rem .65rem;overflow-wrap:anywhere}
   #community .community-home>.community-shortcuts>.community-shortcut span{margin-top:.2rem;font-size:.85rem}
 }
+
+/* Keep Friends search and results together; place existing preference controls in one disclosure. */
+#community .friends-people-settings{border-block-end:1px solid var(--line);margin-block:.3rem .55rem}
+#community .friends-people-settings>summary{min-height:44px;padding:.5rem 0;font-weight:650;cursor:pointer;align-content:center}
+#community .friends-people-settings .friends-suggestion-option{display:flex;align-items:center;gap:.5rem;min-height:44px}
+#community .friends-people-settings .friends-suggestion-option label{overflow-wrap:anywhere}
+#community .friends-people-settings>a{min-height:44px;align-content:center}
