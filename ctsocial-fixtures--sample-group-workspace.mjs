@@ -82,7 +82,7 @@ export function sampleGroupWorkspaceRoute(hash){
   return route;
 }
 export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=null){
-  const records=new Map(),eventStores=new Map();
+  const records=new Map(),eventStores=new Map(),dismissedStarts=new Map();
   let next=0,nextGroupEvent=0;
   const allows=(view,key)=>!controls||controls.allowed(view,key);
   const accessible=(view,id)=>['owner','active'].includes(groups.status(view,id));
@@ -252,7 +252,22 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     canUse:(view,id,kind)=>accessible(view,id)&&state(id).pages[kind==='poll'?'polls':'quizzes'],
     canCreate:(view,id)=>allows(view,'activities')&&managed(view,id),canSeeAuthor:canReadAuthor
   });
-  return {questionnaires,accessible,managed,settings,configure,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
+  function startHere(view,id){
+    if(groups.status(view,id)!=='active'||dismissedStarts.get(view)?.has(id))return [];
+    const allowedSettings=settings(view,id);
+    if(!allowedSettings)return [];
+    const {design}=allowedSettings;
+    const custom=design.tabOrder.map(key=>design.custom.find(row=>row.key===key)).filter(Boolean).slice(0,2);
+    const pin=readPosts(view,id,false).find(row=>row.id===state(id).pinnedPost);
+    return [...(pin?[{label:'Pinned announcement',href:'#group-section='+id+'&feed&'+pin.id}]:[]),
+      ...custom.map(row=>({label:row.label,href:'#group-section='+id+'&'+row.key}))];
+  }
+  function dismissStart(view,id){
+    if(!startHere(view,id).length)return false;
+    if(!dismissedStarts.has(view))dismissedStarts.set(view,new Set());
+    dismissedStarts.get(view).add(id);return true;
+  }
+  return {questionnaires,accessible,managed,settings,configure,startHere,dismissStart,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
     members:(view,id)=>accessible(view,id)?groups.groupRoster(view,id):[]};
 }
 export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overview=null){
@@ -267,7 +282,26 @@ export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overvie
     if(target.ownerDocument.location?.hash.split('&').slice(0,2).join('&')===a.getAttribute('href'))a.setAttribute('aria-current','page');
     nav.append(a);
   }
-  target.append(nav);return nav;
+  target.append(nav);
+  const links=overview?state.startHere(view,id):[];
+  if(links.length){
+    const start=doc.createElement('section');start.className='card';
+    start.setAttribute('aria-label','Start here');
+    const title=doc.createElement('h3');title.textContent='Start here';
+    const hint=doc.createElement('p');hint.textContent='New to this group? Start with these links.';
+    const list=doc.createElement('ul');
+    for(const row of links){
+      const item=doc.createElement('li'),a=doc.createElement('a');a.href=row.href;a.textContent=row.label;
+      item.append(a);list.append(item);
+    }
+    const dismiss=doc.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss Start here';
+    dismiss.onclick=()=>{
+      if(!start.isConnected||!state.dismissStart(view,id))return;
+      start.remove();nav.querySelector('a')?.focus();
+    };
+    start.append(title,hint,list,dismiss);target.append(start);
+  }
+  return nav;
 }
 export function renderSampleGroupWorkspace(target,state,groups,view,route,currentView,groupQuery=''){
   stopSampleGroupMedia(target);
