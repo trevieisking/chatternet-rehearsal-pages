@@ -489,3 +489,10 @@
   #community .feed-group-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   #community .feed-group-shortcuts>a{justify-content:center;text-align:center;padding-inline:.22rem}
 }
+
+/* A selectable address is always available, without an email app or clipboard API. */
+.community-preview-doc .contact-email-copy{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem .7rem;min-width:0;margin-block:.45rem .7rem}
+.community-preview-doc [data-contact-address]{min-width:0;max-width:100%;overflow-wrap:anywhere;user-select:text;font-weight:650}
+.community-preview-doc .contact-email-copy button{min-height:44px;white-space:normal}
+.community-preview-doc [data-contact-copy-feedback]{flex-basis:100%;color:var(--muted);overflow-wrap:anywhere}
+.community-preview-doc [data-contact-copy-feedback]:empty{margin-block-start:-.45rem}

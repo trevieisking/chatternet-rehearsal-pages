@@ -12,7 +12,7 @@ import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-delivery-filter-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=moderation-queue-search-20261216';
-import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-draft-tab-20261216';
+import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink,mountContactEmailCopy} from './ctsocial-fixtures--sample-post-reports.mjs?v=contact-address-copy-20261216';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
@@ -32,6 +32,7 @@ import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
 import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=compact-feed-groups-20261216';
 
+mountContactEmailCopy(document.querySelector('footer .contact-email-copy'));
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
 const phoneMenu=document.getElementById('phone-menu');
