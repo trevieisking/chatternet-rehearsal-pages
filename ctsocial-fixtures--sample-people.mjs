@@ -1,6 +1,6 @@
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
-import {sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs';
+import {sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=privacy-review-20261216';
 // Closed, fictional directory. This never accepts shared account or Feed identities.
 const people = Object.freeze({
   'sample-meadow': Object.freeze({id:'sample-meadow', name:'Meadow Finch', initials:'MF', interest:'Community garden', about:'The fictional profile for your own preview account.'}),
