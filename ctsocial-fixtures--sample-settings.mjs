@@ -89,13 +89,14 @@ export function makeSampleSettings({isFriend=view=>view==='member',isSubscriber=
   };
 }
 
-export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel=null,answersSaved=false}){
+export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel=null,answersSaved=false,backToProfile=null}){
   const d=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const section=make('section');
   section.className='card';
-  const back=Object.assign(make('a','Back to Feed'),{href:'#feed',className:'community-back'});
   const data=settings.read(view);
+  const profileReturn=Boolean(data&&backToProfile);
+  const back=Object.assign(make('a',profileReturn?'Back to Profile':'Back to Feed'),{href:profileReturn?backToProfile:'#feed',className:'community-back'});
   const heading=Object.assign(make('h2',data?'Settings':'Settings unavailable'),{tabIndex:-1});
   section.append(heading);
   if(!data){

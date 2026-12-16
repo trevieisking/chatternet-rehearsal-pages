@@ -1,6 +1,6 @@
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
-import {sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=privacy-review-20261216';
+import {sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-settings-return-20261216';
 // Closed, fictional directory. This never accepts shared account or Feed identities.
 const people = Object.freeze({
   'sample-meadow': Object.freeze({id:'sample-meadow', name:'Meadow Finch', initials:'MF', interest:'Community garden', about:'The fictional profile for your own preview account.'}),
@@ -267,7 +267,8 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
     if(!custom&&profile.interest)inner.append(el('p','Interest: '+profile.interest,'sample-profile-interest'));
     if(custom&&ownsProfile){
       const actions=el('nav','','sample-profile-actions');actions.setAttribute('aria-label','Profile editing');
-      actions.append(link('#settings','Edit profile and privacy'),link('#profile=sample-meadow&tab=appearance','Edit pictures and links'),link('#profile-builder=edit','Edit the 20 profile answers'));
+      const editPrivacy=link('#settings','Edit profile and privacy');editPrivacy.dataset.profileSettings='';
+      actions.append(editPrivacy,link('#profile=sample-meadow&tab=appearance','Edit pictures and links'),link('#profile-builder=edit','Edit the 20 profile answers'));
       inner.append(actions);
     }
     const messageLink=profileMessage(doc,view,profile.id);

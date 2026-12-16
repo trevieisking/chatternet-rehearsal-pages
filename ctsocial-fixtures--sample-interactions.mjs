@@ -1,4 +1,4 @@
-import {sampleProfileAudienceValid,sampleSelectedMembersValid} from './ctsocial-fixtures--sample-settings.mjs?v=privacy-review-20261216';
+import {sampleProfileAudienceValid,sampleSelectedMembersValid} from './ctsocial-fixtures--sample-settings.mjs?v=profile-settings-return-20261216';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
 // Temporary state for the standalone demo only; no storage, backend or sync.
 const initialLikes=new Set(['5e4f7bb4-4a3a-436c-873f-4c215860556b','dc36a2ec-a6ad-40cf-a7ef-8d1def82b6ff']);
