@@ -507,9 +507,20 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
     }
     const closeButton=button(isPage()?'Back to previous page':'Close Inbox');
     closeButton.addEventListener('click',close);
+    const quickThread=Boolean(selected)&&!isPage();
+    const quickComposer=quickThread&&view==='owner'&&canReply;
+    let footer=null;
     row.append(title,closeButton);
+    if(quickThread){
+      const call=button('Call');
+      call.disabled=true;
+      call.title='Calls are not available in this preview.';
+      call.setAttribute('aria-label','Call (not available in this preview)');
+      row.insertBefore(call,closeButton);
+    }
     const note=make('p','Sample messages only. Nothing is sent and refreshing clears changes.');
     const body=make('div');
+    if(quickComposer)body.className='sample-inbox-scroll';
     let focus=title,afterRender=null;
     const archiveStatus=make('p',route.kind==='list'?noticeText:'');archiveStatus.setAttribute('role','status');
     function changeArchive(item){
@@ -787,7 +798,8 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           }
           if(card.hidden)return false;
           if(focusCard){card.tabIndex=-1;card.focus({preventScroll:true});}
-          dialog.scrollTop+=card.getBoundingClientRect().top-dialog.getBoundingClientRect().top-threadNav.offsetHeight-18;
+          const scrollPane=quickComposer?body:dialog;
+          scrollPane.scrollTop+=card.getBoundingClientRect().top-scrollPane.getBoundingClientRect().top-threadNav.offsetHeight-18;
           return true;
         }
         backToReply.onclick=()=>{
@@ -1109,6 +1121,10 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             }catch{if(stillHere())photoStatus.textContent='Could not read the photo.';}
             finally{if(stillHere()){readingPhoto=false;photoInput.value='';showPhoto();}}
           };
+          const attachments=make('details');
+          const attachmentToggle=make('summary','+');
+          attachmentToggle.setAttribute('aria-label','Add attachment');
+          attachments.className='sample-inbox-attachments';
           let epoch=0,checking=false,phase='idle';
           function syncControls(item){
             const busy=phase!=='idle';
@@ -1126,9 +1142,11 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
               if(!dialog.open||!dialog.contains(form))return;
               recordStatus.textContent=message;showDraft();
               if(phase==='recording')stopRecord.focus();
-              if(phase==='idle'&&prev!=='idle')(
-                state.draftAudio(view,selected.id)?panel.querySelector('button'):record
-              )?.focus();
+              if(phase==='idle'&&prev!=='idle'){
+                const saved=state.draftAudio(view,selected.id);
+                if(saved&&quickComposer){attachments.open=true;draft.open=true;}
+                (saved?panel.querySelector('button'):record)?.focus();
+              }
             },
             onBlob:blob=>dialog.open&&dialog.contains(form)&&state.setRecordedDraftAudio(view,selected.id,blob)
           });
@@ -1174,12 +1192,46 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             const bytes=Uint8Array.from(atob(sampleInboxVoice.src.split(',')[1]),c=>c.charCodeAt(0));
             return choose(new File([bytes],'Art Club sample.mp3',{type:'audio/mpeg'}));
           };
-          draft.append(badge,make('p','MP3 or WAV up to 10 MB. This plays the file as recorded and never uploads it.'),file,trySample,make('p','Record up to 30 seconds. The microphone starts only if you allow it.'),record,stopRecord,discard,recordStatus,panel,draftStatus);
+          const recordingHint=make('p','Record up to 30 seconds. The microphone starts only if you allow it.');
+          draft.append(badge,make('p','MP3 or WAV up to 10 MB. This plays the file as recorded and never uploads it.'),file,trySample);
           draft.open=!!state.draftAudio(view,selected.id);
-          form.append(quoteDraft,label,box,draftCount,draft);
           const showPhotoControls=canAttachPhoto||Boolean(currentPhoto());
-          if(showPhotoControls){photoDetails.open=!!currentPhoto();form.append(photoDetails);}
-          form.append(submit,status);
+          photoDetails.open=!!currentPhoto();
+          if(quickComposer){
+            const attachmentPanel=make('div');attachmentPanel.className='sample-inbox-attachment-options';
+            if(showPhotoControls)attachmentPanel.append(photoDetails);
+            attachmentPanel.append(draft,make('p','Video and other files are not available in this preview.'));
+            attachments.append(attachmentToggle,attachmentPanel);
+            attachments.open=draft.open||photoDetails.open;
+            attachments.onkeydown=event=>{
+              if(event.key!=='Escape'||!attachments.open)return;
+              event.preventDefault();event.stopPropagation();
+              attachments.open=false;attachmentToggle.focus();
+            };
+            draft.append(panel,draftStatus);
+            footer=form;form.classList.add('sample-inbox-quick-composer');
+            recordingHint.id='sample-inbox-record-hint';
+            recordingHint.className='sample-inbox-visually-hidden';
+            record.setAttribute('aria-label','Record voice note');
+            record.setAttribute('aria-describedby',recordingHint.id);
+            record.textContent='🎙';
+            submit.setAttribute('aria-label','Add sample reply');
+            submit.textContent='Send';
+            box.rows=1;
+            box.placeholder='Message';
+            const bar=make('div');bar.className='sample-inbox-compose-bar';
+            const controls=make('div');controls.className='sample-inbox-record-controls';
+            controls.append(stopRecord,discard);
+            label.classList.add('sample-inbox-visually-hidden');
+            const textControl=make('div');textControl.className='sample-inbox-compose-text';textControl.append(label,box);
+            bar.append(attachments,textControl,record,submit);
+            form.append(quoteDraft,recordingHint,controls,recordStatus,bar,draftCount,status);
+          }else{
+            draft.append(recordingHint,record,stopRecord,discard,recordStatus,panel,draftStatus);
+            form.append(quoteDraft,label,box,draftCount,draft);
+            if(showPhotoControls)form.append(photoDetails);
+            form.append(submit,status);
+          }
           showDraft();
           if(showPhotoControls)showPhoto();
           form.addEventListener('submit',event=>{
@@ -1189,13 +1241,21 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             if(box.value.length>maxReplyText){status.textContent='Split or shorten the message before sending. Your draft has not been cut.';return;}
             if(!state.reply(view,selected.id,box.value)){status.textContent='Type a reply, or refresh if this sample conversation is full.';return;}
             render(route,view,{noticeText:'Sample reply added. It was not sent.',ownerName,onArchive,clock,profileLink,canAttachPhoto});
-            dialog.querySelector('form [role="status"]')?.scrollIntoView({block:'nearest'});
+            if(quickComposer){
+              const updated=dialog.querySelector('.sample-inbox-scroll');
+              if(updated)updated.scrollTop=updated.scrollHeight;
+              dialog.querySelector('#sample-inbox-draft')?.focus({preventScroll:true});
+            }else dialog.querySelector('form [role="status"]')?.scrollIntoView({block:'nearest'});
           });
-          body.append(form);
+          if(!quickComposer)body.append(form);
         }else body.append(make('p','Read-only in this sample view.'));
       }
     }
-    dialog.replaceChildren(row,note,body);
+    dialog.classList.toggle('sample-inbox-pinned',Boolean(footer));
+    if(footer){
+      const header=make('header');header.append(row,note);
+      dialog.replaceChildren(header,body,footer);
+    }else dialog.replaceChildren(row,note,body);
     if(!dialog.open){if(isPage())dialog.show();else dialog.showModal();}
     focus.focus();
     afterRender?.();
