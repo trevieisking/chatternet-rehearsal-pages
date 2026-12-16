@@ -359,6 +359,9 @@
 .community-preview-doc dialog.feed-add-menu{position:fixed;margin:0;inset:auto;inset-block-start:calc(var(--community-header-height) + .4rem);inset-inline-end:max(clamp(.75rem,2.7vw,42px),env(safe-area-inset-right));width:min(18rem,calc(100vw - 1.5rem));max-height:calc(100dvh - var(--community-header-height) - 1rem)}
 .community-preview-doc dialog:is(.feed-add-menu,.feed-post-overlay)::backdrop{background:#20173255}
 .community-preview-doc dialog.feed-post-overlay{width:min(40rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1.5rem)}
+.sample-post-share label{display:block;margin-block:.5rem}
+.sample-post-share input{display:block;box-sizing:border-box;width:100%;min-height:44px}
+.sample-post-share button{min-height:44px;margin-inline-end:.4rem}
 .community-preview-doc .feed-post-overlay .composer{margin:0;border:0;padding:.5rem .35rem}
 .community-preview-doc .feed-add-panel-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .community-preview-doc .feed-add-panel-head h3{margin:0}

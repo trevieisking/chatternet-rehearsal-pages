@@ -17,27 +17,43 @@ export function samplePublicationShare(doc,kind,id,mayShare){
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const block=make('div','');
   const show=Object.assign(make('button','Share'),{type:'button'});
-  const status=make('p','');status.setAttribute('role','status');
+  const overlay=kind==='post';
+  if(overlay)show.setAttribute('aria-haspopup','dialog');
   show.setAttribute('aria-expanded','false');
   show.onclick=()=>{
-    if(!block.isConnected||!mayShare())return;
-    if(block.querySelector('input'))return;
+    if(!block.isConnected||!mayShare()||block.querySelector('input'))return;
+    const status=make('p','This reference only works inside this preview. The item’s privacy still applies.');
+    status.setAttribute('role','status');
     const label=make('label','Preview link reference');
     const field=Object.assign(make('input',''),{type:'text',value:hash,readOnly:true});
     label.append(field);
     const copy=Object.assign(make('button','Copy preview reference'),{type:'button'});
+    const origin=doc.defaultView.location.hash;
+    const modal=overlay?make('dialog',''):null;
+    const current=()=>block.isConnected&&mayShare()&&(!modal||(modal.open&&doc.defaultView.location.hash===origin));
     copy.onclick=async()=>{
-      if(!block.isConnected||!mayShare())return;
+      if(!current())return;
       try{
         await doc.defaultView.navigator.clipboard.writeText(hash);
-        if(block.isConnected)status.textContent='Preview reference copied. It does not change access.';
+        if(current())status.textContent='Preview reference copied. It does not change access.';
       }catch{
-        if(block.isConnected){field.focus();field.select();status.textContent='Select and copy this reference. It only works inside this preview.';}
+        if(current()){field.focus();field.select();status.textContent='Select and copy this reference. It only works inside this preview.';}
       }
     };
-    block.append(label,copy,status);
-    show.setAttribute('aria-expanded','true');field.focus();
-    status.textContent='This reference only works inside this preview. The item’s privacy still applies.';
+    if(modal){
+      modal.className='feed-post-overlay sample-post-share';
+      modal.setAttribute('aria-label','Share this sample post');
+      const title=make('h3','Share this sample post');
+      const close=Object.assign(make('button','Close share'),{type:'button'});
+      close.onclick=()=>modal.close();
+      modal.append(title,label,copy,close,status);block.append(modal);
+      modal.addEventListener('close',()=>{
+        modal.remove();show.setAttribute('aria-expanded','false');
+        if(block.isConnected&&doc.defaultView.location.hash===origin)show.focus({preventScroll:true});
+      },{once:true});
+      modal.showModal();
+    }else block.append(label,copy,status);
+    show.setAttribute('aria-expanded','true');field.focus({preventScroll:true});
   };
   block.append(show);return block;
 }
