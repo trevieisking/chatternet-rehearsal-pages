@@ -98,21 +98,44 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
       const note=Object.assign(make('textarea'),{id:'sample-report-note',rows:4,maxLength:400,placeholder:'Add a note (optional)'});
       const reasonLabel=Object.assign(make('label','Reason'),{htmlFor:select.id});
       const noteLabel=Object.assign(make('label','Note (optional)'),{htmlFor:note.id});
-      const submit=Object.assign(make('button','Save sample report'),{type:'submit',className:'primary'});
+      const reviewButton=Object.assign(make('button','Review sample report'),{type:'submit',className:'primary'});
+      const reviewPanel=make('section');reviewPanel.setAttribute('aria-label','Review sample report');reviewPanel.hidden=true;
       const status=make('p');status.setAttribute('role','status');
-      form.append(reasonLabel,select,noteLabel,note,submit,status);
+      form.append(reasonLabel,select,noteLabel,note,reviewButton);
       form.onsubmit=e=>{
         e.preventDefault();
-        if(!target.contains(form))return;
-        const live=current();
-        if(live.view!==view)return;
-        const saved=state.submit(view,live.result,route.id,select.value,note.value);
-        if(saved==='saved')go('#reports');
-        else if(saved==='duplicate')status.textContent='You already saved a report for this post.';
-        else if(saved==='full')status.textContent='This preview is full. Refresh to start again.';
-        else status.textContent='This report can’t be saved in this view.';
+        if(!target.contains(form)||form.hidden)return;
+        const live=current(),selected=live.view===view?state.postFor(view,live.result,route.id):null;
+        if(!selected||!reportReasons.includes(select.value)||note.value.trim().length>400){
+          status.textContent='This report can’t be reviewed in this view.';return;
+        }
+        const draft={reason:select.value,note:note.value.trim()};
+        const reviewTitle=Object.assign(make('h3','Review sample report'),{tabIndex:-1});
+        const reference=make('blockquote',selected.text?.slice(0,160)||'This post contains a picture.');
+        const edit=Object.assign(make('button','Edit report details'),{type:'button'});
+        const save=Object.assign(make('button','Save sample report'),{type:'button',className:'primary'});
+        status.textContent='';
+        reviewPanel.replaceChildren(reviewTitle,
+          make('p','Only this post’s reference, your reason and your note will be saved in this preview. Comments and attachments are not included. Nothing is sent or blocked.'),
+          make('h4','Selected post'),reference,
+          make('p','Reason: '+draft.reason),make('p',draft.note?'Note: '+draft.note:'No note added.'),edit,save);
+        form.hidden=true;excerpt.hidden=true;reviewPanel.hidden=false;reviewTitle.focus();
+        edit.onclick=()=>{
+          if(!target.contains(reviewPanel)||current().view!==view)return;
+          reviewPanel.hidden=true;reviewPanel.replaceChildren();excerpt.hidden=false;form.hidden=false;status.textContent='';note.focus();
+        };
+        save.onclick=()=>{
+          if(!target.contains(save)||reviewPanel.hidden)return;
+          const confirmed=current();
+          if(confirmed.view!==view)return;
+          const saved=state.submit(view,confirmed.result,route.id,draft.reason,draft.note);
+          if(saved==='saved'){save.disabled=true;go('#reports');}
+          else if(saved==='duplicate')status.textContent='You already saved a report for this post.';
+          else if(saved==='full')status.textContent='This preview is full. Refresh to start again.';
+          else status.textContent='This report can’t be saved in this view.';
+        };
       };
-      page.append(form,link('My Reports','#reports'));
+      page.append(form,reviewPanel,status,link('My Reports','#reports'));
       if(back)page.append(link(back.label,back.origin));
       else if(route.from==='home')page.append(link('Back to Home','#home'));
       else if(route.from==='group'&&post.groupId)page.append(link('Back to Group','#group='+post.groupId+'&from=groups'));
