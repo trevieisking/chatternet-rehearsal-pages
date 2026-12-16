@@ -700,12 +700,13 @@ export function mountSampleInbox(doc,close,state){
         matchNav.setAttribute('role','group');matchNav.setAttribute('aria-label','Chat search matches');
         const previousMatch=button('Previous match'),nextMatch=button('Next match'),matchPosition=make('small');
         matchPosition.setAttribute('role','status');
-        matchNav.append(previousMatch,nextMatch,matchPosition);
+        const focusMatch=button('Focus current match');focusMatch.hidden=true;
+        matchNav.append(previousMatch,nextMatch,focusMatch,matchPosition);
         const matchLabels=new WeakMap();
         let matchCards=[],matchIndex=-1,markedMatch=null;
         function markMatch(card){
           if(markedMatch){matchLabels.get(markedMatch).hidden=true;markedMatch.removeAttribute('aria-current');}
-          markedMatch=card;
+          markedMatch=card;focusMatch.hidden=!card;
           if(card){matchLabels.get(card).hidden=false;card.setAttribute('aria-current','true');}
         }
         function setMatchNavigation(cards){
@@ -725,6 +726,10 @@ export function mountSampleInbox(doc,close,state){
           if(!focusMessage(card,{focusCard:false})){markMatch(null);return;}
           matchIndex=next;matchPosition.textContent='Match '+(next+1)+' of '+count;
         }
+        focusMatch.onclick=()=>{
+          if(!dialog.open||!dialog.contains(focusMatch)||focusMatch.hidden||!markedMatch||markedMatch.hidden)return;
+          focusMessage(markedMatch);
+        };
         previousMatch.onclick=()=>stepMatch(-1,previousMatch);
         nextMatch.onclick=()=>stepMatch(1,nextMatch);
         let quoteOrigin=null;
