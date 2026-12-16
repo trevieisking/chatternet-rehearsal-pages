@@ -254,14 +254,32 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
         score.dataset.sampleQuizScore=row.id;
         card.append(score);
         const results=make('ol');
-        row.result.forEach((correct,i)=>{
-          const item=make('li');
-          item.append(make('span',row.questions[i].prompt+' · '+(correct?'Correct':'Incorrect')));
-          const explanation=row.explanations?.[i];
-          if(explanation)item.append(make('p','Explanation: '+explanation));
-          results.append(item);
-        });
-        card.append(results);
+        results.id='quiz-review-'+row.id;
+        const reviewStatus=make('p');reviewStatus.setAttribute('role','status');
+        const missed=row.result.filter(correct=>!correct).length;
+        let missedOnly=false;
+        function drawReview(){
+          results.replaceChildren();
+          row.result.forEach((correct,i)=>{
+            if(missedOnly&&correct)return;
+            const item=Object.assign(make('li'),{value:i+1});
+            item.append(make('span',row.questions[i].prompt+' · '+(correct?'Correct':'Incorrect')));
+            const explanation=row.explanations?.[i];
+            if(explanation)item.append(make('p','Explanation: '+explanation));
+            results.append(item);
+          });
+          reviewStatus.textContent=missedOnly?'Showing '+missed+(missed===1?' missed question.':' missed questions.'):'Showing all '+row.result.length+(row.result.length===1?' question.':' questions.');
+        }
+        if(missed&&missed<row.result.length){
+          const toggle=button('Show only missed answers');toggle.setAttribute('aria-controls',results.id);
+          toggle.setAttribute('aria-pressed','false');
+          toggle.onclick=()=>{
+            if(!here()||!toggle.isConnected)return;
+            missedOnly=!missedOnly;toggle.setAttribute('aria-pressed',String(missedOnly));drawReview();
+          };
+          card.append(toggle);
+        }
+        drawReview();card.append(reviewStatus,results);
       }else if(!row.closed){
         const form=make('form');
         const firstInputs=[],selectionNotes=new Map();
