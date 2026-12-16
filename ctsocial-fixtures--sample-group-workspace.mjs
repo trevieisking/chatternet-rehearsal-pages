@@ -842,11 +842,12 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
         modal.setAttribute('aria-label','Comment on group post');
         const form=make('form');form.className='profile-builder-field';
         form.append(make('p','Commenting in '+base.name+'. This is a sample comment.'));
-        if(item.text)form.append(make('blockquote',item.text.length>140?item.text.slice(0,139)+'…':item.text));
+        const excerpt=item.text?make('blockquote',item.text.length>140?item.text.slice(0,139)+'…':item.text):null;
         const input=field(form,'Write a comment','comment-'+item.id,'textarea',400);
         const feedback=make('p');feedback.setAttribute('role','status');form.append(feedback);
         const launch=action('Write comment',()=>{
           if(modal.open||!state.canComment(view,id,item.id))return;
+          if(excerpt)form.firstElementChild.after(excerpt);
           modal.showModal();launch.setAttribute('aria-expanded','true');input.focus({preventScroll:true});
         });
         launch.dataset.groupCommentPost=item.id;
@@ -867,6 +868,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
         modal.append(make('h3','Comment on group post'),form);
         modal.addEventListener('close',()=>{
           if(modal.open)return;
+          excerpt?.remove();
           launch.setAttribute('aria-expanded','false');
           if(open())launch.focus({preventScroll:true});
         });
