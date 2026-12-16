@@ -623,7 +623,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     updateSaleForm();drawPhotos();drawOptions();
   }else if(route.kind==='listing'){
     const item=state.list(view,result).find(row=>row.id===route.id&&(!route.saved||row.saved)&&(!route.mine||row.own));
-    page.append(heading(item?.name??'Listing unavailable'),tab);
+    const title=heading(item?.name??'Listing unavailable');
     if(item){
       const origin=route.mine?'&from=mine':route.saved?'&from=saved':'';
       const selected=item.options.find(option=>option.key===route.option);
@@ -631,7 +631,15 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const trading=(!item.window||item.window==='open')&&!item.sold&&(item.options.length>0||item.stock!==0);
       const optionDisplay=!item.sold&&item.window!=='ended';
       const available=Boolean(trading&&selected&&selected.available!==false&&selected.stock!==0);
-      page.append(make('p',(selected?.price??item.price)+' · '+item.category+reviewLabel(item)),make('p',item.description),make('p','Listing currency: '+item.currency+' · '+marketCurrencies[item.currency]),make('p','Sample listing. Seller contact and checkout are not available.'));
+      const listingHead=make('header');listingHead.className='market-listing-head';
+      const summary=make('div');
+      summary.append(title,make('p',(selected?.price??item.price)+' · '+item.category+reviewLabel(item)));
+      listingHead.append(summary);
+      if(!['Archived','Hidden by admin'].includes(item.review))listingHead.append(saveButton(item,(saved,button)=>{
+        button.textContent=saved?'Remove from saved':'Save listing';
+        button.setAttribute('aria-label',(saved?'Remove from saved: ':'Save listing: ')+item.name);
+      }));
+      page.append(listingHead,tab,make('p',item.description),make('p','Listing currency: '+item.currency+' · '+marketCurrencies[item.currency]),make('p','Sample listing. Seller contact and checkout are not available.'));
       if(item.saleFormat){
         const trade=make('section');trade.className='card';
         trade.append(make('h3',item.saleFormat==='auction'?'Auction':'Buy It Now'));
@@ -749,10 +757,6 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         if(!['Archived','Hidden by admin'].includes(item.review)&&!item.sold)controls.append(link('Edit listing','#listing-edit='+item.id+(route.mine?'&from=mine':'')));
         controls.append(remove);
       }
-      if(!['Archived','Hidden by admin'].includes(item.review))page.append(saveButton(item,(saved,button)=>{
-        button.textContent=saved?'Remove from saved':'Save listing';
-        button.setAttribute('aria-label',(saved?'Remove from saved: ':'Save listing: ')+item.name);
-      }));
       if(!item.own&&state.canReport(view)){
         const current=state.reportStatus(view,item.id);
         if(current&&current!=='Withdrawn')page.append(make('p','Your listing report: '+current));
@@ -775,7 +779,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       }
       const share=shareListing(doc,item);if(share)page.append(share);
       page.append(status);
-    }else page.append(make('p','This listing isn’t available in this preview.'));
+    }else page.append(title,tab,make('p','This listing isn’t available in this preview.'));
     page.append(link(route.mine?'Back to My listings':route.saved?'Back to Saved listings':'Back to Chattermarket',route.mine?'#market-mine':route.saved?'#market-saved':'#market'));
   }else{
     const design=route.shop?state.shop(view,result,route.shop):null;

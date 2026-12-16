@@ -565,3 +565,9 @@
 #community .sample-vlog-player-panel h3{margin:.15rem 0;overflow-wrap:anywhere}
 #community .sample-vlog-player-panel button{min-height:44px}
 #community .sample-vlog-player-panel [role=status]:empty{margin:0}
+
+/* Keep the current price and existing Save action beside the item title. */
+#community .market-listing-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:.35rem .65rem;margin-block:.25rem .5rem}
+#community .market-listing-head>div{flex:1 1 13rem;min-width:0}
+#community .market-listing-head :is(h2,p){margin:.12rem 0;overflow-wrap:anywhere}
+#community .market-listing-head button{min-height:44px;max-width:100%;margin:0}
