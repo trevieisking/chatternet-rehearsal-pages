@@ -225,6 +225,36 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
     onApplied(restored);
     notice.textContent='Default settings restored in this preview.';
   });
-  section.append(form,back);
+  const review=Object.assign(make('button','Review privacy settings'),{type:'button'});
+  const privacy=make('dialog');
+  const reviewTitle=Object.assign(make('h3','Privacy review'),{id:'sample-privacy-review-title',tabIndex:-1});
+  privacy.setAttribute('aria-labelledby',reviewTitle.id);
+  const overview=make('ul');overview.setAttribute('aria-label','Applied preview privacy settings');
+  const closeReview=Object.assign(make('button','Close privacy review'),{type:'button'});
+  let focusAfter=review;
+  privacy.append(reviewTitle,make('p','This shows the settings currently applied in this preview. Opening or closing it doesn’t save changes.'),overview,closeReview);
+  review.setAttribute('aria-haspopup','dialog');
+  review.onclick=()=>{
+    const values=settings.read(view);
+    if(!values||!target.contains(review)||privacy.open)return;
+    focusAfter=review;overview.replaceChildren();
+    const choices=[
+      ['Profile',sampleProfileAudienceLabel(values.profileAudience),visibility,'Controls who can open your profile. It doesn’t change who can see your posts.'],
+      ['Friends tab',values.profileFriendsAudience,friendVisibility,'Only people who can already open your profile can see this tab.'],
+      ['Existing content',values.publicationVisible?'Use each item’s audience':'Only me across my content',publications,'Applies to existing posts, blogs and other sample content, including old links. Dating stays separate.'],
+      ['New posts',sampleProfileAudienceLabel(values.postAudience),audience,'Sets the starting audience for new posts. It doesn’t change existing posts or a draft already started.'],
+    ];
+    for(const [name,value,control,hint] of choices){
+      const line=make('li');
+      const jump=Object.assign(make('button','Go to '+name.toLowerCase()+' setting'),{type:'button'});
+      jump.onclick=()=>{if(privacy.open&&target.contains(privacy)){focusAfter=control;privacy.close();}};
+      line.append(make('strong',name+': '+value),make('p',hint),jump);overview.append(line);
+    }
+    privacy.showModal();reviewTitle.focus();
+  };
+  closeReview.onclick=()=>privacy.close();
+  privacy.onclose=()=>{if(target.contains(focusAfter))focusAfter.focus();};
+  section.append(review,privacy,form,back);
+
   target.replaceChildren(section,...(safetyPanel?[safetyPanel]:[]),renderSettingsCatalog(d));
 }
