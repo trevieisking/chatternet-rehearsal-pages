@@ -57,18 +57,26 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
     items.set(id,{id,scope,kind,author:view,title,private:scope==='site'&&input.audience!=='community',afterClose:kind==='poll'&&input.pollResults==='after-close',closed:false,questions,responses:new Map()});
     return id;
   }
+  function checkedAnswers(row,values){
+    if(!Array.isArray(values)||values.length!==row.questions.length)return null;
+    const answers=row.questions.map((q,i)=>q.format==='typed'?questionnaireText(values[i],250):questionnaireSelection(values[i],q.format,q.options.length));
+    return answers.some((a,i)=>!a||(row.kind==='quiz'&&row.questions[i].format==='multiple'&&a.length!==row.questions[i].key.length))?null:answers;
+  }
+  const quizVerdict=(row,answers)=>row.questions.map((q,i)=>q.format==='typed'?q.key.includes(questionnaireKey(answers[i])):
+    q.key.length===answers[i].length&&q.key.every((index,j)=>index===answers[i][j]));
   function submit(view,scope,kind,id,values){
     const row=items.get(id);
-    if(!visible(view,scope,kind,row)||row.closed||!Array.isArray(values)||values.length!==row.questions.length||
-      (kind==='quiz'&&row.responses.has(view)))return false;
-    const answers=row.questions.map((q,i)=>q.format==='typed'?questionnaireText(values[i],250):questionnaireSelection(values[i],q.format,q.options.length));
-    if(answers.some((a,i)=>!a||(kind==='quiz'&&row.questions[i].format==='multiple'&&a.length!==row.questions[i].key.length)))return false;
-    if(kind==='quiz'){
-      const verdict=row.questions.map((q,i)=>q.format==='typed'?q.key.includes(questionnaireKey(answers[i])):
-        q.key.length===answers[i].length&&q.key.every((index,j)=>index===answers[i][j]));
-      row.responses.set(view,{verdict});
-    }else row.responses.set(view,{answers});
+    if(!visible(view,scope,kind,row)||row.closed||(kind==='quiz'&&row.responses.has(view)))return false;
+    const answers=checkedAnswers(row,values);if(!answers)return false;
+    if(kind==='quiz')row.responses.set(view,{verdict:quizVerdict(row,answers)});
+    else row.responses.set(view,{answers});
     return true;
+  }
+  function checkPractice(view,scope,id,values){
+    const row=items.get(id);
+    if(!visible(view,scope,'quiz',row)||!row.responses.get(view)?.verdict)return null;
+    const answers=checkedAnswers(row,values);
+    return answers?quizVerdict(row,answers):null;
   }
   function withdraw(view,scope,id){
     const row=items.get(id);
@@ -94,7 +102,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
         textReplies:showPollResults&&poll.format==='typed'&&row.author===view?liveResponses.map(([,r])=>r.answers[0]):null};
     });
   }
-  return {create,submit,withdraw,closePoll,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
+  return {create,submit,checkPractice,withdraw,closePoll,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
 }
 
 export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView,groupName=null}){
@@ -280,6 +288,58 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           card.append(toggle);
         }
         drawReview();card.append(reviewStatus,results);
+        const retry=button('Practise again'),practice=make('dialog');
+        retry.setAttribute('aria-haspopup','dialog');
+        practice.setAttribute('aria-label','Quiz practice');
+        practice.className='feed-post-overlay';
+        practice.onclose=()=>{practice.replaceChildren();if(here()&&retry.isConnected)retry.focus({preventScroll:true});};
+        retry.onclick=()=>{
+          if(!here()||!retry.isConnected||practice.open)return;
+          const form=make('form'),questions=[],targets=[],feedback=make('p');
+          form.className='profile-builder-field';feedback.setAttribute('role','status');feedback.tabIndex=-1;
+          form.append(make('p','Practice only. Your original score will not change.'));
+          const read=row.questions.map((q,i)=>{
+            const box=make('fieldset');box.className='questionnaire-item';
+            const instructions=q.requiredSelections?' · Pick '+q.requiredSelections:' · '+questionnaireFormats[q.format];
+            box.append(make('legend',(i+1)+'. '+q.prompt+instructions));
+            const detail=make('p');detail.hidden=true;questions.push(detail);
+            form.append(box);
+            if(q.format==='typed'){
+              const reply=labelField(box,'Practice answer to question '+(i+1),area(2,250));
+              targets.push(reply);box.append(detail);return ()=>reply.value;
+            }
+            const fields=q.options.map((answer,j)=>{
+              const field=input(q.format==='single'?'radio':'checkbox',0);field.name='retry-'+row.id+'-'+i;
+              const label=make('label');label.className='questionnaire-option';label.append(field,d.createTextNode(answer));box.append(label);
+              return [field,j];
+            });
+            targets.push(fields[0][0]);box.append(detail);
+            return ()=>fields.filter(([field])=>field.checked).map(([,j])=>j);
+          });
+          const close=button('Close practice');close.onclick=()=>practice.close();
+          form.append(feedback,button('Check practice answers','submit'),close);
+          form.oninput=()=>{feedback.textContent='';for(const detail of questions){detail.hidden=true;detail.textContent='';}};
+          form.onsubmit=e=>{
+            e.preventDefault();if(!here()||!practice.open)return;
+            const answers=read.map(get=>get());
+            const missing=answers.findIndex((a,i)=>typeof a==='string'?!a.trim():a.length!==(row.questions[i].requiredSelections??1));
+            if(missing!==-1){
+              const needed=row.questions[missing].requiredSelections;
+              feedback.textContent=needed?'Select '+needed+' answers for question '+(missing+1)+'.':'Answer question '+(missing+1)+'.';
+              targets[missing]?.focus();return;
+            }
+            const verdict=state.checkPractice(view,scope,row.id,answers);
+            if(!verdict){feedback.textContent='This quiz is not available for practice in this view.';feedback.focus();return;}
+            verdict.forEach((correct,i)=>{
+              questions[i].textContent=correct?'Practice: Correct':'Practice: Try again';
+              questions[i].hidden=false;
+            });
+            feedback.textContent='Practice checked. Your original score is unchanged.';feedback.focus();
+          };
+          practice.replaceChildren(make('h3','Quiz practice'),form);
+          practice.showModal();targets[0]?.focus({preventScroll:true});
+        };
+        card.append(retry,practice);
       }else if(!row.closed){
         const form=make('form');
         const firstInputs=[],selectionNotes=new Map();

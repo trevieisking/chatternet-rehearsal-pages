@@ -1,5 +1,5 @@
 import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=event-availability-list-20261216';
-import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=poll-choice-count-20261216';
+import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quiz-practice-retry-20261216';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture,samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs?v=group-page-inline-picture-20261216';
 import {sampleMediaArt} from './ctsocial-fixtures--sample-media-art.mjs';
