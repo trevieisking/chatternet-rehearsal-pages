@@ -4,7 +4,7 @@ import {sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.m
 // Closed, fictional directory. This never accepts shared account or Feed identities.
 const people = Object.freeze({
   'sample-meadow': Object.freeze({id:'sample-meadow', name:'Meadow Finch', initials:'MF', interest:'Community garden', about:'The fictional profile for your own preview account.'}),
-  'sample-robin-art': Object.freeze({id:'sample-robin-art', name:'Robin Vale', initials:'RV', interest:'Art Club', about:'Sketchbooks, weekend painting and bright colours.'}),
+  'sample-robin-art': Object.freeze({id:'sample-robin-art', name:'Robin Vale', initials:'RV', interest:'Art Club', about:'Sketchbooks, weekend painting and bright colours. I like finding the quiet corners of town that everyone else walks past, then coming back to paint them when the light changes. Our Art Club swaps tips on watercolours and shares unfinished work. If you fancy trying it, bring a sketchbook and join us.'}),
   'sample-robin-walk': Object.freeze({id:'sample-robin-walk', name:'Robin Vale', initials:'RV', interest:'Walking Club', about:'Woodland walks and finding new trails.'})
 });
 const samples = Object.freeze({
@@ -316,7 +316,29 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         if(custom.interests)inner.append(el('p',custom.interests));
         if(custom.town)inner.append(el('p',custom.town));
       }
-      if(custom?.bio||!custom)inner.append(el('h3','About'),el('p',custom?.bio??profile.about));
+      if(custom?.bio||!custom){
+        const text=custom?.bio??profile.about;
+        const bio=Object.assign(el('p',text),{id:'sample-profile-about'});
+        inner.append(el('h3','About'),bio);
+        const segments=typeof Intl.Segmenter==='function'
+          ?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),part=>part.segment)
+          :[...text];
+        if(segments.length>180){
+          let excerpt=segments.slice(0,180).join('');
+          const wordEnd=excerpt.lastIndexOf(' ');
+          if(wordEnd>120)excerpt=excerpt.slice(0,wordEnd);
+          const toggle=Object.assign(el('button','Read more'),{type:'button'});
+          toggle.setAttribute('aria-controls',bio.id);
+          const show=expanded=>{
+            bio.textContent=expanded?text:excerpt.trimEnd()+'…';
+            toggle.textContent=expanded?'Show less':'Read more';
+            toggle.setAttribute('aria-expanded',String(expanded));
+          };
+          show(false);
+          toggle.onclick=()=>{if(currentView()===view&&target.contains(toggle))show(toggle.getAttribute('aria-expanded')!=='true');};
+          inner.append(toggle);
+        }
+      }
       if(art?.links.length){
         const list=el('ul','','sample-profile-websites');list.setAttribute('role','list');
         for(const website of art.links){
