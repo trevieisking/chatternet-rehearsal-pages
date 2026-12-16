@@ -174,6 +174,40 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
     addQuestion();showRemove();
     if(kind==='quiz'){
       more.onclick=()=>{if(here()&&drafts.length<8){addQuestion().focus();showRemove();}};form.append(more);
+      const preview=button('Preview as learner'),dialog=make('dialog');
+      const previewName='Draft learner preview';
+      dialog.setAttribute('aria-label',previewName);
+      preview.setAttribute('aria-haspopup','dialog');
+      const endPreview=button('Close learner preview');
+      endPreview.onclick=()=>dialog.close();
+      dialog.onclose=()=>{dialog.replaceChildren();if(here()&&preview.isConnected)preview.focus();};
+      preview.onclick=()=>{
+        if(!here()||dialog.open)return;
+        const learnerQuestions=drafts.map((row)=>questionnaireQuestion({
+          prompt:row.prompt.value,format:row.format.value,options:split(row.options.value)
+        },'poll'));
+        if(learnerQuestions.some(question=>!question)){
+          say('Add question text and two to six different options for each choice question before previewing.');return;
+        }
+        const previewHeading=make('h3',previewName);
+        const draftTitle=questionnaireText(title.value,110);
+        dialog.replaceChildren(previewHeading,...(draftTitle?[make('p',draftTitle)]:[]),
+          make('p','Try the layout here. Answers are not graded or saved, and the draft is not published.'));
+        for(const [i,question] of learnerQuestions.entries()){
+          const box=make('fieldset');box.className='questionnaire-item';
+          box.append(make('legend',question.prompt));
+          if(question.format==='typed')labelField(box,'Practice answer to question '+(i+1),input('text',100));
+          else for(const answer of question.options){
+            const field=input(question.format==='single'?'radio':'checkbox',0);
+            field.name='preview-quiz-answer-'+i;
+            const label=make('label');label.className='questionnaire-option';label.append(field,d.createTextNode(answer));box.append(label);
+          }
+          dialog.append(box);
+        }
+        dialog.append(endPreview);dialog.showModal();endPreview.focus();
+      };
+      form.append(preview);create.append(dialog);
+
     }
     form.append(button('Save '+kindName,'submit'));
     form.onsubmit=e=>{
