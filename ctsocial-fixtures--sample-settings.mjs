@@ -219,13 +219,31 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
     onApplied(saved);
     notice.textContent='Applied in this preview only.';
   });
-  reset.addEventListener('click',()=>{
+  const resetDialog=make('dialog');
+  const resetTitle=Object.assign(make('h3','Restore preview defaults?'),{id:'sample-settings-reset-title'});
+  const resetWarning=Object.assign(make('p','This discards unsaved edits and sets your sample profile and the default audience for new posts to Public. It does not change individual post audiences.'),{id:'sample-settings-reset-warning'});
+  const keepSettings=Object.assign(make('button','Keep my settings'),{type:'button'});
+  const confirmReset=Object.assign(make('button','Restore preview defaults'),{type:'button'});
+  resetDialog.setAttribute('aria-labelledby',resetTitle.id);
+  resetDialog.setAttribute('aria-describedby',resetWarning.id);
+  resetDialog.append(resetTitle,resetWarning,keepSettings,confirmReset);
+  reset.setAttribute('aria-haspopup','dialog');
+  reset.onclick=()=>{
+    if(!target.contains(reset)||resetDialog.open||view!=='owner')return;
+    resetDialog.showModal();
+    keepSettings.focus();
+  };
+  keepSettings.onclick=()=>resetDialog.close();
+  resetDialog.onclose=()=>{if(target.contains(reset))reset.focus();};
+  confirmReset.onclick=()=>{
+    if(!resetDialog.open||!target.contains(confirmReset))return;
     const restored=settings.reset(view);
+    resetDialog.close();
     if(!restored)return;
     fill(restored);
     onApplied(restored);
     notice.textContent='Default settings restored in this preview.';
-  });
+  };
   const review=Object.assign(make('button','Review privacy settings'),{type:'button'});
   const privacy=make('dialog');
   const reviewTitle=Object.assign(make('h3','Privacy review'),{id:'sample-privacy-review-title',tabIndex:-1});
@@ -255,7 +273,7 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   };
   closeReview.onclick=()=>privacy.close();
   privacy.onclose=()=>{if(target.contains(focusAfter))focusAfter.focus();};
-  section.append(review,privacy,form,back);
+  section.append(review,privacy,resetDialog,form,back);
 
   target.replaceChildren(section,...(safetyPanel?[safetyPanel]:[]),renderSettingsCatalog(d));
 }
