@@ -70,9 +70,10 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const head=text=>Object.assign(make('h2',text),{tabIndex:-1});
   const link=(text,href)=>Object.assign(make('a',text),{href,className:'community-back'});
-  const h=make('section');h.className='card';
   let focus=null;
   const rows=state.list(view,result,route.mine),suffix=route.mine?'&from=mine':'';
+  const photo=route.kind==='photo'?rows.find(p=>p.id===route.id):null;
+  const h=make(photo?'dialog':'section');h.className=photo?'sample-photo-viewer':'card';
   const matches=(p,query)=>[p.title,p.alt,p.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query));
   function photoLink(label,id){
     const a=link(label,'#photo='+id+suffix);
@@ -85,14 +86,27 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
     return img;
   }
   if(route.kind==='photo'){
-    const photo=rows.find(p=>p.id===route.id);
     const fromProfile=photo&&profileBack?.authorId===photo.authorId&&!photo.groupId&&['Community','Only me'].includes(photo.scope);
-    h.append(head(photo?.title??'Photo unavailable'));
-    if(!fromProfile)h.append(sampleMediaTabs(doc,'photos'));
+    const title=head(photo?.title??'Photo unavailable');
+    const backHash=fromProfile?profileBack.profileHash:route.mine?'#media-mine':'#media';
+    const closeHash=fromProfile?backHash:feedBack??backHash;
+    const closePhoto=()=>{if(target.contains(h)&&currentView()===view)go(closeHash);};
+    if(photo){
+      title.id='sample-photo-viewer-title';
+      h.setAttribute('aria-labelledby',title.id);
+      const bar=make('div');bar.className='sample-photo-header';
+      const close=Object.assign(make('button','Close photo'),{type:'button'});
+      close.onclick=closePhoto;
+      bar.append(title,close);h.append(bar);
+      h.addEventListener('cancel',event=>{event.preventDefault();closePhoto();});
+    }else h.append(title,sampleMediaTabs(doc,'photos'));
     if(!photo)h.append(make('p','This photo isn’t available in this sample view.'));
     else{
-      h.append(make('p',authorFor(photo.authorId)+' · '+photo.scope),picture(photo));
-      if(photo.storyId)h.append(link('Read the original sample blog','#blog='+photo.storyId));
+      const stage=make('div');stage.className='sample-photo-stage';stage.append(picture(photo));
+      const details=make('details');
+      details.append(make('summary','Photo details'),make('p',authorFor(photo.authorId)+' · '+photo.scope),make('p',photo.alt));
+      if(photo.storyId)details.append(link('Read the original sample blog','#blog='+photo.storyId));
+      h.append(stage,details);
       if(!fromProfile){
         const query=String(browse.query??'').trim().toLocaleLowerCase('en-GB');
         const inSearch=Boolean(query&&lastPhoto===photo.id&&matches(photo,query));
@@ -105,9 +119,9 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
         if(buttons.childElementCount)h.append(buttons);
       }
     }
-    const backHash=fromProfile?profileBack.profileHash:route.mine?'#media-mine':'#media';
+    if(photo&&!fromProfile)h.append(sampleMediaTabs(doc,'photos'));
     h.append(link(fromProfile?'Back to profile media':'Back to Media',backHash));
-    h.addEventListener('keydown',event=>{
+    if(!photo)h.addEventListener('keydown',event=>{
       if(event.key!=='Escape'||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
       if(!target.contains(h)||currentView()!==view||doc.querySelector('dialog[open]'))return;
       event.preventDefault();
@@ -133,7 +147,10 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
           const caption=make('figcaption');
           const entry=photoLink(p.title,p.id);
           if(lastPhoto===p.id)focus=entry;
-          caption.append(entry,make('p',p.scope));figure.append(picture(p,true),caption);list.append(figure);
+          entry.setAttribute('aria-label',p.title);
+          entry.classList.add('sample-photo-thumbnail');
+          entry.prepend(picture(p,true));
+          caption.append(entry,make('p',p.scope));figure.append(caption);list.append(figure);
         }
         return filtered.length;
       }
@@ -172,5 +189,9 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
   }
   h.append(link('Back to Feed',feedBack??'#feed'));
   target.replaceChildren(h);
+  if(photo){
+    h.showModal();
+    h.querySelector('h2').focus({preventScroll:true});
+  }
   return focus;
 }
