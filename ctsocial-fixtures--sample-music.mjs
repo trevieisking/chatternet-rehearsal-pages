@@ -99,7 +99,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   allTracks.onclick=()=>selectTracks(false);
   savedTracks.onclick=()=>selectTracks(true);
-  function playTrack(item,origin){
+  function playTrack(item,origin,{automatic=false,restoreFocus=false}={}){
     if(!section.isConnected||currentView()!==view)return;
     const source=state.source(view,result,item.id);
     if(!source)return;
@@ -123,15 +123,19 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     };
     const failed=()=>{if(audio===handle)note.textContent='This audio could not play. Try a different MP3 or WAV.';};
     audio.addEventListener('error',failed);
-    note.textContent='Selected '+item.title+'.';
+    note.textContent=(automatic?'Queue advanced to ':'Selected ')+item.title+'.';
     audio.addEventListener('ended',()=>{
       if(audio!==handle||!section.isConnected||currentView()!==view)return;
       const next=queued();
+      const active=doc.activeElement;
+      const queueHadFocus=queuePanel.contains(active);
+      const playerHadFocus=player.contains(active);
       setQueue(null);
-      if(next)playTrack(next,list.querySelector('[data-sample-track="'+next.id+'"]')??origin);
+      if(next)playTrack(next,list.querySelector('[data-sample-track="'+next.id+'"]')??origin,{automatic:true,restoreFocus:queueHadFocus||playerHadFocus});
+      else if(queueHadFocus)close.focus();
     },{once:true});
     audio.play().catch(failed);
-    close.focus();
+    if(!automatic||restoreFocus)close.focus();
   }
   function showTracks(query=browse.query.trim().toLocaleLowerCase('en-GB')){
     list.replaceChildren();
