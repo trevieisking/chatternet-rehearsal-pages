@@ -126,7 +126,7 @@ export function sampleEventTimeFormatter(clock='24'){
   };
 }
 
-export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null,groupName=null}={}){
+export function renderSampleEvents(target,state,result,route,{view,clock='24',onSelect=()=>{},restoreId=null,eventFilters=null,current=()=>({view,result}),groupScope=null,groupName=null,calendarEnabled=true}={}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
@@ -231,14 +231,14 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       download.onclick=()=>{
         if(!target.contains(screen))return;
         const live=current();
-        const payload=live.view===view?state.calendar(live.view,live.result,item.id):null;
+        const payload=live.view===view&&live.calendarEnabled!==false?state.calendar(live.view,live.result,item.id):null;
         if(!payload){calendarStatus.textContent='This event is no longer available.';return;}
         const url=URL.createObjectURL(new Blob([payload],{type:'text/calendar;charset=utf-8'}));
         const anchor=Object.assign(make('a'),{href:url,download:item.id+'.ics'});
         try{screen.append(anchor);anchor.click();calendarStatus.textContent='Calendar file prepared. Import it into your calendar if you want.';}
         finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
       };
-      if(!item.cancelled)screen.append(download,calendarStatus);
+      if(!item.cancelled&&calendarEnabled)screen.append(download,calendarStatus);
 
       const status=make('p');status.setAttribute('role','status');
       const remaining=item.capacity?Math.max(0,item.capacity-item.count):null;

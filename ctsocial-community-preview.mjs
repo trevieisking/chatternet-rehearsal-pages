@@ -3,7 +3,7 @@ import {mountSampleVideoUpload} from './ctsocial-fixtures--sample-video-upload.m
 import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs';
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quiz-review-missed-20261216';
-import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=group-picture-position-20261216';
+import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=group-event-calendar-toggle-20261216';
 import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=group-policy-20261215';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-settings-return-20261216';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
@@ -21,7 +21,7 @@ import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} 
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=photo-search-viewer-20261216';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-vlogs-20261216';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=poll-vote-filters-20261216';
-import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=home-event-return-20261216';
+import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=group-event-calendar-toggle-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notification-unread-20261216';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=inbox-clear-search-20261216';

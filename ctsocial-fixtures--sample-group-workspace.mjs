@@ -1,4 +1,4 @@
-import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=event-capacity-20261216';
+import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=group-event-calendar-toggle-20261216';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=poll-results-close-20261216';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture,samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs?v=group-page-inline-picture-20261216';
@@ -110,20 +110,20 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
   const managed=(view,id)=>groups.canManage(view,id);
   const eligibleOwnerContent=(view,id)=>accessible(view,id)&&canReadAuthor(view,groups.groupOwner(id));
   const state=id=>{
-    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],pinnedPost:null,polls:[],messages:[]});
+    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},eventCalendar:true,order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],pinnedPost:null,polls:[],messages:[]});
     return records.get(id);
   };
   function settings(view,id){
     if(!accessible(view,id))return null;
-    const {pages,order,posting,design}=state(id);
+    const {pages,eventCalendar,order,posting,design}=state(id);
     const maySeeCustom=managed(view,id)||eligibleOwnerContent(view,id);
     const custom=maySeeCustom?design.custom.map(row=>({...row,links:copyGroupPageLinks(row),picture:copyGroupPagePicture(row)})):[];
     const tabOrder=design.tabOrder.filter(key=>maySeeCustom||groupCoreTabs.includes(key));
-    return {pages:{...pages},order,posting,design:{...design,theme:{...design.theme},tabOrder,custom}};
+    return {pages:{...pages},eventCalendar,order,posting,design:{...design,theme:{...design.theme},tabOrder,custom}};
   }
   function configure(view,id,input){
     if(!allows(view,'groups')||!managed(view,id)||!['newest','oldest'].includes(input?.order)||!['members','owner'].includes(input?.posting)||
-      [input?.events,input?.polls,input?.quizzes??false,input?.media??false,input?.messages??false].some(x=>typeof x!=='boolean'))return false;
+      [input?.events,input?.polls,input?.quizzes??false,input?.media??false,input?.messages??false,input?.eventCalendar??true].some(x=>typeof x!=='boolean'))return false;
     let design=state(id).design;
     if(input.design){
       const d=input.design;
@@ -147,7 +147,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
         d.tabOrder.length!==keys.length||new Set(d.tabOrder).size!==keys.length||d.tabOrder.some(key=>!keys.includes(key)))return false;
       design={layout:d.layout,menu:placement.startsWith('side')?'side':'top',placement,theme,tabColor:d.tabColor,menuColor:d.menuColor,highestCustom,tabOrder:[...d.tabOrder],custom};
     }
-    Object.assign(state(id),{design,pages:{events:input.events,polls:input.polls,quizzes:input.quizzes??false,media:input.media??false,messages:input.messages??false},order:input.order,posting:input.posting});return true;
+    Object.assign(state(id),{design,eventCalendar:input.eventCalendar??state(id).eventCalendar,pages:{events:input.events,polls:input.polls,quizzes:input.quizzes??false,media:input.media??false,messages:input.messages??false},order:input.order,posting:input.posting});return true;
   }
   function canPost(view,id){return allows(view,'posting')&&accessible(view,id)&&(state(id).posting==='members'||managed(view,id));}
   async function post(view,id,input,stillHere=()=>true){
@@ -423,6 +423,14 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       const line=make('div');line.append(input,Object.assign(make('label','Enable '+groupWorkspaceLabels[kind]),{htmlFor:input.id}));
       form.append(line);toggles[kind]=input;
     }
+    const calendarOptions=make('fieldset');
+    const eventCalendar=Object.assign(make('input'),{type:'checkbox',id:'group-event-calendar-downloads',checked:settings.eventCalendar});
+    calendarOptions.append(make('legend','Events tools'),eventCalendar,
+      Object.assign(make('label','Allow calendar downloads for group events'),{htmlFor:eventCalendar.id}),
+      make('p','Turn this off to hide calendar downloads. Members can still view events and RSVP.'));
+    form.append(calendarOptions);
+    const syncEventTools=()=>{calendarOptions.hidden=!toggles.events.checked;eventCalendar.disabled=!toggles.events.checked;};
+    syncEventTools();
     form.append(make('p','Turning a page off hides it from members, but keeps its sample content if you turn it back on.'),make('h3','Group page builder'));
     picker('Layout template','layout',groupLayouts);
     form.append(Object.assign(make('label','Menu position'),{htmlFor:placementPicker.id}),placementPicker,placementNote);
@@ -640,13 +648,13 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       }
       renderVisual();
     }
-    for(const box of Object.values(toggles))box.onchange=drawTabs;
+    for(const box of Object.values(toggles))box.onchange=()=>{syncEventTools();drawTabs();};
     drawTabs();
     const saveSettings=submit(form,'Save group page settings',()=>{
       if(pictureEditors.some(editor=>!editor.report()))return;
       if(!groupSafeTheme(draft.theme)){status.textContent=contrastHint;contrast.focus();return;}
       if(draft.custom.some(row=>!groupPageLinks(row.links))){status.textContent='Give each link or button a label and a full HTTPS address without a username or password.';return;}
-      if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,design:draft})){
+      if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,eventCalendar:eventCalendar.checked,design:draft})){
         redraw();const note=target.querySelector('[role=status]');if(note)note.textContent='Group page settings saved.';
       }else status.textContent='Give every custom page a different name. Built-in names are reserved.';
     });
@@ -813,7 +821,8 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
   }else if(tab==='events'){
     const eventRoute=route.event?{kind:'event',id:route.event}:{kind:'events'};
     renderSampleEvents(main,state.eventsFor(id),state.eventResult(view,id),eventRoute,{
-      view,groupScope:id,groupName:base.name,current:()=>{const actor=currentView();return {view:actor,result:state.eventResult(actor,id)};}
+      view,groupScope:id,groupName:base.name,calendarEnabled:settings.eventCalendar,
+      current:()=>{const actor=currentView();return {view:actor,result:state.eventResult(actor,id),calendarEnabled:state.settings(actor,id)?.eventCalendar===true};}
     });
   }else if(tab==='polls'||tab==='quizzes'){
     mountSampleQuestionnaires(main,state.questionnaires,{view,scope:id,kind:tab==='polls'?'poll':'quiz',currentView,groupName:base.name});
