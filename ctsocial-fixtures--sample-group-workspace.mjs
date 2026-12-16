@@ -133,7 +133,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
         !Array.isArray(d.custom)||d.custom.length>8||!Array.isArray(d.tabOrder))return false;
       if(d.custom.some(row=>row?.picture!=null&&!validSamplePostPicture(row.picture)))return false;
       const custom=d.custom.map(row=>({key:row?.key,label:workspaceText(row?.label,35),body:workspaceText(row?.body,1200),links:groupPageLinks(row?.links),
-        picture:row?.picture?{src:row.picture.src,alt:row.picture.alt.trim()}:null}));
+        picture:row?.picture?{src:row.picture.src,alt:row.picture.alt.trim()}:null,picturePlacement:row?.picturePlacement==='above'?'above':'below'}));
       const keys=[...groupCoreTabs,...custom.map(row=>row.key)];
       const highestCustom=d.highestCustom;
       if(!Number.isSafeInteger(highestCustom)||highestCustom<design.highestCustom||
@@ -600,6 +600,12 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
             list.querySelector('#group-title-'+key)?.closest('li')?.querySelector('[aria-label="Describe the picture for custom page '+index+'"]')?.focus();
             live.textContent='Sample garden picture added to your draft. Nothing was saved.';
           }));
+          const picturePlacement=Object.assign(make('select'),{id:'group-picture-placement-'+key});
+          picturePlacement.add(new Option('Below the text','below'));
+          picturePlacement.add(new Option('Above the text','above'));
+          picturePlacement.value=row.picturePlacement==='above'?'above':'below';
+          picturePlacement.onchange=()=>{row.picturePlacement=picturePlacement.value;};
+          photoBox.append(Object.assign(make('label','Picture position'),{htmlFor:picturePlacement.id}),picturePlacement);
           li.append(photoBox);
           const duplicate=action('Duplicate custom page '+index,()=>{
             const at=draft.custom.indexOf(row),position=draft.tabOrder.indexOf(key);
@@ -615,7 +621,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
             }
             const next='custom-'+(++draft.highestCustom);
             clearTemplateUndo();clearPageUndo();
-            draft.custom.splice(at+1,0,{key:next,label,body:row.body,links:copyGroupPageLinks(row),picture:copyGroupPagePicture(row)});
+            draft.custom.splice(at+1,0,{key:next,label,body:row.body,links:copyGroupPageLinks(row),picture:copyGroupPagePicture(row),picturePlacement:row.picturePlacement});
             draft.tabOrder.splice(position+1,0,next);
             drawTabs();list.querySelector('#group-title-'+next)?.focus();
             live.textContent=label+' added to your draft. Nothing was saved.';
@@ -645,11 +651,12 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       }else status.textContent='Give every custom page a different name. Built-in names are reserved.';
     });
   }else if(custom){
+    const picture=samplePostPictureNode(doc,custom.picture);
+    if(picture&&custom.picturePlacement==='above')main.append(picture);
     if(custom.body||(!custom.links?.length&&!custom.picture)){
       const body=make('p',custom.body||'This group page doesn’t have any text yet.');body.className='group-custom-body';main.append(body);
     }
-    const picture=samplePostPictureNode(doc,custom.picture);
-    if(picture)main.append(picture);
+    if(picture&&custom.picturePlacement!=='above')main.append(picture);
     if(custom.links?.length){
       const list=make('ul');list.className='group-custom-page-links';list.setAttribute('aria-label','Page links and buttons');
       for(const row of custom.links){
