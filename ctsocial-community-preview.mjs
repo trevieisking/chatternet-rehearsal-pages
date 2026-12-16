@@ -18,7 +18,7 @@ import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVi
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
 import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs?v=music-queue-focus-20261216';
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=profile-video-return-20261216';
-import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=profile-photo-20261216';
+import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=photo-search-viewer-20261216';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-vlogs-20261216';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=poll-vote-filters-20261216';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=event-date-range-20261216';
