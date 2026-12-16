@@ -132,7 +132,7 @@ export function makeSampleDating(queue=null){
       entry.starters.delete(id);
       if(person.actor)views.get(person.actor)?.starters.delete('sample-dating-'+view);
     };
-    if(action==='block'||action==='report'){
+    if(action==='block'){
       if((previous&&previous!=='match')||(!previous&&person.area!==entry.profile.area))return null;
       entry.choices.delete(id);entry.blocked.add(id);clearPairStarters();return action;
     }
@@ -343,7 +343,7 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
           if(currentView()!==view||!target.contains(page)||!content.contains(card))return;
           const decision=state.choose(view,result,person.id,action);
           if(!decision)return;
-          const feedback={match:'Mutual sample match. View it under Sample matches.',like:'Like saved in this preview. No mutual match yet.',pass:'Passed.',block:'Sample profile hidden for you.',report:'Sample profile hidden; no report was sent.',unmatch:'Removed from your sample matches.'};
+          const feedback={match:'Mutual sample match. View it under Sample matches.',like:'Like saved in this preview. No mutual match yet.',pass:'Passed.',block:'Sample profile hidden for you.',unmatch:'Removed from your sample matches.'};
           status.textContent=feedback[decision];draw();content.querySelector('[aria-current]')?.focus();
           const next=content.querySelector('.dating-picture');
           if(!route.matches&&next&&d.defaultView.matchMedia('(max-width: 600px)').matches){
@@ -354,10 +354,34 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
             }
           }
       }
-      for(const [action,label] of [...actions,['block','Block'],['report','Report sample profile']]){
+      for(const [action,label] of [...actions,['block','Block']]){
         const control=button(label);control.setAttribute('aria-label',label+': '+person.name);control.onclick=()=>decide(action);
         card.append(control,d.createTextNode(' '));
       }
+      const report=button('Report sample profile');
+      report.setAttribute('aria-label','Report sample profile: '+person.name);
+      report.setAttribute('aria-haspopup','dialog');
+      const rehearsal=make('dialog'),reportTitle=make('h4','Practice report: '+person.name);
+      reportTitle.id='dating-report-title-'+person.id;
+      rehearsal.setAttribute('aria-labelledby',reportTitle.id);
+      const form=make('form'),reason=make('select'),reasonLabel=make('label','Reason for practice report');
+      reason.id='dating-report-reason-'+person.id;reasonLabel.htmlFor=reason.id;reason.required=true;
+      for(const [key,label] of [['','Choose a reason'],['spam','Spam or scam'],['harassment','Harassment'],['other','Other concern']]){
+        const option=make('option',label);option.value=key;reason.append(option);
+      }
+      const cancel=button('Cancel'),finish=make('button','Finish practice report');finish.type='submit';
+      const reportHere=()=>currentView()===view&&target.contains(page)&&content.contains(card)&&state.rows(view,result,route.matches).some(row=>row.id===person.id);
+      report.onclick=()=>{if(reportHere()&&!rehearsal.open){reason.value='';rehearsal.showModal();reason.focus();}};
+      cancel.onclick=()=>rehearsal.close();
+      rehearsal.onclose=()=>{reason.value='';if(reportHere())report.focus();};
+      form.onsubmit=e=>{
+        e.preventDefault();if(!rehearsal.open||!reportHere()||!['spam','harassment','other'].includes(reason.value))return;
+        rehearsal.close();
+        status.textContent='Practice report finished. Nothing was sent or saved, and this profile was not blocked.';
+      };
+      form.append(reasonLabel,reason,finish,cancel);
+      rehearsal.append(reportTitle,make('p','Nothing is sent or saved in this preview. Reporting does not block this profile.'),form);
+      card.append(report,rehearsal);
       content.append(card);
     }
   }
