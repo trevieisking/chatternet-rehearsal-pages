@@ -53,7 +53,7 @@ export function makeSampleDating(queue=null){
   }
   function leave(view){
     const entry=views.get(view);if(!entry)return false;
-    entry.enabled=false;entry.paused=false;entry.choices.clear();entry.starters.clear();entry.profile=emptyDatingProfile();entry.published=null;
+    entry.enabled=false;entry.paused=false;entry.lastPass=null;entry.choices.clear();entry.starters.clear();entry.profile=emptyDatingProfile();entry.published=null;
     // Leaving ends the pairing for both people. Keep their separate safety blocks.
     for(const [other,state] of views)if(other!==view){
       state.choices.delete('sample-dating-'+view);
@@ -77,10 +77,11 @@ export function makeSampleDating(queue=null){
     const entry=views.get(view),next={area:input.area,age,hobbies,bio:String(input.bio??'').trim().slice(0,300),answers,portrait};
     const publicParts=p=>JSON.stringify([p.area,p.age,p.hobbies,p.bio,p.portrait]);
     if(publicParts(entry.profile)!==publicParts(next)){queue?.cancel(view,'dating',view);entry.published=null;}
+    if(next.area!==entry.profile.area)entry.lastPass=null;
     entry.profile=next;
     return true;
   }
-  function pause(view){const entry=views.get(view);if(!entry)return false;entry.enabled=false;entry.paused=true;return true;}
+  function pause(view){const entry=views.get(view);if(!entry)return false;entry.enabled=false;entry.paused=true;entry.lastPass=null;return true;}
   const sampleName=view=>view==='owner'?'Sample owner':'Sample member';
   function submitProfile(view,result){
     const p=profile(view,result);
@@ -123,6 +124,17 @@ export function makeSampleDating(queue=null){
     if(clean)drafts.set(id,clean);else drafts.delete(id);
     return true;
   }
+  function pendingPass(view,result){
+    if(!active(view,result))return null;
+    const entry=views.get(view),id=entry.lastPass;
+    if(!id||entry.choices.get(id)!=='pass'||entry.blocked.has(id))return null;
+    return people(view).find(p=>p.id===id&&p.area===entry.profile.area)??null;
+  }
+  function undoPass(view,result,id){
+    if(typeof id!=='string'||pendingPass(view,result)?.id!==id)return null;
+    const entry=views.get(view);
+    entry.lastPass=null;entry.choices.delete(id);return id;
+  }
   function choose(view,result,id,action){
     if(!active(view,result))return null;
     const entry=views.get(view),person=people(view).find(x=>x.id===id);
@@ -134,10 +146,10 @@ export function makeSampleDating(queue=null){
     };
     if(action==='block'){
       if((previous&&previous!=='match')||(!previous&&person.area!==entry.profile.area))return null;
-      entry.choices.delete(id);entry.blocked.add(id);clearPairStarters();return action;
+      entry.lastPass=null;entry.choices.delete(id);entry.blocked.add(id);clearPairStarters();return action;
     }
     if(action==='unmatch'&&previous==='match'){
-      entry.choices.set(id,'pass');
+      entry.lastPass=null;entry.choices.set(id,'pass');
       if(person.actor)views.get(person.actor)?.choices.set('sample-dating-'+view,'pass');
       clearPairStarters();
       return 'unmatch';
@@ -148,9 +160,9 @@ export function makeSampleDating(queue=null){
     const mutual=other?other.choices.get('sample-dating-'+view)==='like':person.reciprocal;
     const state=action==='like'&&mutual?'match':action;
     if(other&&state==='match')other.choices.set('sample-dating-'+view,'match');
-    entry.choices.set(id,state);return state;
+    entry.lastPass=state==='pass'?id:null;entry.choices.set(id,state);return state;
   }
-  return {eligible,enable,leave,active,rows,choose,starterState,saveStarter,profile,save,pause,hobbyGroups,suggest,submitProfile,canPublish:!!queue,submissions:(view,kind)=>queue?.list(view,kind)??[],published:view=>!!views.get(view)?.published,paused:(view,result)=>eligible(view,result)&&views.get(view)?.paused===true};
+  return {eligible,enable,leave,active,rows,choose,pendingPass:(view,result)=>pendingPass(view,result)?.id??null,undoPass,starterState,saveStarter,profile,save,pause,hobbyGroups,suggest,submitProfile,canPublish:!!queue,submissions:(view,kind)=>queue?.list(view,kind)??[],published:view=>!!views.get(view)?.published,paused:(view,result)=>eligible(view,result)&&views.get(view)?.paused===true};
 }
 export function renderSampleDating(target,state,result,route,{view,currentView}){
   const d=target.ownerDocument;
@@ -162,7 +174,7 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
   const status=make('p');status.setAttribute('role','status');
   const content=make('div');
   page.append(heading,make('p','Private rehearsal with fictional adult profiles. Dating is not open. No real contact, signup or payment.'),status,content);
-  function draw(){
+  function draw(restoredId=null){
     content.replaceChildren();
     if(!state.eligible(view,result)){
       content.append(make('p','Dating isn’t available in this sample view.'));return;
@@ -288,13 +300,27 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
     }
     if(!route.matches)content.append(make('p','Browsing '+state.profile(view,result).area+' · Change your area or optional answers under My Dating profile.'));
     const current=state.rows(view,result,route.matches);
+    const lastPass=!route.matches&&state.pendingPass(view,result);
+    if(lastPass){
+      const undo=button('Undo last pass');
+      undo.onclick=()=>{
+        if(currentView()!==view||!target.contains(page)||!content.contains(undo))return;
+        const restored=state.undoPass(view,result,lastPass);
+        if(!restored)return;
+        status.textContent='Last pass undone.';draw(restored);
+      };
+      content.append(undo);
+    }
     if(!current.length)content.append(make('p',route.matches?'No sample matches yet.':'No more sample profiles in this view.'));
-    for(const person of (route.matches?current:current.slice(0,1))){
+    const restoredCard=current.find(p=>p.id===restoredId);
+    const cards=route.matches?current:restoredCard?[restoredCard]:current.slice(0,1);
+    for(const person of cards){
       const card=make('article');card.className='card';
       const img=make('img');img.src=person.portrait;img.alt='Illustrated portrait of '+person.name;img.className='dating-picture';img.draggable=false;
       const details=make('details');details.append(make('summary','View full profile'),make('p',person.interest));
       const more=make('img');more.loading='lazy';more.src=person.extraPortrait;more.alt='Second fictional portrait of '+person.name;more.className='dating-picture';details.append(more,make('p','Hobbies: '+person.hobbies.join(', ')));
-      card.append(make('h3',person.name+' · '+person.age),make('p',person.area),img);
+      const cardHeading=Object.assign(make('h3',person.name+' · '+person.age),{tabIndex:-1});
+      card.append(cardHeading,make('p',person.area),img);
       if(person.common.length)card.append(make('p','Shared hobbies: '+person.common.join(', ')));
       card.append(details);
       if(!route.matches){
@@ -383,6 +409,7 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       rehearsal.append(reportTitle,make('p','Nothing is sent or saved in this preview. Reporting does not block this profile.'),form);
       card.append(report,rehearsal);
       content.append(card);
+      if(restoredId===person.id)cardHeading.focus();
     }
   }
   target.replaceChildren(page);draw();
