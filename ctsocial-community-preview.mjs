@@ -19,7 +19,7 @@ import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocia
 import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs?v=music-queue-focus-20261216';
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=profile-video-return-20261216';
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=profile-photo-20261216';
-import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-saved-20261216';
+import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-vlogs-20261216';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=event-capacity-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
@@ -275,7 +275,7 @@ const sampleVideos=gate(makeSampleVideos({canReadAuthor:canReadPublished}),{addL
 let lastPhoto=null,lastVideo=null,profilePhotoReturn=null,profileVideoReturn=null,profileSettingsReturn=null;
 const mediaBrowse={photos:{query:''},mine:{query:''},videos:{query:''},audio:{query:''}};
 let returnEvent=null,returnPoll=null;
-const eventFilters={query:'',scope:'all'},pollFilters={query:'',scope:'all'},blogFilters={query:'',scope:'all'};
+const eventFilters={query:'',scope:'all'},pollFilters={query:'',scope:'all'},blogFilters={query:'',scope:'all'},vlogFilters={query:'',scope:'all'};
 const rememberPoll=id=>{returnPoll=id;};
 const notices=makeSampleNotifications();
 const groupAlerts=makeSampleGroupAlerts((view,id)=>{
@@ -793,8 +793,19 @@ function refresh({moveFocus=false,fromHash=null}={}){
     feedBack,profileBack:profilePhotoReturn?.photoHash===hash?profilePhotoReturn:null,lastPhoto,browse:mediaBrowse[route.mine?'mine':'photos'],remember:id=>{lastPhoto=id;},currentView:()=>picker.value
   });
   else if(blogRoute)eventFocus=renderSampleBlogs(target,sampleBlogs,result,route,{
-    view:key,currentView:()=>picker.value,clock:prefs?.clock??'24',go:hash=>{location.hash=hash;},browse:blogFilters,
-    returnId:blogRoute.kind==='blogs'&&fromHash?sampleBlogsRoute(fromHash)?.id:null,
+    view:key,currentView:()=>picker.value,clock:prefs?.clock??'24',go:hash=>{location.hash=hash;},browse:blogRoute.vlogs?vlogFilters:blogFilters,
+    returnId:blogRoute.kind==='blogs'&&fromHash&&Boolean(sampleBlogsRoute(fromHash)?.vlogs)===Boolean(blogRoute.vlogs)?sampleBlogsRoute(fromHash)?.id:null,
+    clipFor:(article,wantSource=false)=>{
+      if(picker.value!==key)return null;
+      const pairs={'sample-blog-garden':'sample-video-garden','sample-blog-lanterns':'sample-video-night'};
+      const id=Object.hasOwn(pairs,article.id)?pairs[article.id]:null;
+      if(!id)return null;
+      const current=wantSource?sampleActions.snapshot(key):result;
+      const readable=wantSource?sampleBlogs.get(key,current,article.id):article;
+      if(!readable)return null;
+      const clip=sampleVideos.list(key,current).find(row=>row.id===id&&!row.local&&row.authorId===readable.authorId&&row.groupId===readable.groupId);
+      return clip?(wantSource?sampleVideos.resolve(key,current,id):clip):null;
+    },
     shareBlog:(doc,article)=>samplePublicationShare(doc,'blog',article.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&article.authorId==='sample-meadow'&&article.audience==='Public'&&!article.groupId),
     authorFor:id=>{
       const profile=sampleProfile('owner',id);
@@ -1061,7 +1072,7 @@ picker.addEventListener('change',()=>{
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';feedQueries.friends='';feedComments.all=true;feedComments.joined=true;feedComments.friends=true;featuredSort='likes';expandedFeedPosts.clear();
-  returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';lastPhoto=null;lastVideo=null;profilePhotoReturn=null;profileVideoReturn=null;
+  returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';vlogFilters.query='';lastPhoto=null;lastVideo=null;profilePhotoReturn=null;profileVideoReturn=null;
   for(const profile of Object.values(mediaBrowse))profile.query='';
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
     location.hash='#moderation';
