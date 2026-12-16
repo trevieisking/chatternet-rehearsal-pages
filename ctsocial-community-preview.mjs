@@ -532,43 +532,62 @@ function sampleAuthorControls(post,comment=null){
   const box=document.createElement('details');
   const summary=document.createElement('summary');summary.textContent=comment?'Manage comment':'Manage post';box.append(summary);
   const edit=button('Edit '+label),remove=button('Remove '+label);
-  const panel=document.createElement('div');box.append(edit,remove,panel);
-  const here=()=>picker.value==='owner'&&target.contains(box);
+  box.append(edit,remove);
+  const origin=location.hash;
+  const here=()=>picker.value==='owner'&&location.hash===origin&&target.contains(box);
+  for(const control of [edit,remove])control.setAttribute('aria-haspopup','dialog');
+  const start=(labelText,opener)=>{
+    const modal=document.createElement('dialog');
+    modal.className='feed-post-overlay';
+    modal.setAttribute('aria-label',labelText);
+    const title=document.createElement('h3');title.textContent=labelText;
+    modal.append(title);box.append(modal);
+    modal.addEventListener('close',()=>{
+      modal.remove();
+      if(here()&&!box.querySelector('dialog[open]'))opener.focus({preventScroll:true});
+    },{once:true});
+    return modal;
+  };
   edit.onclick=()=>{
-    if(!here())return;
-    const form=document.createElement('form'),input=document.createElement('textarea');
-    input.rows=3;input.maxLength=comment?500:1000;input.value=(comment??post).text;
+    if(!here()||box.querySelector('dialog[open]')||!adminControls.allowed('owner','posting'))return;
+    const modal=start('Edit '+label,edit),form=document.createElement('form'),input=document.createElement('textarea');
+    form.className='composer';input.rows=4;input.maxLength=comment?500:1000;input.value=(comment??post).text;
     input.setAttribute('aria-label','Edit sample '+label+' text');
-    const save=button('Save '+label+' edit',{type:'submit'}),cancel=button('Cancel edit');
-    cancel.onclick=()=>{panel.replaceChildren();edit.focus();};
-    form.append(input,save,cancel);panel.replaceChildren(form);input.focus();
+    const save=button('Save '+label+' edit',{type:'submit',className:'primary'}),cancel=button('Cancel edit');
+    const notice=document.createElement('p');notice.setAttribute('role','status');
+    cancel.onclick=()=>modal.close();
+    form.append(input,notice,save,cancel);modal.append(form);
     form.onsubmit=e=>{
-      e.preventDefault();if(!here()||!panel.contains(form))return;
+      e.preventDefault();if(!here()||!modal.open||!adminControls.allowed('owner','posting'))return;
       const did=comment?sampleActions.editReply('owner',id,comment.id,input.value):sampleActions.editPost('owner',id,input.value);
-      if(!did){actionMessage.textContent='Enter valid text or keep an existing photo.';return;}
+      if(!did){notice.textContent='Enter valid text or keep an existing photo.';input.focus();return;}
+      modal.close();
       finishAction('Sample '+label+' edited. Its audience stayed the same.',id);
     };
+    modal.showModal();input.focus();
   };
   remove.onclick=()=>{
-    if(!here())return;
+    if(!here()||box.querySelector('dialog[open]'))return;
+    const modal=start('Remove '+label,remove);
     const prompt=Object.assign(document.createElement('p'),{textContent:'Remove this sample '+label+'? You can undo it immediately.'});
     const confirm=button('Confirm '+label+' removal'),cancel=button('Keep '+label);
-    cancel.onclick=()=>{panel.replaceChildren();remove.focus();};
-    panel.replaceChildren(prompt,confirm,cancel);confirm.focus();
+    cancel.onclick=()=>modal.close();
+    modal.append(prompt,confirm,cancel);modal.showModal();cancel.focus();
     confirm.onclick=()=>{
-      if(!here()||!panel.contains(confirm))return;
+      if(!here()||!modal.open)return;
       const removed=comment?sampleActions.removeReply('owner',id,comment.id):sampleActions.removePost('owner',id);
       if(!removed)return;
+      modal.close();
       finishAction('Sample '+label+' removed.',comment?id:null);
       const undo=button('Undo '+label+' removal');
       feedUndo.replaceChildren(undo);
+      undo.focus({preventScroll:true});
       undo.onclick=()=>{
         if(!feedUndo.contains(undo)||picker.value!=='owner')return;
         const restored=comment?sampleActions.restoreReply('owner',id,comment.id):sampleActions.restorePost('owner',id);
         feedUndo.replaceChildren();
         if(restored)finishAction('Sample '+label+' restored with its original audience.',id);
       };
-      undo.focus();
     };
   };
   return box;
