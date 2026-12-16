@@ -204,11 +204,14 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     const row=groupEngagement(view,id,postId);if(!row)return false;
     if(!row.likes.delete(view))row.likes.add(view);return true;
   }
+  function canComment(view,id,postId){
+    return allows(view,'posting')&&readPosts(view,id,false).some(row=>row.id===postId)
+      &&(state(id).interactions.get(postId)?.comments.length??0)<50;
+  }
   function comment(view,id,postId,value){
-    if(!allows(view,'posting'))return false;
-    const text=workspaceText(value,400);if(!text)return false;
-    const row=groupEngagement(view,id,postId);if(!row||row.comments.length>=50)return false;
-    row.comments.push({author:view,text});return true;
+    const text=workspaceText(value,400);
+    if(!text||!canComment(view,id,postId))return false;
+    groupEngagement(view,id,postId).comments.push({author:view,text});return true;
   }
   function share(view,id,postId){
     const post=readPosts(view,id,false).find(row=>row.id===postId);
@@ -295,7 +298,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     }else collapsedStarts.get(view)?.delete(id);
     return true;
   }
-  return {questionnaires,accessible,managed,settings,configure,startHere,startCollapsed,setStartCollapsed,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
+  return {questionnaires,accessible,managed,settings,configure,startHere,startCollapsed,setStartCollapsed,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,canComment,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
     members:(view,id)=>accessible(view,id)?groups.groupRoster(view,id):[]};
 }
 export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overview=null){
@@ -833,10 +836,44 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       const comments=make('details');comments.open=Boolean(item.comments.length);
       comments.append(make('summary','Comments · '+item.comments.length));
       for(const comment of item.comments)comments.append(make('p',(groupActorNames[comment.author]??'Sample member')+': '+comment.text));
-      const form=make('form');form.className='profile-builder-field';
-      const input=field(form,'Write a comment','comment-'+item.id,'textarea',400);
-      submit(form,'Post comment',()=>{if(state.comment(view,id,item.id,input.value))redraw();else status.textContent='Write a comment first, up to 400 characters.';});
-      comments.append(form);actions.append(like);
+      actions.append(like);
+      if(state.canComment(view,id,item.id)){
+        const modal=make('dialog');modal.className='feed-post-overlay';
+        modal.setAttribute('aria-label','Comment on group post');
+        const form=make('form');form.className='profile-builder-field';
+        form.append(make('p','Commenting in '+base.name+'. This is a sample comment.'));
+        const excerpt=item.text?make('blockquote',item.text.length>140?item.text.slice(0,139)+'…':item.text):null;
+        const input=field(form,'Write a comment','comment-'+item.id,'textarea',400);
+        const feedback=make('p');feedback.setAttribute('role','status');form.append(feedback);
+        const launch=action('Write comment',()=>{
+          if(modal.open||!state.canComment(view,id,item.id))return;
+          if(excerpt)form.firstElementChild.after(excerpt);
+          modal.showModal();launch.setAttribute('aria-expanded','true');input.focus({preventScroll:true});
+        });
+        launch.dataset.groupCommentPost=item.id;
+        launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-expanded','false');
+        submit(form,'Post comment',()=>{
+          if(!modal.open)return;
+          if(!state.comment(view,id,item.id,input.value)){
+            feedback.textContent=input.value.trim()?'Comment unavailable in this sample view.':'Write a comment first, up to 400 characters.';
+            input.focus({preventScroll:true});return;
+          }
+          redraw();
+          const notice=target.querySelector('.group-builder-page > [role=status]');
+          if(notice)notice.textContent='Sample comment added in '+base.name+'.';
+          const next=[...target.querySelectorAll('[data-group-comment-post]')].find(b=>b.dataset.groupCommentPost===item.id);
+          (next??target.querySelector('h2'))?.focus({preventScroll:true});
+        });
+        form.append(action('Close draft',()=>modal.close()));
+        modal.append(make('h3','Comment on group post'),form);
+        modal.addEventListener('close',()=>{
+          if(modal.open)return;
+          excerpt?.remove();
+          launch.setAttribute('aria-expanded','false');
+          if(open())launch.focus({preventScroll:true});
+        });
+        actions.append(launch,modal);
+      }
       const href=state.share(view,id,item.id);
       if(href){
         const share=make('div');share.hidden=true;
