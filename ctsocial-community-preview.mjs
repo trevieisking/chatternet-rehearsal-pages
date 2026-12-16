@@ -3,7 +3,7 @@ import {mountSampleVideoUpload} from './ctsocial-fixtures--sample-video-upload.m
 import {makeSampleSavedPosts} from './ctsocial-fixtures--sample-saved-posts.mjs';
 import {makeSampleAdminControls,gateSampleMutations,renderSampleAdminControls} from './ctsocial-fixtures--sample-admin-controls.mjs';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quiz-progress-20261216';
-import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=group-page-restore-20261216';
+import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=feed-chronology-20261216';
 import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=group-policy-20261215';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-20261215';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs';
@@ -582,6 +582,17 @@ function refresh({moveFocus=false,fromHash=null}={}){
   const route=hash==='#saved'?{kind:'saved'}:groupWorkspaceRoute?{kind:'group-workspace',id:groupWorkspaceRoute.id}:groupEditor?{kind:'group-editor',id:groupEditor.id}:sharedPost?{kind:'shared-post',id:sharedPost.id}:inWelcome?{kind:'welcome'}:inModeration?{kind:'moderation'}:reportsRoute?{kind:'reports'}:marketRoute?{kind:'market'}:datingRoute?{kind:'dating'}:inMusic?{kind:'music'}:inSettings?{kind:'settings'}:person??eventRoute??pollRoute??blogRoute??mediaRoute??videoRoute??(feedTag?{kind:'feed'}:groupRoute(hash));
   let result=sampleActions.snapshot(key);
   if(route.kind==='home'||route.kind==='feed')result=currentSampleFeed(key);
+  if((route.kind==='home'||(route.kind==='feed'&&route.scope!=='featured'))&&result.state==='ready'){
+    const order=post=>{
+      const instant=Date.parse(post.samplePostedAt??'');
+      return Number.isFinite(instant)?instant:Number.NEGATIVE_INFINITY;
+    };
+    result={...result,posts:[...result.posts].sort((a,b)=>{
+      const earlier=order(a),later=order(b);
+      return earlier===later?0:later>earlier?1:-1;
+    })};
+  }
+
   const bookmarks=['saved','feed'].includes(route.kind)&&savedPosts.allowed(key)?savedPosts.visible(key):[];
   if(route.kind==='saved')result=savedPosts.allowed(key)?{...currentSampleFeed(key),posts:bookmarks}:{state:'unavailable'};
   const bookmarkedIds=new Set(bookmarks.map(post=>post.id));
