@@ -578,13 +578,22 @@ export function mountSampleInbox(doc,close,state){
         const searchWrap=make('div');searchWrap.className='sample-inbox-search';
         const search=Object.assign(make('input'),{type:'search',id:'sample-inbox-search',maxLength:100,value:query,placeholder:'Name or chat label'});
         const label=Object.assign(make('label','Find a conversation'),{htmlFor:search.id});
-        searchWrap.append(label,search);
+        const clear=button('Clear conversation search');
+        clear.hidden=!query;
+        searchWrap.append(label,search,clear);
         body.append(searchWrap,searchStatus);
         search.addEventListener('input',()=>{
           if(!dialog.open||!dialog.contains(search))return;
           query=search.value;
+          clear.hidden=!query;
           fillResults(false);
         });
+        clear.onclick=()=>{
+          if(!dialog.open||!dialog.contains(clear)||!query)return;
+          search.value='';query='';clear.hidden=true;
+          fillResults(false);search.focus();
+          searchStatus.textContent='Conversation search cleared.';
+        };
       }
       body.append(results);
       function fillResults(restoreFocus){
