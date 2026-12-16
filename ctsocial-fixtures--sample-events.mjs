@@ -120,9 +120,14 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href,className:'community-back'});
   const heading=(label)=>Object.assign(make('h2',label),{tabIndex:-1});
-  const dateFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:clock==='12'?'h12':'h23'});
-  function dateLine(event){
-    return Object.assign(make('time',dateFormat.format(new Date(event.start))+' UTC'),{dateTime:event.start});
+  const dateOptions={weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:clock==='12'?'h12':'h23'};
+  const localFormat=new Intl.DateTimeFormat('en-GB',{...dateOptions,timeZoneName:'longOffset'});
+  const utcFormat=new Intl.DateTimeFormat('en-GB',{...dateOptions,timeZone:'UTC'});
+  function dateLine(event,utc=false){
+    const instant=new Date(event.start);
+    const label=utc?utcFormat.format(instant)+' UTC':localFormat.formatToParts(instant).map(({type,value})=>
+      type==='timeZoneName'?(value==='GMT'?'UTC+00:00':value.replace(/^GMT/,'UTC')):value).join('');
+    return Object.assign(make('time',label),{dateTime:event.start});
   }
   const screen=make('section');screen.className='card';
   const eventsHome=groupScope?'#group-section='+groupScope+'&events':'#events';
@@ -182,7 +187,9 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
     else{
       const when=make('p');when.append(dateLine(item));
       if(item.end)when.append(doc.createTextNode(' to '),dateLine({start:item.end}));
-      screen.append(when);
+      const utcWhen=make('p','UTC reference: ');utcWhen.append(dateLine(item,true));
+      if(item.end)utcWhen.append(doc.createTextNode(' to '),dateLine({start:item.end},true));
+      screen.append(when,utcWhen);
       if(item.location)screen.append(make('p',item.location));
       if(item.description)screen.append(make('p',item.description));
       if(item.hosted){
@@ -256,7 +263,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
     return null;
   }
   if(!groupScope)screen.append(heading('Events'));
-  screen.append(make('p',groupScope?'Events for this group. All times are shown in UTC.':'Browse sample community and group events. All times are shown in UTC.'));
+  screen.append(make('p',groupScope?'Events for this group. Times are shown in your local time.':'Browse sample community and group events. Times are shown in your local time.'));
   let focus=null;
   const rows=state.list(result,view);
   if(state.canHost(view,result))screen.append(editor());
@@ -300,7 +307,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
     const list=make('ul');
     for(const item of own){
       const line=make('li'),entry=link(item.title,entryHref(item.id));
-      entry.addEventListener('click',()=>onSelect(item.id));line.append(entry,doc.createTextNode(item.cancelled?' · Cancelled':''));list.append(line);
+      entry.addEventListener('click',()=>onSelect(item.id));line.append(entry,doc.createTextNode(' · '),dateLine(item),doc.createTextNode(item.cancelled?' · Cancelled':''));list.append(line);
     }
     mine.append(list);screen.append(mine);
   }
