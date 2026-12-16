@@ -28,7 +28,10 @@ export function sampleInboxRoute(hash){
 const maxDraftAudio=10*1024*1024;
 const editWindowMs=15*60*1000;
 const maxReplyText=10_000;
-const gardenVideoDraft=Object.freeze({id:'sample-video-garden',name:'Community garden sample video'});
+const sampleAttachmentDrafts=Object.freeze({
+  video:Object.freeze({kind:'video',id:'sample-video-garden',name:'Community garden sample video'}),
+  document:Object.freeze({kind:'document',id:'sample-art-agenda',name:'Sample Art Club agenda.txt'})
+});
 const gardenPhoto=Object.freeze({src:sampleMediaArt['sample-photo-garden'],alt:'Fictional garden picture with purple flowers.'});
 async function checkedDraftAudio(file){
   if(!(file instanceof Blob)||file.size<12||file.size>maxDraftAudio)return null;
@@ -89,7 +92,7 @@ function inboxOrder(a,b){
 
 export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
   const unread={owner:new Set(inboxScope.owner),member:new Set(inboxScope.member)};
-  const replies=new Map(),drafts=new Map(),audioDrafts=new Map(),photoDrafts=new Map(),videoDrafts=new Set(),replyTargets=new Map(),reactions=new Map(),recordings=new Map();
+  const replies=new Map(),drafts=new Map(),audioDrafts=new Map(),photoDrafts=new Map(),attachmentDrafts=new Map(),replyTargets=new Map(),reactions=new Map(),recordings=new Map();
   const pinned={owner:new Set(),member:new Set()};
   const starred={owner:new Set(),member:new Set()};
   const archived={owner:new Set(),member:new Set()};let messageSeq=0;
@@ -101,7 +104,15 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
     const elapsed=now()-Date.parse(message?.sentAt);
     return message&&!message.photo&&!message.voiceId&&elapsed>=0&&elapsed<=editWindowMs?message:null;
   }
-  const hasDraft=(view,id)=>view==='owner'&&authorized(view,id)&&(Boolean(drafts.get(id)?.trim())||audioDrafts.has(id)||photoDrafts.has(id)||videoDrafts.has(id));
+  const hasDraft=(view,id)=>view==='owner'&&authorized(view,id)&&(Boolean(drafts.get(id)?.trim())||audioDrafts.has(id)||photoDrafts.has(id)||attachmentDrafts.has(id));
+  function setSampleDraftAttachment(view,id,kind){
+    if(view!=='owner'||!authorized(view,id)||!Object.hasOwn(sampleAttachmentDrafts,kind)||
+      attachmentDrafts.has(id)||audioDrafts.has(id)||photoDrafts.has(id))return false;
+    attachmentDrafts.set(id,sampleAttachmentDrafts[kind]);return true;
+  }
+  function removeDraftAttachment(view,id,kind){
+    return view==='owner'&&authorized(view,id)&&attachmentDrafts.get(id)?.kind===kind&&attachmentDrafts.delete(id);
+  }
   function thread(view,id){
     if(!authorized(view,id))return null;
     const {peerId,...row}=inboxThreads[id],copy={...row,id,muted:safety?.isMuted(view,counterpartId(view,id))??false,unread:unread[view].has(id),archived:archived[view].has(id),
@@ -189,7 +200,7 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       return thread(view,id)?.messages.some(message=>message.id===messageId&&message.photo===true)?{...gardenPhoto}:null;
     },
     addSamplePhoto(view,id){
-      if(view!=='owner'||!authorized(view,id)||videoDrafts.has(id)||(replies.get(id)?.length??0)>=30)return false;
+      if(view!=='owner'||!authorized(view,id)||attachmentDrafts.has(id)||(replies.get(id)?.length??0)>=30)return false;
       const seq=++messageSeq;
       replies.set(id,[...(replies.get(id)??[]),{id:'sample-reply-'+seq,from:'Meadow Finch',text:'',photo:true,seq,sentAt:new Date(now()).toISOString()}]);
       if(authorized('member',id))unread.member.add(id);
@@ -201,7 +212,7 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       return item?{...item}:null;
     },
     async setDraftPhoto(view,id,file,stillHere,decode){
-      const current=()=>view==='owner'&&authorized(view,id)&&!videoDrafts.has(id)&&typeof stillHere==='function'&&stillHere();
+      const current=()=>view==='owner'&&authorized(view,id)&&!attachmentDrafts.has(id)&&typeof stillHere==='function'&&stillHere();
       if(!current()||!(file instanceof Blob)||typeof decode!=='function')return false;
       const image=await readBlogImage(file);
       if(!image||!current()||!await decode(image.src)||!current())return false;
@@ -209,14 +220,17 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       return true;
     },
     removeDraftPhoto(view,id){return view==='owner'&&authorized(view,id)&&photoDrafts.delete(id);},
+    draftAttachment(view,id){
+      return view==='owner'&&authorized(view,id)?attachmentDrafts.get(id)??null:null;
+    },
     draftVideo(view,id){
-      return view==='owner'&&authorized(view,id)&&videoDrafts.has(id)?gardenVideoDraft:null;
+      const item=view==='owner'&&authorized(view,id)&&attachmentDrafts.get(id);
+      return item?.kind==='video'?item:null;
     },
-    setSampleDraftVideo(view,id){
-      if(view!=='owner'||!authorized(view,id)||videoDrafts.has(id)||audioDrafts.has(id)||photoDrafts.has(id))return false;
-      videoDrafts.add(id);return true;
-    },
-    removeDraftVideo(view,id){return view==='owner'&&authorized(view,id)&&videoDrafts.delete(id);},
+    setSampleDraftAttachment,
+    removeDraftAttachment,
+    setSampleDraftVideo(view,id){return setSampleDraftAttachment(view,id,'video');},
+    removeDraftVideo(view,id){return removeDraftAttachment(view,id,'video');},
     draftAudio(view,id){
       if(view!=='owner'||!authorized(view,id))return null;
       const item=audioDrafts.get(id);
@@ -226,22 +240,22 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       return view==='owner'&&authorized(view,id)?audioDrafts.get(id)?.blob??null:null;
     },
     async setDraftAudio(view,id,file,stillHere){
-      if(view!=='owner'||!authorized(view,id)||videoDrafts.has(id)||audioDrafts.get(id)?.recorded)return false;
+      if(view!=='owner'||!authorized(view,id)||attachmentDrafts.has(id)||audioDrafts.get(id)?.recorded)return false;
       const mime=await checkedDraftAudio(file);
-      if(!mime||!stillHere()||!authorized(view,id)||videoDrafts.has(id)||audioDrafts.get(id)?.recorded)return false;
+      if(!mime||!stillHere()||!authorized(view,id)||attachmentDrafts.has(id)||audioDrafts.get(id)?.recorded)return false;
       const name=typeof file.name==='string'?file.name.slice(0,120):'Audio draft';
       audioDrafts.set(id,{name,blob:file.slice(0,file.size,mime)});
       return true;
     },
     setRecordedDraftAudio(view,id,blob){
-      if(view!=='owner'||!authorized(view,id)||audioDrafts.has(id)||videoDrafts.has(id)||
+      if(view!=='owner'||!authorized(view,id)||audioDrafts.has(id)||attachmentDrafts.has(id)||
          !(blob instanceof Blob)||!blob.size||blob.size>maxDraftAudio||
          !/^(?:audio\/(?:webm|ogg|mp4|wav)|video\/(?:webm|mp4))(?:;|$)/i.test(blob.type))return false;
       audioDrafts.set(id,{name:'Recorded voice note',blob,recorded:true});
       return true;
     },
     addSampleVoiceNote(view,id){
-      if(view!=='owner'||!authorized(view,id)||photoDrafts.has(id)||videoDrafts.has(id)||(replies.get(id)?.length??0)>=30)return false;
+      if(view!=='owner'||!authorized(view,id)||photoDrafts.has(id)||attachmentDrafts.has(id)||(replies.get(id)?.length??0)>=30)return false;
       const item=audioDrafts.get(id);
       if(!item?.recorded||[...recordings.values()].reduce((n,row)=>n+row.blob.size,0)+item.blob.size>maxDraftAudio)return false;
       const replyTo=replyTargets.get(id);
@@ -253,7 +267,7 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       return true;
     },
     clearPrivateRecordings(){
-      recordings.clear();videoDrafts.clear();
+      recordings.clear();attachmentDrafts.clear();
       for(const [id,item] of audioDrafts)if(item.recorded)audioDrafts.delete(id);
       for(const [id,rows] of replies){
         const removed=rows.filter(row=>row.localVoice);
@@ -327,7 +341,7 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
     },
     reply(view,id,value){
       const text=typeof value==='string'?value.trim():'';
-      if(view!=='owner'||!authorized(view,id)||audioDrafts.has(id)||photoDrafts.has(id)||videoDrafts.has(id)||!text||value.length>maxReplyText||(replies.get(id)?.length??0)>=30)return false;
+      if(view!=='owner'||!authorized(view,id)||audioDrafts.has(id)||photoDrafts.has(id)||attachmentDrafts.has(id)||!text||value.length>maxReplyText||(replies.get(id)?.length??0)>=30)return false;
       const replyTo=replyTargets.get(id);
       if(replyTo&&!thread(view,id)?.messages.some(message=>message.id===replyTo))return false;
       const seq=++messageSeq;
@@ -1162,29 +1176,31 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             finally{if(stillHere()){readingPhoto=false;photoInput.value='';showPhoto();}}
           };
           const attachments=make('details');
-          const videoDraftCard=make('div');videoDraftCard.className='sample-chat-bubble';videoDraftCard.dataset.side='outgoing';videoDraftCard.hidden=true;
-          const addVideoSample=button('Use sample garden video');
-          const currentVideo=()=>state.draftVideo(view,selected.id);
-          function showVideo(){
-            const item=currentVideo();
-            videoDraftCard.replaceChildren();
-            videoDraftCard.hidden=!item;
+          const sampleDraftCard=make('div');sampleDraftCard.className='sample-chat-bubble';sampleDraftCard.dataset.side='outgoing';sampleDraftCard.hidden=true;
+          const addVideoSample=button('Use sample garden video'),addDocumentSample=button('Use sample agenda document');
+          const currentAttachment=()=>state.draftAttachment(view,selected.id);
+          function showSampleAttachment(){
+            const item=currentAttachment();
+            sampleDraftCard.replaceChildren();
+            sampleDraftCard.hidden=!item;
             if(item){
-              const remove=button('Remove draft video');
+              const remove=button('Remove draft '+item.kind);
               remove.onclick=()=>{
-                if(!dialog.open||!dialog.contains(remove)||!state.removeDraftVideo(view,selected.id))return;
-                showVideo();status.textContent='Video removed. Your text draft is unchanged.';box.focus();
+                if(!dialog.open||!dialog.contains(remove)||!state.removeDraftAttachment(view,selected.id,item.kind))return;
+                showSampleAttachment();status.textContent=(item.kind==='video'?'Video':'Document')+' removed. Your text draft is unchanged.';box.focus();
               };
-              videoDraftCard.append(make('strong',item.name),make('p','Draft only. Remove the video to add a text-only sample reply.'),remove);
+              sampleDraftCard.append(make('strong',item.name),make('p','Draft only. Remove the '+item.kind+' to add a text-only sample reply.'),remove);
             }
             syncControls(state.draftAudio(view,selected.id));
           }
-          addVideoSample.onclick=()=>{
-            if(!quickComposer||!canAttachPhoto||!dialog.open||!dialog.contains(addVideoSample)||phase!=='idle'||checking||readingPhoto||
-              !state.setSampleDraftVideo(view,selected.id))return;
-            attachments.open=false;showVideo();status.textContent='Sample video added to this draft only. Nothing was uploaded or sent.';
-            videoDraftCard.querySelector('button')?.focus();
-          };
+          function addSampleAttachment(control,kind){
+            if(!quickComposer||!canAttachPhoto||!dialog.open||!dialog.contains(control)||phase!=='idle'||checking||readingPhoto||
+              !state.setSampleDraftAttachment(view,selected.id,kind))return;
+            attachments.open=false;showSampleAttachment();status.textContent='Sample '+kind+' added to this draft only. Nothing was uploaded or sent.';
+            sampleDraftCard.querySelector('button')?.focus();
+          }
+          addVideoSample.onclick=()=>addSampleAttachment(addVideoSample,'video');
+          addDocumentSample.onclick=()=>addSampleAttachment(addDocumentSample,'document');
           const attachmentToggle=make('summary','+');
           attachmentToggle.setAttribute('aria-label','Add attachment');
           attachments.className='sample-inbox-attachments';
@@ -1196,14 +1212,14 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
               box.required=!canSendVoice;
               submit.setAttribute('aria-label',canSendVoice?'Send sample voice note':'Add sample reply');
             }
-            const video=Boolean(currentVideo());
-            submit.disabled=checking||busy||!!item&&!canSendVoice||readingPhoto||!!currentPhoto()||video;
-            record.disabled=checking||busy||!!item||video;
-            addVideoSample.disabled=checking||busy||!!item||readingPhoto||!!currentPhoto()||video;
-            photoInput.disabled=!canAttachPhoto||video;addSamplePhoto.disabled=video;
+            const staged=Boolean(currentAttachment());
+            submit.disabled=checking||busy||!!item&&!canSendVoice||readingPhoto||!!currentPhoto()||staged;
+            record.disabled=checking||busy||!!item||staged;
+            addVideoSample.disabled=addDocumentSample.disabled=checking||busy||!!item||readingPhoto||!!currentPhoto()||staged;
+            photoInput.disabled=!canAttachPhoto||staged;addSamplePhoto.disabled=staged;
             stopRecord.hidden=phase!=='recording';
             discard.hidden=!busy;
-            file.disabled=trySample.disabled=busy||Boolean(canSendVoice)||video;
+            file.disabled=trySample.disabled=busy||Boolean(canSendVoice)||staged;
           }
           const localRecorder=makeSampleInboxRecorder({
             media:doc.defaultView?.navigator.mediaDevices,Recorder:doc.defaultView?.MediaRecorder,
@@ -1222,7 +1238,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           });
           activeRecorder=localRecorder;
           record.onclick=()=>{
-            if(!dialog.open||!dialog.contains(form)||checking||currentVideo()||state.draftAudio(view,selected.id))return;
+            if(!dialog.open||!dialog.contains(form)||checking||currentAttachment()||state.draftAudio(view,selected.id))return;
             stopPlayback();localRecorder.start();
           };
           stopRecord.onclick=()=>localRecorder.stop();
@@ -1277,7 +1293,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           if(quickComposer){
             const attachmentPanel=make('div');attachmentPanel.className='sample-inbox-attachment-options';
             if(showPhotoControls)attachmentPanel.append(photoDetails);
-            if(canAttachPhoto)attachmentPanel.append(addVideoSample,make('p','One built-in video for this draft. Files and video uploads are off.'));
+            if(canAttachPhoto)attachmentPanel.append(addVideoSample,addDocumentSample,make('p','Try one built-in attachment at a time. Uploads are off.'));
             else if(!showPhotoControls)attachmentPanel.append(make('p','Attachments are not available in this view.'));
             attachments.append(attachmentToggle,attachmentPanel);
             attachments.open=photoDetails.open;
@@ -1302,18 +1318,18 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             label.classList.add('sample-inbox-visually-hidden');
             const textControl=make('div');textControl.className='sample-inbox-compose-text';textControl.append(label,box);
             bar.append(attachments,textControl,record,submit);
-            form.append(quoteDraft,recordingHint,controls,recordStatus,voiceDraft,videoDraftCard,bar,draftCount,status);
+            form.append(quoteDraft,recordingHint,controls,recordStatus,voiceDraft,sampleDraftCard,bar,draftCount,status);
           }else{
             draft.append(recordingHint,record,stopRecord,discard,recordStatus,panel,draftStatus);
-            form.append(quoteDraft,label,box,draftCount,draft,videoDraftCard);
+            form.append(quoteDraft,label,box,draftCount,draft,sampleDraftCard);
             if(showPhotoControls)form.append(photoDetails);
             form.append(submit,status);
           }
-          showDraft();showVideo();
+          showDraft();showSampleAttachment();
           if(showPhotoControls)showPhoto();
           form.addEventListener('submit',event=>{
             event.preventDefault();
-            if(currentVideo()){status.textContent='Draft video cannot be sent in this preview.';return;}
+            if(currentAttachment()){status.textContent='Draft attachments cannot be sent in this preview.';return;}
             if(readingPhoto||currentPhoto()){photoStatus.textContent='Draft photos cannot be sent in this preview.';return;}
             const item=state.draftAudio(view,selected.id),sendVoice=quickComposer&&item?.recorded;
             if(checking||phase!=='idle'||item&&!sendVoice){(quickComposer?recordStatus:draftStatus).textContent='Draft audio cannot be sent in this preview.';return;}
