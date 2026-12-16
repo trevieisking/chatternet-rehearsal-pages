@@ -50,7 +50,7 @@ export function sampleHomeInboxDescription(unread){
   return unread>0?unread+' unread '+(unread===1?'conversation':'conversations')+'.':'See your conversations.';
 }
 
-export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null}={}){
+export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null,explainFeedPosts=false}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(label,href)=>Object.assign(make('a',label),{href});
@@ -245,7 +245,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       output.replaceChildren();
       if(!rows.length)output.append(make('p',sort==='shares'?'No public preview posts have sample shares.':'No public preview posts have likes.'));
       for(const {post,score} of rows){
-        const card=postCard(post,false,'featured');
+        const card=postCard(post,false,'featured',sort);
         if(sort==='shares')card.append(make('p',score+(score===1?' sample share':' sample shares')));
         output.append(card);
       }
@@ -390,7 +390,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     return section;
   }
 
-  function postCard(post,showGroup=false,from='feed'){
+  function postCard(post,showGroup=false,from='feed',rankSort=null){
     const card=make('article','');
     if(postActions||postBookmark)card.dataset.samplePostId=post.id;
     if(navigation)card.className='card post';
@@ -402,6 +402,17 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       if(navigation&&name)heading.append(groupLink({name,id:post.groupId},from==='home'?'home:'+post.id:'post:'+post.id,from));
       else heading.textContent=name??'Group post';
       card.append(heading);
+    }
+    if(explainFeedPosts&&route.kind==='feed'){
+      const reason=rankSort==='likes'?'This public sample post ranked among the most liked.':
+        rankSort==='shares'?'This public sample post ranked among the most shared.':
+        route.scope==='friends'?'This is a visible post by one of your sample friends.':
+        route.scope==='joined-groups'?'This post is from a group you’ve joined.':
+        post.groupId&&groups.has(post.groupId)&&memberships.has(post.groupId)?'This post is from a group you’ve joined.':
+        'All posts includes posts you can already see in this preview.';
+      const disclosure=make('details','');
+      disclosure.append(make('summary','Why this post appears'),make('p',reason));
+      card.append(disclosure);
     }
     if(post.text)postBody(card,post,from);
     const picture=postPicture?.(doc,post.image);
