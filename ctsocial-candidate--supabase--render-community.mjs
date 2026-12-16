@@ -420,7 +420,22 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     if(navigation)card.className='card post';
     const byline=postByline?.(doc,post);
     const bookmark=postBookmark?.(post),hide=postHide?.(post);
-    const extras=mergePersonalPostActions?[bookmark,hide].filter(Boolean):[];
+    // Keep the narrower Feed polish out of Home, Groups, exact shares and Saved.
+    const tidy=mergePersonalPostActions&&route.kind==='feed';
+    const report=postReport?.(doc,post,from);
+    let disclosure=null;
+    if(explainFeedPosts&&route.kind==='feed'){
+      const reason=rankSort==='likes'?'This public sample post ranked among the most liked.':
+        rankSort==='shares'?'This public sample post ranked among the most shared.':
+        route.scope==='friends'?'This is a visible post by one of your sample friends.':
+        route.scope==='joined-groups'?'This post is from a group you’ve joined.':
+        post.groupId&&groups.has(post.groupId)&&memberships.has(post.groupId)?'This post is from a group you’ve joined.':
+        'All posts includes posts you can already see in this preview.';
+      disclosure=make('details','');
+      disclosure.className='feed-post-reason';
+      disclosure.append(make('summary','Why this post appears'),make('p',reason));
+    }
+    const extras=tidy?[bookmark,hide,report,disclosure].filter(Boolean):[];
     const manage=postManage?.(post,extras);
     if(manage){
       const head=make('div','');head.className='sample-post-head';
@@ -434,17 +449,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       else heading.textContent=name??'Group post';
       card.append(heading);
     }
-    if(explainFeedPosts&&route.kind==='feed'){
-      const reason=rankSort==='likes'?'This public sample post ranked among the most liked.':
-        rankSort==='shares'?'This public sample post ranked among the most shared.':
-        route.scope==='friends'?'This is a visible post by one of your sample friends.':
-        route.scope==='joined-groups'?'This post is from a group you’ve joined.':
-        post.groupId&&groups.has(post.groupId)&&memberships.has(post.groupId)?'This post is from a group you’ve joined.':
-        'All posts includes posts you can already see in this preview.';
-      const disclosure=make('details','');
-      disclosure.append(make('summary','Why this post appears'),make('p',reason));
-      card.append(disclosure);
-    }
+    if(disclosure&&(!tidy||!manage))card.append(disclosure);
     if(post.text)postBody(card,post,from,terms);
     const picture=postPicture?.(doc,post.image);
     if(picture)card.append(picture);
@@ -478,6 +483,13 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       stats.className='status';
       card.append(stats);
     }
+    const actions=postActions?.(post),share=postShare?.(doc,post);
+    if(tidy&&(actions||share)){
+      const row=actions??make('div','');
+      row.classList.add('feed-post-actions','feed-engagement-row');
+      if(share)row.append(share);
+      card.append(row);
+    }
     if(displayedComments){
       if(feedBrowse&&['feed','my-group-posts'].includes(from)){
         displayedComments.dataset.feedComments='';
@@ -485,11 +497,10 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       }
       card.append(displayedComments);
     }
-    const actions=postActions?.(post);if(actions)card.append(actions);
-    const report=postReport?.(doc,post,from);
-    if(report)card.append(report);
-    const share=postShare?.(doc,post);if(share)card.append(share);
-    if(!mergePersonalPostActions||!manage){
+    if(!tidy&&actions)card.append(actions);
+    if(report&&(!tidy||!manage))card.append(report);
+    if(!tidy&&share)card.append(share);
+    if(!tidy||!manage){
       if(bookmark)card.append(bookmark);
       if(hide)card.append(hide);
     }
