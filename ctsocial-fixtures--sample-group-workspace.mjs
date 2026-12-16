@@ -731,7 +731,9 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       const form=formFor(),text=field(form,'Write a group post','group-feed-text','textarea',650);
       const feedback=make('p');feedback.setAttribute('role','status');
       const scope=make('p','Posting to '+base.name+'. This is a sample post.');
-      form.prepend(scope);
+      const lifetime='Closing keeps this draft while you stay on this Group Feed. Leaving the page, changing sample view or refreshing clears it.';
+      const lifetimeHint=make('p',lifetime);lifetimeHint.id='group-feed-draft-lifetime';
+      form.prepend(scope,lifetimeHint);
       let generation=0;
       const current=token=>open()&&modal.open&&generation===token&&state.canPost(view,id);
       const launch=action('Write group post',()=>{
@@ -745,7 +747,14 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       modal.addEventListener('close',()=>{
         if(modal.open)return;
         launch.setAttribute('aria-expanded','false');
-        if(open())launch.focus({preventScroll:true});
+        if(open()&&state.canPost(view,id)){
+          if(isDirty()){
+            status.textContent=lifetime;
+            status.id='group-feed-draft-status';
+            launch.setAttribute('aria-describedby',status.id);
+          }
+          launch.focus({preventScroll:true});
+        }
       });
       const file=field(form,'Add one photo (optional)','group-feed-photo','file');file.accept='image/png,image/jpeg,image/webp';
       const pic=make('div');form.append(pic,make('p',settings.feedVideo?'One PNG, JPG or WebP, up to 2 MB. Or choose one audio or video file below.':'One PNG, JPG or WebP, up to 2 MB. Or choose one audio file below.'));
@@ -757,6 +766,29 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       kind.onchange=()=>{media.value='';media.disabled=!kind.value;media.accept=kind.value==='audio'?'audio/mpeg,audio/wav,audio/x-wav':'video/mp4,video/webm';};
       kind.onchange();
       let photo=null,reading=false;
+      const isDirty=()=>Boolean(text.value||photo||file.files?.length||kind.value||media.files?.length||mediaTitle.value||reading);
+      const mayLeave=()=>open()&&state.canPost(view,id);
+      const warning=make('dialog');warning.className='feed-post-overlay group-draft-exit';
+      const warningTitle=make('h3','Leave this group draft?');warningTitle.id='group-draft-exit-title';
+      const warningText=make('p','Leaving will discard this unfinished post and any attached media.');
+      warningText.id='group-draft-exit-description';
+      warning.setAttribute('aria-labelledby',warningTitle.id);warning.setAttribute('aria-describedby',warningText.id);
+      const actions=make('div');actions.className='row';
+      let leaving=false;
+      const stay=action('Stay with draft',()=>warning.close());
+      const leave=action('Leave and discard',()=>{
+        if(!mayLeave()||!warning.open||leaving)return;
+        leaving=true;generation++;photo=null;pic.replaceChildren();text.value='';file.value='';kind.value='';kind.onchange();mediaTitle.value='';
+        warning.close();
+        doc.defaultView.location.hash=groupLink.hash;
+      });
+      actions.append(stay,leave);warning.append(warningTitle,warningText,actions);main.append(warning);
+      warning.addEventListener('close',()=>{if(!leaving&&mayLeave()&&!warning.open)groupLink.focus({preventScroll:true});});
+      groupLink.addEventListener('click',event=>{
+        if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||!mayLeave()||!isDirty())return;
+        event.preventDefault();
+        if(!warning.open){warning.showModal();stay.focus();}
+      });
       form.append(feedback);
       const send=submit(form,'Post to group Feed',async()=>{
         const token=generation;if(reading||!current(token))return;
