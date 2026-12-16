@@ -33,10 +33,10 @@
 .community-preview-doc .brandbar .brand{flex:0 0 var(--community-menu-width);width:var(--community-menu-width);min-width:0}
 .community-preview-doc .brandbar .brand img{width:100%;max-width:100%}
 .community-preview-doc .community-tools{display:flex;flex:none;align-items:center;gap:4px;color:var(--accent)}
-.community-preview-doc .community-tools summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;border-radius:10px}
-.community-preview-doc .community-tools summary::-webkit-details-marker{display:none}
-.community-preview-doc .community-tools summary:hover,.community-preview-doc .community-tools details[open] summary{background:#ede2fb}
-.community-preview-doc .community-tools summary:focus-visible{outline:3px solid #1650a3;outline-offset:-2px}
+.community-preview-doc .community-tools>details>summary{display:grid;place-items:center;width:44px;height:44px;list-style:none;cursor:pointer;border-radius:10px}
+.community-preview-doc .community-tools>details>summary::-webkit-details-marker{display:none}
+.community-preview-doc .community-tools>details>summary:hover,.community-preview-doc .community-tools>details[open]>summary{background:#ede2fb}
+.community-preview-doc .community-tools>details>summary:focus-visible{outline:3px solid #1650a3;outline-offset:-2px}
 .community-preview-doc .community-tools svg{width:21px;height:21px}
 .community-preview-doc .community-tool-panel{position:absolute;right:clamp(10px,2.7vw,42px);top:calc(100% + 6px);width:min(18rem,calc(100vw - 20px));padding:.85rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 22px #28203d1a;color:var(--ink)}
 .community-preview-doc .community-tool-panel p{margin:.25rem 0 0;color:var(--muted)}
@@ -372,3 +372,7 @@
  .community-preview-doc .brandbar .header:has(.feed-add-tools) .brand{width:var(--phone-wordmark-width)}
  .community-preview-doc .brandbar .header:has(.feed-add-tools) .community-tools{justify-self:end}
 }
+
+/* Feed actions stay compact; the picture disclosure belongs to the editor, not the top bar. */
+#community .feed-post-actions{display:flex;align-items:flex-start;gap:.45rem;flex-wrap:wrap}
+.community-preview-doc .feed-post-overlay .composer details>summary{display:list-item;width:auto;height:auto;min-height:44px;padding:.4rem 0;cursor:pointer}
