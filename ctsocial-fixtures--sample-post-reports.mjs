@@ -50,7 +50,7 @@ export function sampleReportLink(doc,post,from){
   a.href='#report-post='+post.id+origin;
   return a;
 }
-export function renderSampleReports(target,state,result,route,{view,current,go}){
+export function renderSampleReports(target,state,result,route,{view,current,go,back=null}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -113,7 +113,8 @@ export function renderSampleReports(target,state,result,route,{view,current,go})
         else status.textContent='This report can’t be saved in this view.';
       };
       page.append(form,link('My Reports','#reports'));
-      if(route.from==='home')page.append(link('Back to Home','#home'));
+      if(back)page.append(link(back.label,back.origin));
+      else if(route.from==='home')page.append(link('Back to Home','#home'));
       else if(route.from==='group'&&post.groupId)page.append(link('Back to Group','#group='+post.groupId+'&from=groups'));
       else page.append(link('Back to Feed','#feed'));
     }
