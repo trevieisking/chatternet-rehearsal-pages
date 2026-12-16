@@ -168,7 +168,7 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
     return row;
   }
   function vlogPlayer(article,clip){
-    const panel=make('section');panel.setAttribute('aria-label','Vlog video');
+    const panel=make('section');panel.className='sample-vlog-player-panel';panel.setAttribute('aria-label','Vlog video');
     const play=Object.assign(make('button','Play sample vlog'),{type:'button',className:'primary'});
     const status=make('p');status.setAttribute('role','status');
     panel.append(make('h3',clip.title),make('p','Silent sample: '+clip.description),play,status);
@@ -244,8 +244,9 @@ export function renderSampleBlogs(target,state,result,route,{view,currentView=()
     section.append(heading(visible?article.title:route.vlogs?'Vlog unavailable':'Blog unavailable'));
     if(!visible)section.append(make('p',route.vlogs?'This vlog isn’t available in this sample view.':'This blog isn’t available in this sample view.'));
     else{
-      section.append(details(article),paragraphs(article.text),blogMedia(article));
+      section.append(details(article));
       if(clip)section.append(vlogPlayer(article,clip));
+      section.append(paragraphs(article.text),blogMedia(article));
       if(!route.vlogs&&state.canBookmark(view)){
         const bookmark=Object.assign(make('button'),{type:'button'});
         const feedback=make('p');feedback.setAttribute('role','status');
