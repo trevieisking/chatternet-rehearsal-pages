@@ -790,7 +790,9 @@ export function mountSampleInbox(doc,close,state){
         starredOnly.addEventListener('change',applySearch);
         for(const option of [allTypes,voicesOnly,photosOnly])option.addEventListener('change',applySearch);
         tools.addEventListener('toggle',()=>{if(!tools.open){search.value='';starredOnly.checked=false;allTypes.checked=true;applySearch();}});
-        body.append(tools,history);
+        const shared=make('details'),sharedSummary=make('summary','Shared media');
+        shared.className='sample-inbox-options';shared.append(sharedSummary);
+        body.append(tools,shared,history);
         const quoteText=message=>message.photo?'Photo':message.voiceId?'Voice note':(message.text?.length>160?message.text.slice(0,159)+'…':message.text??'Message unavailable');
         const quoteFor=id=>selected.messages.find(message=>message.id===id);
         let updateQuoteDraft=()=>{};
@@ -967,13 +969,36 @@ export function mountSampleInbox(doc,close,state){
             afterRender=()=>focusMessage(card);
           }
         }
+        const sharedList=make('ul');sharedList.setAttribute('aria-label','Media in this conversation');
+        const sharedStatus=make('p');sharedStatus.setAttribute('role','status');
+        const backToShared=button('Back to Shared media');backToShared.hidden=true;
+        let sharedReturn=null;
+        const mediaAvailable=message=>message.voiceId?Boolean(state.voiceSource(view,selected.id,message.voiceId)):
+          message.photo===true&&Boolean(state.samplePhotoSource(view,selected.id,message.id));
+        let voiceCount=0,photoCount=0;
+        for(const {card,message} of entries.filter(entry=>mediaAvailable(entry.message))){
+          const row=make('li');
+          const jump=button(message.voiceId?'Go to voice note '+(++voiceCount):'Go to photo '+(++photoCount));
+          jump.onclick=()=>{
+            if(!dialog.open||!dialog.contains(jump))return;
+            if(!mediaAvailable(message)){sharedStatus.textContent='This item is no longer available in this chat.';return;}
+            stopPlayback();clearQuoteOrigin();shared.open=false;
+            if(focusMessage(card,{clearSearch:true})){sharedReturn={jump,message};backToShared.hidden=false;}
+          };
+          row.append(jump,messageTime(message.sentAt));sharedList.append(row);
+        }
+        backToShared.onclick=()=>{
+          if(!dialog.open||!dialog.contains(backToShared)||!sharedReturn||!mediaAvailable(sharedReturn.message))return;
+          shared.open=true;const jump=sharedReturn.jump;sharedReturn=null;backToShared.hidden=true;jump.focus();
+        };
+        shared.append(sharedList.childElementCount?sharedList:make('p','No shared media in this conversation.'),sharedStatus);
         if(entries.length){
           jumpLatest.onclick=()=>{
             if(!dialog.open||!dialog.contains(jumpLatest))return;
             clearQuoteOrigin();
             focusMessage(entries.at(-1).card,{clearSearch:true});
           };
-          threadNav.append(backToReply,jumpLatest,matchNav);
+          threadNav.append(backToReply,backToShared,jumpLatest,matchNav);
         }
         if(view==='owner'&&!canReply)body.append(make('p','Sending messages is restricted for this sample account.'));
         if(view==='owner'&&canReply){
