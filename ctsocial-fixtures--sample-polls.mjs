@@ -66,28 +66,37 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
       count.setAttribute('role','status');
       const search=Object.assign(make('input'),{type:'search',id:'poll-search',maxLength:100,value:filters.query});
       const scope=Object.assign(make('select'),{id:'poll-scope'});
-      for(const [value,name] of [['all','All polls'],['open','Open polls'],['closed','Closed polls']])scope.add(new Option(name,value));
+      for(const [value,name] of [['all','All polls'],['open','Open polls'],['closed','Closed polls'],...(state.isParticipant(view)?[['ready','Ready to vote'],['mine','My votes']]:[])])scope.add(new Option(name,value));
       scope.value=filters.scope;
+      if(!scope.value)scope.value='all';
       const clear=Object.assign(make('button','Clear poll filters'),{type:'button'});
       const controls=make('div');controls.className='profile-builder-field';controls.setAttribute('role','group');controls.setAttribute('aria-label','Filter polls');
       controls.append(Object.assign(make('label','Find a poll'),{htmlFor:search.id}),search,Object.assign(make('label','Polls to show'),{htmlFor:scope.id}),scope,clear);
       function draw(){
         filters.query=search.value;filters.scope=scope.value;
         const query=filters.query.trim().toLocaleLowerCase('en-GB');
-        const matches=rows.filter(p=>(filters.scope==='all'||p.open===(filters.scope==='open'))&&[p.title,p.groupName??'Community'].some(t=>t.toLocaleLowerCase('en-GB').includes(query)));
+        const visible=rows.map(p=>({p,canVote:state.canVote(view,result,p.id),voted:Boolean(state.ballot(view,result,p.id))}));
+        const matches=visible.filter(({p,canVote,voted})=>{
+          const inScope=filters.scope==='all'||(filters.scope==='open'&&p.open)||(filters.scope==='closed'&&!p.open)||
+            (filters.scope==='ready'&&canVote&&!voted)||(filters.scope==='mine'&&voted);
+          return inScope&&[p.title,p.groupName??'Community'].some(t=>t.toLocaleLowerCase('en-GB').includes(query));
+        });
         list.replaceChildren();
-        for(const p of matches){
+        focus=null;
+        for(const {p,voted} of matches){
           const item=make('li'),entry=link(p.title,'#poll='+p.id);
           entry.addEventListener('click',()=>onSelect(p.id));
           if(returnId===p.id)focus=entry;
-          item.append(entry,make('p',(p.groupName??'Community')+(p.open?' · Open':' · Closed')));
+          item.append(entry,make('p',(p.groupName??'Community')+(p.open?' · Open':' · Closed')+(voted?' · Vote saved':'')));
           list.append(item);
         }
         count.textContent=matches.length===0?'No matching polls.':matches.length===1?'1 poll shown.':matches.length+' polls shown.';
       }
       search.oninput=draw;scope.onchange=draw;
       clear.onclick=()=>{search.value='';scope.value='all';draw();search.focus();};
-      draw();section.append(controls,count,list);
+      draw();
+      if(returnId&&!focus)focus=scope;
+      section.append(controls,count,list);
     }
   }else{
     const p=state.get(result,route.id);
