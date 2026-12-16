@@ -11,6 +11,12 @@ const marketPriceValid=(amount,currency)=>Object.hasOwn(marketCurrencies,currenc
   (currency==='JPY'?/^\d{1,5}$/:/^\d{1,5}(?:\.\d{1,2})?$/).test(amount)&&Number(amount)>0;
 const marketFormatPrice=(amount,currency)=>new Intl.NumberFormat('en-GB',{style:'currency',currency}).format(Number(amount));
 const marketDurations=[1,3,5,7,10,14,30];
+export function sortMarketByPrice(rows,order){
+  if(!['low','high'].includes(order))return [...rows];
+  const direction=order==='low'?1:-1;
+  return [...rows].sort((a,b)=>a.currency.localeCompare(b.currency,'en-GB')||
+    direction*(Number(a.amount)-Number(b.amount)));
+}
 const marketConditions={'':'Not specified',new:'New',used:'Used',refurbished:'Refurbished',parts:'For parts or repair'};
 const marketDeliveries={'':'Not specified',pickup:'Collection only',post:'Postage only',both:'Collection or postage'};
 const marketDay=24*60*60*1000;
@@ -85,15 +91,15 @@ const maxListingPhotos=5;
 const marketUSBPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEVUlEQVR42u3dTWgcZRzA4Xcnm6gkwaZYBMUctLS1igar4CcRxKuU6kHRiwXrqRpFRESQQgUJYin10ArFi8XgR5GKuZbYRvyqWJsEkghNRLSRNFmzFU222fUglNhDMNmZzO7O85xKtslm381v/+9Mt5Pc3OxCANITWQIQIYgQECGIEBAhiBAQIYgQWFv5uL5Q+7pmq0nWFAul9CPUHll26ee/mhrz8oO4alxdipECId2DskiBkG6HkQIh3Q4jBUK6HUYKhHQ7jBQI6XYYKRDS7dDb1iBlUSwpA6suyCSEmp+EQJoR2otC0jtSkxBsR0GEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIofHkLcEa2LZ7oL6+4VMHuj1rayY3N7uwzM2uwJ21/KSYkGKhJEL5SbFGI3RMqMAMPZbaJEIQoTHoEYkQSFGdnZh5/2itvyTvO96wPyvO0FSjQU7M1H6B0MjbUQUiQgVCtichiBAQIYgQiF0j/Femvo8/XcVnPf7Ydk8/JiEgQhAhiBAQIYgQECGIEBAhZJCL/yZooPe+7pcHL/vzlhvannvkxnxT7mK5sufI6NTs/JdvPzA0OZcLudYrmw5+PvHF0HlLJ0IS9PqTm3sODk0V5h/q2vDC9pteeW+kdLG8a//pEMKm69v2PXurCEVIsta3t7Q0RyGEgTPTM8X/XOBn/NcLi4uVmv3O77h/R+M9Hd+fPCrCGNTXW7HfOXb2cE/XyZGZ/m+mvhsvLL3prk0db33yk9cpk5Bkffb1uYEz0w/eds1Lj248/uP0of6J5nz07vO3t+SjWzrbvx0r2I6KkNiUKyGKcuVypSnKLZYrIYSOtubODVedPjt37KtzJ4bOf/jqnYf6Jy4dE268rvVwT5d1yxr/RJGgkZ+Ld2/pCCHcc/P64cliCKESwps7t17bcUUI4erW5t9m5pf+/T/+LP0y/bd1MwmJTe9H4689sfnphztDCHs/GA0hFC6U9vaN9e7cOl8qL5Yre46MhhD+3Y5WKiGE8EbfmHUTIbGZ/P2vZ/b/cNkHB4dnBodnln7k3hdPWCsR1jeXt8AxISBCsB2l4dXCm0tMQkCEIEJAhCBCQIQgQkCEIEKgei5vASYhiBAQIYgQECGIsHY9taPbU4UIdQiZ347qkIaUm5tdWObm9nXN1miltu0eaLwHdeqAV8CqFAulRpiEYDtKRoeGMShCECEZHh3GYNKcmElWXZ+kkV+MljkxI0Ipyk+EkO0IHRNCykQIIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIihExHuMyFMYD/afmOTEKwHQUR2pFCWntRkxDqZDtqGEJCY3AFk1CHkESBK9uO6hCS6CVK6OuCAhOJUIcQeyPRGtwHKDDmCHUIMXaRr/L+/AJDqHIs5eO6bzWivXQitEGFKnnbGogQRAiIEEQIiBBECIgQsucf2JZXMHCQ8MQAAAAASUVORK5CYII=',alt:'Illustration of the USB cable'};
 const marketHDMIPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEPklEQVR42u3dT4iUZRzA8XfemUUilsxgszCHgg4KEuQh2QyDLoEQsQ3VYcOjlXvY64LgJRDEgwcXiuwgGRTI4sVLkdkfFl0Ww7aiUGk3hSAWlBXZnNnZ6TAxBC1j7sw7zzvv+/mcZv8wf96ZL7/nfVkfC0s3qxEQTuwQgAhBhIAIQYSACEGEgAhBhEBvlbp1R4MbBxxN8ub2rVr4CLVHnrU+/53UWJIfdKvG9aUYKxDCnpTFCoSwHcYKhLAdxgqEsB3GCoSwHcYKhLAdxgqEsB36szUILO5KysC6CzIJIfWTEAgZobUoJL0iNQnBchRECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIELKn5BD0wL7hY/31hE9Oj3vXeqawdLPa5sd24M5bflJMyO1bNRHKT4opjdA5oQJz9FrSSYQgQmPQK8q37FwdPTX1tbeTfpSFCzOpyu+Lo99n9bPiCk0nsnxhxgDEclR+0JFYgWASyg+TUIFgEsoPk1CBYBLKD5NQgWASyg+TEBAhiBAQIYgQECGIEBBhX3v/83fW/PLDr8YmJisTxysHP3jjhb3bm988cX7swHt7W7/89qGXT5wfW/N+yBg7cAdQr9UPHzgdRdGGBwbGj7xyd7k2c+7KSrX+2NaH47iwutooFKKhLQ+tVOuOlQhJ1t3l2meT346Ovzhz7koURfO//vnkts3Xfvpj69ND168uPl7elKpn++zukey9BZe+m7IczbvrVxeHtmxs3v7x4sKOXeUoinY8V567uODgmISp9unpM+l8Yo9E5dbt4kBxYrLy7y//+/vFYlxfWW3enptZeOm1Z858dGHbzie+nLrs0ylCunbu17Tm9ZWntm++cW2xefvO0l+NRmPTo4NRFC3fqTqAOWE5GtKDgxtef3f32U9mW9/54cJ8Zf/wz7O/OzgmIQn6Z5naiIql+Oyp2V8u3Wj96PL0b5X9zx9862NHKT9SugP3Pf89YXrPCefLWf2szMXfZO9F9ezqaJsduPt1Er5ZeTWdTyzD2+DjnBBECCTAhRlSd/pkEgIiBBECIgQRAiIEEQIiBBEGMTqyZ3Rkj7cHEYZP0TuECI1EcE5oJCJCIxFEaCQiQiMRRGgkIkIjEURoJJI5Kd3ycB3uuUtiz2Ryw7WT0+Nq6UQGtzxM80i06yH5Wo4aGl6RCAERGh1eSz/LzoWZdNo3fEx+RG0vzIhQivITIeQ7QueEEJgIQYQgQkCEIEJAhCBCQIQgQkCEIEJAhCBCQIQgQkCEIEJAhJDrCNtsjAH8T+07MgnBchREaEUKodaiJiH0yXLUMISExuB9TEIdQhIF3t9yVIeQRC9xQvcLCkwkQh1C1xuJe/AYoMAuR6hD6GIXpQ4fz39gCB2OpVK3HluNaC9MhBao0CF/tgYiBBECIgQRAiIEEQIihPz5G/MSWAlUhK5wAAAAAElFTkSuQmCC',alt:'Illustration of the HDMI cable'};
 const exampleListings=[
-  {id:'cables',name:'Desk cable selection',category:'Computers & accessories',price:'£5.00',
+  {id:'cables',name:'Desk cable selection',category:'Computers & accessories',amount:'5',price:'£5.00',
     description:'Illustrated sample listing to try different cable options. Nothing is for sale.',options:[
       {key:'option-usb',name:'USB cable',price:'£5.00',photo:marketUSBPhoto,available:true},
       {key:'option-hdmi',name:'HDMI cable',price:'£8.00',photo:marketHDMIPhoto,available:true},
       {key:'option-long-hdmi',name:'Long HDMI cable',price:'£12.00',photo:null,available:false}
     ]},
-  {id:'planter',name:'Terracotta planter',category:'Home & Garden',price:'£8',delivery:'pickup',description:'A small clay pot with a matching saucer. Fictional local pickup listing.'},
-  {id:'controller',name:'Spare games controller',category:'Electronics',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
-  {id:'sketchbook',name:'Blank sketchbook',category:'Hobbies',price:'£5',description:'A sketchbook with plain paper and a purple cover. Fictional listing.'}
+  {id:'planter',name:'Terracotta planter',category:'Home & Garden',amount:'8',price:'£8',delivery:'pickup',description:'A small clay pot with a matching saucer. Fictional local pickup listing.'},
+  {id:'controller',name:'Spare games controller',category:'Electronics',amount:'15',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
+  {id:'sketchbook',name:'Blank sketchbook',category:'Hobbies',amount:'5',price:'£5',description:'A sketchbook with plain paper and a purple cover. Fictional listing.'}
 ];
 export function sampleMarketRoute(hash){
   if(hash==='#listing-new')return {kind:'edit',id:null,saved:false};
@@ -773,18 +779,26 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const section=make('select');section.setAttribute('aria-label','Shop section');section.add(new Option('All shop sections',''));
     for(const name of design?.sections??[])section.add(new Option(name,name));
     const list=make('div');if(design)list.className='market-store-list';
+    const showSort=!route.shop&&!route.saved&&!route.mine;
+    const sort=Object.assign(make('select'),{id:'sample-market-sort'});
+    for(const [value,label] of [['default','Default order'],['low','Price: low to high'],['high','Price: high to low']])sort.add(new Option(label,value));
+    sort.value=showSort?saved.sort??'default':'default';
+    if(!sort.value)sort.value='default';
+    const sortNote=Object.assign(make('p','Prices sort within each currency. Auctions use their starting bid.'),{id:'sample-market-sort-note'});
+    sort.setAttribute('aria-describedby',sortNote.id);
     const count=make('p');count.setAttribute('role','status');
     const sellerFilter=Object.assign(make('select'),{id:'sample-seller-status'});
     for(const [value,label] of sellerStatuses)sellerFilter.add(new Option(label,value));
     sellerFilter.value=route.mine?state.readSellerFilter(view):'all';
     function draw(){
       const query=box.value.trim().toLocaleLowerCase('en-GB');
-      const items=state.list(view,result,route.saved,route.mine?'mine':route.saved?'all':'browse').filter(row=>
+      let items=state.list(view,result,route.saved,route.mine?'mine':route.saved?'all':'browse').filter(row=>
         (!route.mine||sellerFilter.value==='all'||sellerStatus(row)===sellerFilter.value)&&(!route.shop||row.shop===route.shop)&&(!section.value||row.shopSection===section.value)&&(!category.value||row.category===category.value)&&(!query||(row.name+' '+row.description+' '+(row.shopSection??'')).toLocaleLowerCase('en-GB').includes(query)));
       if(design)items.sort((a,b)=>{
         const rank=row=>row.id===design.featured?-1:design.sections.includes(row.shopSection)?design.sections.indexOf(row.shopSection):design.sections.length;
         return rank(a)-rank(b);
       });
+      else if(showSort)items=sortMarketByPrice(items,sort.value);
       list.replaceChildren();
       count.textContent=items.length===1?'1 listing':items.length+' listings';
       if(!items.length)list.append(make('p',route.mine?(sellerFilter.value==='all'?'You have no listings in this preview.':'No listings match this status.'):route.saved?'No saved listings yet.':'No listings match your search.'));
@@ -807,14 +821,15 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         list.append(card);
       }
     }
-    function update(){if(!route.mine&&!route.shop&&!route.saved)state.setFilter(view,{query:box.value.slice(0,100),category:category.value});draw();}
-    box.maxLength=100;box.oninput=category.onchange=section.onchange=update;
+    function update(){if(!route.mine&&!route.shop&&!route.saved)state.setFilter(view,{query:box.value.slice(0,100),category:category.value,sort:sort.value});draw();}
+    box.maxLength=100;box.oninput=category.onchange=section.onchange=sort.onchange=update;
     if(!route.saved&&!route.mine){
       const filters=make('div');filters.className='profile-builder-field';
       filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter listings');
       const clear=Object.assign(make('button','Clear listing filters'),{type:'button'});
-      clear.onclick=()=>{box.value='';category.value='';section.value='';update();box.focus();};
+      clear.onclick=()=>{box.value='';category.value='';section.value='';sort.value='default';update();box.focus();};
       filters.append(box,category);
+      if(showSort)filters.append(Object.assign(make('label','Sort listings'),{htmlFor:sort.id}),sort,sortNote);
       if(design?.sections.length)filters.append(section);
       filters.append(clear);page.append(filters);
     }
