@@ -542,3 +542,14 @@
 #community .event-date-range>p{margin:.2rem 0 .55rem}
 #community .event-date-fields{display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));margin-block-end:.55rem;max-width:38rem}
 #community .event-date-fields input{width:100%;min-height:44px;font:inherit}
+
+/* Ballot choices, confirmation and actions stay together; results remain a separate section. */
+#community .sample-poll-ballot{max-width:38rem}
+#community .sample-poll-choices{min-width:0;margin:0;padding:.35rem .6rem .45rem;border:1px solid var(--line);border-radius:.6rem}
+#community .sample-poll-choices legend{padding:0 .25rem;font-weight:650}
+#community .sample-poll-choice{display:flex;align-items:center;gap:.4rem;min-height:44px}
+#community .sample-poll-choice+.sample-poll-choice{border-block-start:1px solid var(--line)}
+#community .sample-poll-choice label{display:flex;align-items:center;align-self:stretch;flex:1;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+#community .sample-poll-ballot button{min-height:44px}
+#community .sample-poll-feedback:empty{margin:0}
+#community .sample-poll-results{margin-block:.9rem;padding-block-start:.3rem;border-block-start:1px solid var(--line)}

@@ -106,10 +106,10 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
       section.append(make('p',(p.groupName??'Community')+(p.open?' · Open':' · Closed')));
       if(p.groupId)section.append(link('Open '+p.groupName,'#group='+p.groupId+'&from=polls'));
       const status=make('p');status.setAttribute('role','status');
-      const results=make('section');results.setAttribute('aria-label','Sample results');
+      const results=make('section');results.className='sample-poll-results';results.setAttribute('aria-label','Sample results');
       function drawResults(){
         const totals=state.totals(view,result,p.id);
-        results.replaceChildren();
+        results.replaceChildren();results.hidden=!totals;
         if(!totals)return;
         const list=make('ul');
         for(const row of totals)list.append(make('li',row.label+' · '+row.count+(row.count===1?' vote':' votes')));
@@ -117,18 +117,20 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
       }
       if(state.canVote(view,result,p.id)){
         const form=make('form'),fields=make('fieldset');
+        form.className='sample-poll-ballot';fields.className='sample-poll-choices';
         fields.append(make('legend','Choose one option'));
         for(const o of p.options){
           const id='poll-choice-'+o.id;
           const radio=Object.assign(make('input'),{type:'radio',id,name:'sample-poll-choice',value:o.id,required:true,checked:state.ballot(view,result,p.id)===o.id});
-          const label=Object.assign(make('label',' '+o.label),{htmlFor:id});
-          const row=make('p');row.append(radio,label);fields.append(row);
+          const label=Object.assign(make('label',o.label),{htmlFor:id});
+          const row=make('div');row.className='sample-poll-choice';row.append(radio,label);fields.append(row);
         }
         const submit=Object.assign(make('button','Save sample vote'),{type:'submit',className:'primary'});
         const clear=Object.assign(make('button','Withdraw vote'),{type:'button'});
         clear.disabled=!state.ballot(view,result,p.id);
         const buttons=make('div');buttons.className='row';buttons.append(submit,clear);
-        const ballotHint=make('p');ballotHint.setAttribute('role','status');
+        const ballotHint=make('p');ballotHint.className='sample-poll-hint';ballotHint.setAttribute('role','status');
+        status.className='sample-poll-feedback';
         function drawBallot(){
           const chosen=form.querySelector('input:checked')?.value??null;
           const saved=state.ballot(view,result,p.id);
@@ -136,7 +138,7 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
           submit.disabled=!chosen||chosen===saved;
           ballotHint.textContent=label?'Saved vote: '+label+(chosen!==saved?'. New choice not saved yet.':'.'):(chosen?'Choice selected. Save to cast your sample vote.':'No vote saved. Results appear after you vote.');
         }
-        form.append(fields,ballotHint,buttons);
+        form.append(fields,ballotHint,buttons,status);
         form.onchange=drawBallot;drawBallot();
         form.addEventListener('submit',event=>{
           event.preventDefault();
@@ -152,7 +154,7 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
           clear.disabled=true;status.textContent='Sample vote withdrawn.';drawBallot();drawResults();
           fields.querySelector('input')?.focus();
         });
-        section.append(form,status);
+        section.append(form);
       }else if(!p.open)section.append(make('p','Voting has closed.'));
       else if(p.groupId&&state.isParticipant(view))section.append(make('p','Join '+p.groupName+' to vote.'));
       else section.append(make('p','Voting is unavailable in this sample view.'));
