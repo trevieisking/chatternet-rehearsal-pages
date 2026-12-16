@@ -67,7 +67,10 @@ export function renderSampleReports(target,state,result,route,{view,current,go})
       make('h3','Sample reports'),
       make('p','These are practice reports in this view only. Nothing is sent to staff, and refreshing clears them.'));
     const rows=state.list(view,result);
-    if(!rows.length)page.append(make('p','No reports in this sample view. To try it, choose Active group member, then select Report post on a Feed post.'));
+    if(!rows.length){
+      page.append(make('p','No practice reports yet. Look for Report post beneath an eligible post in the sample Feed.'),
+        link('Find a sample post to report','#feed'));
+    }
     else{
       const list=make('ul');list.setAttribute('aria-label','Your sample reports');
       for(const row of rows){
@@ -78,7 +81,7 @@ export function renderSampleReports(target,state,result,route,{view,current,go})
       }
       page.append(list);
     }
-    page.append(link('Back to Feed','#feed'));
+    if(rows.length)page.append(link('Back to Feed','#feed'));
   }else{
     const post=state.postFor(view,result,route.id);
     if(!post){
