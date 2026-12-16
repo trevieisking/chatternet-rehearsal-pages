@@ -137,7 +137,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     const attachment=selected?await groupMediaChoice(selected.file,selected.kind):null;
     if((selected&&!attachment)||((image||selected)&&!allows(view,'media'))||!stillHere()||!canPost(view,id)||state(id).posts.length>=40)return false;
     const note=attachment?workspaceText(selected.title,80):'';
-    state(id).posts.push({id:'sample-group-post-'+(++next),author:view,text,image,attachment:attachment?{...attachment,title:note||(attachment.kind==='audio'?'Group audio':'Group video')}:null});return true;
+    state(id).posts.push({id:'sample-group-post-'+(++next),author:view,text,image,samplePostedAt:new Date().toISOString(),attachment:attachment?{...attachment,title:note||(attachment.kind==='audio'?'Group audio':'Group video')}:null});return true;
   }
   function readPosts(view,id,withPhotos=true){
     if(!accessible(view,id))return [];
@@ -194,7 +194,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     if(result?.state!=='ready')return result;
     const additions=groups.list(view).filter(g=>accessible(view,g.id)).flatMap(g=>readPosts(view,g.id,false)
       .filter(row=>row.id.startsWith('sample-group-post-'))
-      .map(row=>({id:row.id,groupId:g.id,text:row.text||'Group media post. Open the group to view it.',comments:[],own:false,reactionCount:0})));
+      .map(row=>({id:row.id,groupId:g.id,text:row.text||'Group media post. Open the group to view it.',samplePostedAt:row.samplePostedAt,comments:[],own:false,reactionCount:0})));
     return {...result,posts:[...result.posts,...additions]};
   }
   const eventResult=(view,id)=>({state:accessible(view,id)&&state(id).pages.events?'ready':'unavailable',groups:[]});
