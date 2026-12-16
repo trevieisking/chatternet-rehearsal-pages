@@ -729,6 +729,41 @@ function refresh({moveFocus=false,fromHash=null}={}){
       appendSamplePollLinks(panel,samplePolls,result,{group,onSelect:rememberPoll});
     },
     feedTag,feedExtras:panel=>{
+      if(!feedTag&&route.kind==='feed'&&!route.scope){
+        const sampleStories=[
+          {id:'sample-meadow',title:'Morning in the garden',body:'The first seedlings are up. A little rain did them good.'},
+          {id:'sample-robin-art',title:'A page from my sketchbook',body:'Today’s challenge: paint the sky using just two colours.'},
+          {id:'sample-robin-walk',title:'Private practice story',body:'This fictional practice story is only visible to the owner.',own:true}
+        ];
+        const allow=story=>picker.value===key&&(!story.own||key==='owner')&&canReadPublished(key,story.id);
+        const available=sampleStories.filter(allow);
+        if(available.length){
+          const doc=panel.ownerDocument, make=(tag,text)=>Object.assign(doc.createElement(tag),text?{textContent:text}:{});
+          const tray=make('section'), label=make('h3','Stories'), line=make('div');
+          tray.className='sample-stories'; label.id='sample-stories-label'; tray.setAttribute('aria-labelledby',label.id);
+          line.className='sample-stories-row';
+          for(const story of available){
+            const person=sampleProfile(key,story.id);
+            if(!person)continue;
+            const name=story.id==='sample-meadow'?ownName:person.name;
+            const btn=Object.assign(make('button'),{type:'button'});
+            btn.setAttribute('aria-label',name+': '+story.title);
+            btn.append(sampleAvatar(doc,person),make('span',name));
+            btn.onclick=()=>{
+              if(!tray.isConnected||!allow(story))return;
+              const dialog=make('dialog'), heading=make('h3',story.title), close=Object.assign(make('button','Close story'),{type:'button'});
+              heading.id='sample-story-title'; dialog.className='sample-story-viewer';
+              dialog.setAttribute('aria-labelledby',heading.id);
+              dialog.append(make('p','Sample story · '+name),heading,make('p',story.body),close);
+              close.onclick=()=>dialog.close();
+              dialog.addEventListener('close',()=>{dialog.remove();if(btn.isConnected&&allow(story))btn.focus();},{once:true});
+              tray.append(dialog);dialog.showModal();close.focus();
+            };
+            line.append(btn);
+          }
+          if(line.childElementCount){tray.append(label,line);panel.querySelector('h2')?.after(tray);}
+        }
+      }
       if(savedPosts.allowed(key))panel.append(Object.assign(document.createElement('a'),{href:'#saved',textContent:'Saved posts',className:'community-back'}));
       const music=sampleMusicVideos.list(key,result).filter(item=>item.id===demoMusicVideo.id).map(item=>({title:item.title,href:'#music-video='+item.id,label:'From Music · Music video'}));
       const media=[
