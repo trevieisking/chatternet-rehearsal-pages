@@ -535,3 +535,10 @@
 #community .friends-people-settings .friends-suggestion-option{display:flex;align-items:center;gap:.5rem;min-height:44px}
 #community .friends-people-settings .friends-suggestion-option label{overflow-wrap:anywhere}
 #community .friends-people-settings>a{min-height:44px;align-content:center}
+
+/* Date bounds belong together in a secondary control on the Events list. */
+#community .event-date-range{margin-block:.25rem .55rem;border-block-end:1px solid var(--line)}
+#community .event-date-range>summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650}
+#community .event-date-range>p{margin:.2rem 0 .55rem}
+#community .event-date-fields{display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));margin-block-end:.55rem;max-width:38rem}
+#community .event-date-fields input{width:100%;min-height:44px;font:inherit}
