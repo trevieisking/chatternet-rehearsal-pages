@@ -137,6 +137,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
         const when=Object.assign(make('time',event.when),{dateTime:event.start});
         item.append(entry,make('p',''));
         item.lastElementChild.append(when,doc.createTextNode(' · '+(event.groupName??'Community')));
+        if(event.going)item.append(make('p','You’re going'));
         list.append(item);
       }
       upcoming.append(title,list,link('See all events','#events'));

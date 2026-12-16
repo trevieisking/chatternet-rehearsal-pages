@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-about-read-more-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-hide-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-your-rsvp-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
@@ -866,7 +866,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     homeEvents:route.kind==='home'&&result.state==='ready'?sampleEvents.list(result,key).filter(event=>
       !event.cancelled&&event.audience!=='only-me'&&(!event.groupId||joinedGroups.has(event.groupId))&&
       Date.parse(event.start)>Date.now()).slice(0,2).map(event=>{
-      return {id:event.id,title:event.title,start:event.start,when:sampleEventTimeFormatter(prefs?.clock??'24')(event.start),groupName:event.groupName};
+      return {id:event.id,title:event.title,start:event.start,when:sampleEventTimeFormatter(prefs?.clock??'24')(event.start),groupName:event.groupName,going:sampleEvents.going(key,result,event.id)};
     }):null,
     postPicture:samplePostPictureNode,
     postHide:hidden?post=>{
