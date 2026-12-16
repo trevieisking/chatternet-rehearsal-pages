@@ -9,6 +9,8 @@ const inboxThreads={
 };
 const inboxScope={owner:['sample-thread-art','sample-thread-walk'],member:['sample-thread-art']};
 export function sampleInboxRoute(hash){
+  if(hash==='#messages')hash='#inbox';
+  else hash=hash.replace(/&mode=page$/,'');
   if(hash==='#inbox')return {kind:'list'};
   if(hash==='#inbox-drafts')return {kind:'list',draftsOnly:true};
   if(hash==='#inbox-unread')return {kind:'list',unreadOnly:true};
@@ -330,6 +332,16 @@ export function mountSampleInbox(doc,close,state){
     // The native close event is queued. Ignore it if a new Inbox has already opened.
     if(!dialog.open)clearClosedContent();
   });
+  const isPage=()=>dialog.classList.contains('sample-messages-page');
+  const pageHref=hash=>!isPage()?hash:hash==='#inbox'?'#messages':hash+'&mode=page';
+  function setPage(host){
+    if(host&&isPage()&&dialog.parentElement===host)return;
+    if(!host&&!isPage())return;
+    dismiss();
+    dialog.classList.toggle('sample-messages-page',Boolean(host));
+    if(host){dialog.setAttribute('role','region');host.replaceChildren(dialog);}
+    else{dialog.removeAttribute('role');doc.body.append(dialog);}
+  }
   function render(route,view,{restored=false,noticeText='',ownerName='Meadow Finch',onArchive=()=>{},canReply=true,undoArchiveId=null,clock='24',profileLink=()=>null,editedMessageId=null,canAttachPhoto=false}={}){
     cancelMedia();
     if(searchView!==view||!dialog.open){searchView=view;query='';lastId=null;lastSentId=null;}
@@ -482,9 +494,9 @@ export function mountSampleInbox(doc,close,state){
     const selected=route.kind==='thread'&&sentMatch?
       (route.from==='starred'||route.from==='outbox'||route.from==='drafts'?state.peek(view,route.id):state.open(view,route.id)):null;
     const list=state.list(view,{showArchived:!!route.archived,unreadOnly:route.kind==='list'&&!route.archived&&route.unreadOnly===true,draftsOnly:route.kind==='list'&&!route.archived&&route.draftsOnly===true});
-    const title=make('h2',route.kind==='outbox'?'Outbox · Sent':route.kind==='starred'?'Starred messages':route.kind==='list'?(route.archived?'Archived conversations':route.unreadOnly?'Inbox · Unread':route.draftsOnly?'Inbox · Drafts':'Inbox'):selected?(view==='member'?ownerName:selected.title)+' · '+selected.context:'Conversation unavailable');
+    const title=make('h2',route.kind==='outbox'?'Outbox · Sent':route.kind==='starred'?'Starred messages':route.kind==='list'?(route.archived?'Archived conversations':route.unreadOnly?'Inbox · Unread':route.draftsOnly?'Inbox · Drafts':isPage()?'Messages':'Inbox'):selected?(view==='member'?ownerName:selected.title)+' · '+selected.context:'Conversation unavailable');
     title.id='sample-inbox-title';title.tabIndex=-1;
-    const closeButton=button('Close Inbox');
+    const closeButton=button(isPage()?'Back to previous page':'Close Inbox');
     closeButton.addEventListener('click',close);
     row.append(title,closeButton);
     const note=make('p','Sample messages only. Nothing is sent and refreshing clears changes.');
@@ -505,7 +517,7 @@ export function mountSampleInbox(doc,close,state){
       const nav=make('nav');nav.setAttribute('aria-label','Inbox folders');
       const active=route.kind==='outbox'?'#outbox':route.kind==='starred'?'#inbox-starred':route.archived?'#inbox-archived':'#inbox';
       for(const [label,href] of [['Inbox','#inbox'],['Outbox (Sent)','#outbox'],['Archived','#inbox-archived'],['Starred','#inbox-starred']]){
-        const a=Object.assign(make('a',label),{href,className:'community-back'});
+        const a=Object.assign(make('a',label),{href:pageHref(href),className:'community-back'});
         if(href===active)a.setAttribute('aria-current','page');
         nav.append(a);
       }
@@ -527,7 +539,7 @@ export function mountSampleInbox(doc,close,state){
       if(!saved.length)body.append(make('p','No starred messages in this view.'));
       for(const item of saved){
         const card=make('div');card.className='card';
-        const link=Object.assign(make('a',(view==='member'?ownerName:item.title)+' · '+item.context),{href:'#inbox='+item.id+'&from=starred',className:'community-back'});
+        const link=Object.assign(make('a',(view==='member'?ownerName:item.title)+' · '+item.context),{href:pageHref('#inbox='+item.id+'&from=starred'),className:'community-back'});
         link.addEventListener('click',()=>{lastId=item.id;});
         if(restored&&lastId===item.id)focus=link;
         card.append(link,make('p',item.count+' starred '+(item.count===1?'message':'messages')+(item.archived?' · Archived':'')));
@@ -539,7 +551,7 @@ export function mountSampleInbox(doc,close,state){
       if(!sent.length)body.append(make('p','No sent sample messages in this view.'));
       for(const message of sent){
         const card=make('article');card.className='card post';
-        const entry=Object.assign(make('a',message.title+' · '+message.context),{href:'#inbox='+message.id+'&from=outbox&message='+message.messageId,className:'community-back'});
+        const entry=Object.assign(make('a',message.title+' · '+message.context),{href:pageHref('#inbox='+message.id+'&from=outbox&message='+message.messageId),className:'community-back'});
         entry.addEventListener('click',()=>{lastSentId=message.messageId;});
         if(restored&&message.messageId===lastSentId)focus=entry;
         card.append(entry,messageTime(message.sentAt),messageBody(message.text,message.messageId,card));
@@ -553,7 +565,7 @@ export function mountSampleInbox(doc,close,state){
           const modes=[['All','#inbox',!route.unreadOnly&&!route.draftsOnly],['Unread','#inbox-unread',route.unreadOnly]];
           if(view==='owner')modes.push(['Drafts','#inbox-drafts',route.draftsOnly]);
           for(const [label,href,active] of modes){
-            const a=Object.assign(make('a',label),{href,className:'community-back'});
+            const a=Object.assign(make('a',label),{href:pageHref(href),className:'community-back'});
             if(active)a.setAttribute('aria-current','page');
             filters.append(a);
           }
@@ -590,7 +602,7 @@ export function mountSampleInbox(doc,close,state){
           results.append(make('p',unreadCount+' unread '+(unreadCount===1?'conversation':'conversations')));
           for(const t of visible){
             const card=make('div');card.className='card';
-            const link=Object.assign(make('a',(view==='member'?ownerName:t.title)+' · '+t.context),{href:'#inbox='+t.id+(route.unreadOnly?'&from=unread':route.draftsOnly?'&from=drafts':'')});
+            const link=Object.assign(make('a',(view==='member'?ownerName:t.title)+' · '+t.context),{href:pageHref('#inbox='+t.id+(route.unreadOnly?'&from=unread':route.draftsOnly?'&from=drafts':''))});
             link.addEventListener('click',()=>{lastId=t.id;});
             if(restoreFocus&&lastId===t.id)focus=link;
             card.append(link,make('p',t.unread?'Unread':'Read'));
@@ -648,7 +660,7 @@ export function mountSampleInbox(doc,close,state){
     }else{
       const backLabel=route.from==='drafts'?'Back to Drafts':route.from==='starred'?'Back to Starred':route.from==='outbox'?'Back to Outbox':route.from==='unread'?'Back to Unread':selected?.archived?'Back to Archived':'Back to Inbox';
       const backHref=route.from==='drafts'?'#inbox-drafts':route.from==='starred'?'#inbox-starred':route.from==='outbox'?'#outbox':route.from==='unread'?'#inbox-unread':selected?.archived?'#inbox-archived':'#inbox';
-      const back=Object.assign(make('a',backLabel),{href:backHref,className:'community-back'});
+      const back=Object.assign(make('a',backLabel),{href:pageHref(backHref),className:'community-back'});
       const threadNav=make('div');threadNav.className='sample-inbox-thread-nav';
       threadNav.append(back);body.append(threadNav);
       if(!selected)body.append(make('p','This conversation is not available in this sample view.'));
@@ -1135,9 +1147,9 @@ export function mountSampleInbox(doc,close,state){
       }
     }
     dialog.replaceChildren(row,note,body);
-    if(!dialog.open)dialog.showModal();
+    if(!dialog.open){if(isPage())dialog.show();else dialog.showModal();}
     focus.focus();
     afterRender?.();
   }
-  return {dialog,render,cancelMedia,dismiss};
+  return {dialog,render,cancelMedia,dismiss,setPage};
 }
