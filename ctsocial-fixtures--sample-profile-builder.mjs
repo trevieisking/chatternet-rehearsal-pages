@@ -1,4 +1,4 @@
-import {sampleProfileAudienceValid,sampleProfileAudienceLabel,appendSampleProfileAudiences,renderSampleChosenProfiles} from './ctsocial-fixtures--sample-settings.mjs?v=profile-20261215';
+import {sampleProfileAudienceValid,sampleProfileAudienceLabel,appendSampleProfileAudiences,renderSampleChosenProfiles} from './ctsocial-fixtures--sample-settings.mjs?v=privacy-review-20261216';
 // Offline profile setup. These are new draft prompts, not recovered legacy text.
 const builderGroups=['Account basics','Introduce yourself','What you enjoy','Find your people'];
 export function sampleBuilderQuestions(){
