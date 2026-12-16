@@ -349,3 +349,12 @@
 #community .group-custom-page-links li>small{display:block}
 #community .group-custom-page-links .group-page-cta{border:2px solid currentColor;border-radius:.55rem;padding:.35rem .75rem;text-decoration:none}
 #community .group-custom-page-links .group-page-cta:hover{text-decoration:underline}
+
+/* Compact Feed creation disclosure: keep controls in flow at phone widths. */
+#community .feed-add-tools{margin-block:.7rem}
+#community .feed-add-tools .feed-add-toggle{display:inline-flex;align-items:center;gap:.3rem;min-height:44px;padding:.4rem .8rem;border:1px solid var(--line);border-radius:.65rem;background:var(--surface);color:var(--accent);font-weight:700;cursor:pointer}
+#community .feed-add-tools .feed-add-toggle span{font-size:1.2rem;line-height:1}
+#community .feed-add-actions{display:grid;width:min(100%,17rem);gap:.25rem;margin-block:.35rem .6rem;padding:.4rem;border:1px solid var(--line);border-radius:.65rem;background:var(--surface)}
+#community .feed-add-actions :is(button,a){display:flex;align-items:center;min-height:44px;padding:.4rem .65rem;text-align:left;border:0;border-radius:.4rem;background:transparent;color:var(--accent);font-weight:650;text-decoration:none}
+#community .feed-add-actions :is(button,a):is(:hover,:focus-visible){background:var(--bg);text-decoration:underline}
+#community .feed-add-tools .composer{margin-block:.6rem 0}
