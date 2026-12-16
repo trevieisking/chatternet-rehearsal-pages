@@ -46,6 +46,10 @@ export function rankVisibleFeaturedPosts(posts,scoreFor){
     .sort((a,b)=>b.score-a.score||a.index-b.index).slice(0,5);
 }
 
+export function sampleHomeInboxDescription(unread){
+  return unread>0?unread+' unread '+(unread===1?'conversation':'conversations')+'.':'See your conversations.';
+}
+
 export function renderCommunity(target,result,{route={kind:'feed'},navigation=false,memberships=new Set(),postByline=null,postActions=null,compose=null,reactionTotals=true,commentAuthor=null,groupExtras=null,feedExtras=null,feedTag=null,postPicture=null,postReport=null,postShare=null,commentActions=null,postBookmark=null,feedViews=false,homeInbox=null,homeStarter=null,feedBrowse=null,homeEvents=null,featured=null,friendPosts=null}={}){
   const doc=target.ownerDocument;
   const make=(tag,text)=>Object.assign(doc.createElement(tag),{textContent:text});
@@ -75,14 +79,14 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     if(result.state==='ready'){
       items.push(['Find friends','Pick up a connection or discover someone new.','#friends'],
         ['See events','Find upcoming community events.','#events']);
-      if(homeInbox)items.push(['Open Inbox',homeInbox.unread>0
-        ? homeInbox.unread+' unread '+(homeInbox.unread===1?'conversation':'conversations')+'.'
-        : 'See your conversations.','#inbox',homeInbox.launch]);
+      if(homeInbox)items.push(['Open Inbox',sampleHomeInboxDescription(homeInbox.unread),'#inbox',homeInbox.launch]);
     }
     for(const [label,description,href,launch] of items){
       const tile=link('',href);
       tile.className='community-shortcut';
-      tile.append(make('strong',label),make('span',description));
+      const detail=make('span',description);
+      if(href==='#inbox'&&homeInbox)detail.dataset.homeInboxCount='';
+      tile.append(make('strong',label),detail);
       if(launch)tile.addEventListener('click',event=>{
         if(event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)launch(tile,event);
       });
