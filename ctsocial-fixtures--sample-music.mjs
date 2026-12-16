@@ -50,14 +50,65 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   const note=make('p');note.setAttribute('role','status');
   const player=make('div');
-  let audio=null,url=null,opener=null,playingId=null;
-  function stop(){
+  const queuePanel=make('section');queuePanel.setAttribute('aria-label','Play next queue');queuePanel.hidden=true;
+  let audio=null,url=null,opener=null,playingId=null,queuedId=null;
+  const queued=()=>demos.find(track=>track.id===queuedId&&state.source(view,result,track.id));
+  function setQueue(id){
+    queuedId=id;
+    const track=queued();
+    queuePanel.hidden=!track;
+    queuePanel.replaceChildren();
+    if(!track)return;
+    const clear=button('Clear Play next');
+    clear.onclick=()=>{
+      if(!section.isConnected||currentView()!==view)return;
+      setQueue(null);note.textContent='Play next cleared.';
+      (player.querySelector('button')??list.querySelector('[data-sample-track]')??heading).focus();
+    };
+    queuePanel.append(make('p','Up next: '+track.title),clear);
+  }
+  function stop(clearQueue=true){
+    if(clearQueue)setQueue(null);
     if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null;}
     if(url){URL.revokeObjectURL(url);url=null;}
     player.replaceChildren();opener=null;playingId=null;
   }
   const list=make('ul');
   list.setAttribute('aria-label','Audio tracks');
+  function playTrack(item,origin){
+    if(!section.isConnected||currentView()!==view)return;
+    const source=state.source(view,result,item.id);
+    if(!source)return;
+    if(queuedId===item.id)setQueue(null);
+    stop(false);
+    opener=origin;playingId=item.id;
+    const handle=audio=make('audio');
+    audio.className='sample-music-player';audio.controls=true;
+    audio.setAttribute('aria-label','Audio player for '+item.title);
+    if(typeof source!=='string')url=URL.createObjectURL(source);
+    audio.src=url??source;
+    const close=button('Close player');
+    const controls=make('section');controls.setAttribute('aria-label','Now playing');
+    controls.append(make('h3',item.title),audio,close);
+    player.append(controls);
+    close.onclick=()=>{
+      const origin=opener;
+      const currentTrack=[...list.querySelectorAll('[data-sample-track]')].find(btn=>btn.dataset.sampleTrack===playingId);
+      stop();note.textContent='Player closed.';
+      (origin?.isConnected?origin:currentTrack??section.querySelector('#find-sample-track')??heading).focus();
+    };
+    const failed=()=>{if(audio===handle)note.textContent='This audio could not play. Try a different MP3 or WAV.';};
+    audio.addEventListener('error',failed);
+    note.textContent='Selected '+item.title+'.';
+    audio.addEventListener('ended',()=>{
+      if(audio!==handle||!section.isConnected||currentView()!==view)return;
+      const next=queued();
+      setQueue(null);
+      if(next)playTrack(next,list.querySelector('[data-sample-track="'+next.id+'"]')??origin);
+    },{once:true});
+    audio.play().catch(failed);
+    close.focus();
+  }
   function showTracks(query=browse.query.trim().toLocaleLowerCase('en-GB')){
     list.replaceChildren();
     const tracks=state.list(view,result).filter(item=>[item.title,item.description,item.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
@@ -67,33 +118,16 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
       play.dataset.sampleTrack=item.id;
       li.append(make('h3',item.title),make('p',item.scope),play);
       if(item.description)li.insertBefore(make('p',item.description),play);
-      play.onclick=()=>{
-        if(currentView()!==view)return;
-        const source=state.source(view,result,item.id);
-        if(!source)return;
-        stop();
-        opener=play;playingId=item.id;
-        const handle=audio=make('audio');
-        audio.className='sample-music-player';audio.controls=true;
-        audio.setAttribute('aria-label','Audio player for '+item.title);
-        if(typeof source!=='string')url=URL.createObjectURL(source);
-        audio.src=url??source;
-        const close=button('Close player');
-        const controls=make('section');controls.setAttribute('aria-label','Now playing');
-        controls.append(make('h3',item.title),audio,close);
-        player.append(controls);
-        close.onclick=()=>{
-          const origin=opener;
-          const currentTrack=[...list.querySelectorAll('[data-sample-track]')].find(btn=>btn.dataset.sampleTrack===playingId);
-          stop();note.textContent='Player closed.';
-          (origin?.isConnected?origin:currentTrack??section.querySelector('#find-sample-track')??heading).focus();
+      play.onclick=()=>playTrack(item,play);
+      if(demos.some(track=>track.id===item.id)){
+        const addNext=button('Play next: '+item.title);
+        addNext.onclick=()=>{
+          if(!section.isConnected||currentView()!==view||!state.source(view,result,item.id))return;
+          if(playingId===item.id&&!audio?.ended){note.textContent=item.title+' is already playing.';return;}
+          setQueue(item.id);note.textContent='Queued '+item.title+'.';
         };
-        const failed=()=>{if(audio===handle)note.textContent='This audio could not play. Try a different MP3 or WAV.';};
-        audio.addEventListener('error',failed);
-        note.textContent='Selected '+item.title+'.';
-        audio.play().catch(failed);
-        close.focus();
-      };
+        li.append(addNext);
+      }
       if(item.scope==='Only me'){
         const remove=button('Remove '+item.title);
         remove.onclick=()=>{
@@ -109,7 +143,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   active.set(target,()=>{stop();active.delete(target);});
   const searchControls=sampleMediaSearch(doc,'track',browse,query=>showTracks(query));
-  section.append(note,player,searchControls,list);
+  section.append(note,player,queuePanel,searchControls,list);
   if(view==='owner'){
     const form=make('form');
     const title=Object.assign(make('input'),{placeholder:'Audio title',required:true,maxLength:96});
