@@ -21,7 +21,7 @@ import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} 
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=profile-photo-20261216';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-vlogs-20261216';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
-import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=event-capacity-20261216';
+import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=event-date-range-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=activity-filter-20261216';
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=chat-shared-media-20261216';
@@ -275,7 +275,7 @@ const sampleVideos=gate(makeSampleVideos({canReadAuthor:canReadPublished}),{addL
 let lastPhoto=null,lastVideo=null,profilePhotoReturn=null,profileVideoReturn=null,profileSettingsReturn=null;
 const mediaBrowse={photos:{query:''},mine:{query:''},videos:{query:''},audio:{query:''}};
 let returnEvent=null,returnPoll=null;
-const eventFilters={query:'',scope:'all'},pollFilters={query:'',scope:'all'},blogFilters={query:'',scope:'all'},vlogFilters={query:'',scope:'all'};
+const eventFilters={query:'',scope:'all',from:'',through:''},pollFilters={query:'',scope:'all'},blogFilters={query:'',scope:'all'},vlogFilters={query:'',scope:'all'};
 const rememberPoll=id=>{returnPoll=id;};
 const notices=makeSampleNotifications();
 const groupAlerts=makeSampleGroupAlerts((view,id)=>{
@@ -1072,7 +1072,7 @@ picker.addEventListener('change',()=>{
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';feedQueries.friends='';feedComments.all=true;feedComments.joined=true;feedComments.friends=true;featuredSort='likes';expandedFeedPosts.clear();
-  returnEvent=null;eventFilters.query='';eventFilters.scope='all';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';vlogFilters.query='';lastPhoto=null;lastVideo=null;profilePhotoReturn=null;profileVideoReturn=null;
+  returnEvent=null;eventFilters.query='';eventFilters.scope='all';eventFilters.from=eventFilters.through='';returnPoll=null;pollFilters.query='';pollFilters.scope='all';blogFilters.query='';blogFilters.scope='all';vlogFilters.query='';lastPhoto=null;lastVideo=null;profilePhotoReturn=null;profileVideoReturn=null;
   for(const profile of Object.values(mediaBrowse))profile.query='';
   if(picker.value==='moderator'&&location.hash!=='#moderation'){
     location.hash='#moderation';
