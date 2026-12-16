@@ -479,3 +479,13 @@
   .community-preview-doc .brandbar .header:has(.header-search-open:not([hidden])) .brand{width:var(--phone-wordmark-width)}
   .community-preview-doc .brandbar .header:has(.header-search-open:not([hidden])) .community-tools{justify-self:end}
 }
+
+/* Keep the Feed headed by posts; group descriptions belong in the Groups directory. */
+#community .feed-group-shortcuts{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-block:.45rem .6rem}
+#community .feed-group-shortcuts>a{display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:.3rem .75rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--accent);font-size:.875rem;line-height:1.2;overflow-wrap:anywhere}
+#community .feed-group-shortcuts>a.feed-group-directory{background:#ede2fb;border-color:#cbb8e4;color:#49276e}
+#community .feed-group-shortcuts>a:is(:hover,:focus-visible){background:#f3eafa;text-decoration:underline}
+@media(max-width:480px){
+  #community .feed-group-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #community .feed-group-shortcuts>a{justify-content:center;text-align:center;padding-inline:.22rem}
+}

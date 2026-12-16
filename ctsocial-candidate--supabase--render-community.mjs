@@ -215,15 +215,6 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     target.replaceChildren(make('p',result.state==='locked'?'Sign in with an invited account.':'The community is not available.'));
     return;
   }
-  const groupList=make('ul','');
-  for(const group of result.groups){
-    const item=make('li','');
-    const privacy={public:'Public group',private:'Private group',unlisted:'Unlisted group'}[group.privacy];
-    item.append(navigation?groupLink(group,'directory:'+group.id):make('strong',group.name));
-    if(privacy)item.append(make('p',privacy));
-    item.append(make('p',group.description));
-    groupList.append(item);
-  }
   const feed=make('section','');
   if(route.scope==='featured'&&featured){
     feed.append(focusHeading('h2','Featured'),feedViewNav('featured'),
@@ -271,10 +262,32 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
   feed.append(navigation?focusHeading('h2','Recent posts'):make('h2','Recent posts'));
   if(feedViews)feed.append(feedViewNav(feedTag?null:'all'));
   if(feedTag){feedExtras?.(feed);target.replaceChildren(feed);return;}
+  if(navigation&&route.kind==='feed'){
+    const shortcuts=make('nav','');
+    shortcuts.className='feed-group-shortcuts';
+    shortcuts.setAttribute('aria-label','Feed group shortcuts');
+    const directory=link('Browse groups','#groups');
+    directory.className='feed-group-directory';
+    shortcuts.append(directory);
+    for(const group of result.groups)shortcuts.append(groupLink(group,'directory:'+group.id));
+    feed.append(shortcuts);
+  }
   if(compose)feed.append(compose);
   feedExtras?.(feed);
   appendFeedPosts(feed,result.posts,'feed','No posts to show.');
-  target.replaceChildren(make('h2','Groups'),groupList,feed);
+  if(navigation&&route.kind==='feed')target.replaceChildren(feed);
+  else {
+    const groupList=make('ul','');
+    for(const group of result.groups){
+      const item=make('li','');
+      const privacy={public:'Public group',private:'Private group',unlisted:'Unlisted group'}[group.privacy];
+      item.append(navigation?groupLink(group,'directory:'+group.id):make('strong',group.name));
+      if(privacy)item.append(make('p',privacy));
+      item.append(make('p',group.description));
+      groupList.append(item);
+    }
+    target.replaceChildren(make('h2','Groups'),groupList,feed);
+  }
 
   function appendFeedPosts(parent, posts, from, empty){
     if(!feedBrowse){
