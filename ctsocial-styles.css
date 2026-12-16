@@ -74,6 +74,8 @@
 .sample-inbox{width:min(640px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:clamp(12px,4vw,24px);border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);overflow-wrap:anywhere}
 .sample-inbox::backdrop{background:#28203d66}
 .sample-inbox h2{margin:.25rem 0}
+.sample-inbox .sample-inbox-person{display:inline-flex;align-items:center;gap:.5rem;min-width:0;max-width:100%;overflow-wrap:anywhere}
+.sample-inbox .sample-inbox-person>.avatar{position:relative;box-sizing:border-box;inline-size:36px;block-size:36px;flex:none;overflow:hidden;border-radius:8px}
 .sample-inbox article small{display:block;color:var(--muted);margin:.1rem 0 .35rem}
 .sample-inbox-day{display:flex;align-items:center;gap:.6rem;margin:.9rem 0 .55rem;text-align:center;color:#49276e;font-size:.9rem}
 .sample-inbox-day::before,.sample-inbox-day::after{content:"";height:1px;flex:1 0 .6rem;background:var(--line)}

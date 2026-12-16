@@ -24,7 +24,7 @@ import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=group-event-calendar-toggle-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notification-unread-20261216';
-import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=inbox-local-time-20261216';
+import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=messenger-avatar-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=inbox-local-time-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs?v=profile-settings-return-20261216';
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-about-read-more-20261216';
@@ -175,7 +175,12 @@ const sampleInbox=mountSampleInbox(document,()=>{
     if(inboxScroll)window.scrollTo({...inboxScroll,behavior:'instant'});
     inboxScroll=null;
   }
-},inboxState);
+},inboxState,{threadAvatar:(doc,view,id)=>{
+  const profileId=inboxState.profileForThread(view,id);
+  if(!profileId||!sampleSettings.mayOpenProfile(view,profileId))return null;
+  const profile=sampleProfile(view,profileId);
+  return profile?sampleAvatar(doc,profile,false,sampleAppearance.read(view,profileId)?.avatar):null;
+}});
 window.addEventListener('pagehide',sampleInbox.cancelMedia);
 window.addEventListener('pagehide',()=>stopSampleGroupMedia(target));
 function enterSampleInbox(launcher=messagesTrigger){
