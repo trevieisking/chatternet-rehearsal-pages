@@ -12,7 +12,7 @@ import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-delivery-filter-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=moderation-queue-search-20261216';
-import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-note-limit-20261216';
+import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-draft-tab-20261216';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
@@ -858,6 +858,7 @@ let sampleUploadPanel=null;
 function refresh({moveFocus=false,fromHash=null}={}){
   sampleUploadPanel?.stop();
   const key=picker.value==='moderator'||Object.hasOwn(views,picker.value)?picker.value:'signedOut';
+  sampleReports.pruneDrafts(key,()=>reportableSnapshot(key));
   const prefs=sampleSettings.read(key);
   const ownName=sampleSettings.displayName();
   refreshMessenger(key,ownName);
@@ -1424,6 +1425,7 @@ settingsShortcut.addEventListener('click',()=>{
 picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   headerSearch.sync(picker.value);
+  sampleReports.setDraftView(picker.value);
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
   reportReturn=null;returnPerson=undefined;inboxProfileReturn=null;inboxAlertReturn=null;activityAlertReturn=null;profileSettingsReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
