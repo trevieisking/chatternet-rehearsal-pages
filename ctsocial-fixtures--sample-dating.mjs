@@ -381,8 +381,24 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
           }
       }
       for(const [action,label] of [...actions,['block','Block']]){
-        const control=button(label);control.setAttribute('aria-label',label+': '+person.name);control.onclick=()=>decide(action);
+        const control=button(label);control.setAttribute('aria-label',label+': '+person.name);
         card.append(control,d.createTextNode(' '));
+        if(action!=='unmatch'){control.onclick=()=>decide(action);continue;}
+        control.setAttribute('aria-haspopup','dialog');
+        const dialog=make('dialog'),title=make('h4','Unmatch with '+person.name+'?');
+        title.id='dating-unmatch-title-'+person.id;
+        dialog.setAttribute('aria-labelledby',title.id);
+        const details=make('p','This removes the sample match and clears any saved conversation starter. Nothing is sent.');
+        details.id='dating-unmatch-details-'+person.id;
+        dialog.setAttribute('aria-describedby',details.id);
+        const keep=button('Keep match'),confirm=button('Unmatch');
+        const stillHere=()=>currentView()===view&&target.contains(page)&&content.contains(card)&&state.rows(view,result,true).some(row=>row.id===person.id);
+        control.onclick=()=>{if(stillHere()&&!dialog.open){dialog.showModal();keep.focus();}};
+        keep.onclick=()=>dialog.close();
+        dialog.onclose=()=>{if(stillHere())control.focus();};
+        confirm.onclick=()=>{if(dialog.open&&stillHere()){dialog.close();decide(action);}};
+        dialog.append(title,details,keep,confirm);
+        card.append(dialog);
       }
       const report=button('Report sample profile');
       report.setAttribute('aria-label','Report sample profile: '+person.name);
