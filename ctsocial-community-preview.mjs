@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-about-read-more-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-manage-top-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-manage-role-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
@@ -392,7 +392,7 @@ function sampleBookmark(post,view,onSavedPage,selected){
     if(onSavedPage){
       finishAction('Removed from Saved.');
       (target.querySelector('[data-preview-bookmark]')??target.querySelector('h2[tabindex]'))?.focus();
-    }else finishAction(outcome==='saved'?'Saved for later. Only you can see your list.':'Removed from Saved.',post.id,'[data-preview-bookmark]');
+    }else finishAction(outcome==='saved'?'Saved for later. Only you can see your list.':'Removed from Saved.',post.id,'.feed-manage-post>summary');
   };
   return save;
 }
@@ -526,20 +526,31 @@ function sampleComposer({canUse,onSuccess}){
   });
   return form;
 }
-function sampleAuthorControls(post,comment=null){
+function appendPostMenuActions(box,summary,actions){
+  box.className='feed-manage-post';
+  const panel=document.createElement('div');panel.className='feed-post-manage-options';
+  panel.append(...actions);box.append(panel);
+  box.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&box.open&&!box.querySelector('dialog[open]')){
+      event.preventDefault();box.open=false;summary.focus();
+    }
+  });
+}
+function samplePostManage(post,view,extras){
+  const author=view==='owner'&&!post.id.startsWith('sample-group-')?sampleAuthorControls(post,null,extras):null;
+  if(author||!extras.length)return author;
+  const box=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Manage post';box.append(summary);appendPostMenuActions(box,summary,extras);
+  return box;
+}
+function sampleAuthorControls(post,comment=null,extras=[]){
   if(picker.value!=='owner'||(comment?!/^sample-local-reply-[1-9][0-9]*$/.test(comment.id):!sampleActions.mayManagePost('owner',post.id)))return null;
   const label=comment?'comment':'post',id=post.id;
   const box=document.createElement('details');
   const summary=document.createElement('summary');summary.textContent=comment?'Manage comment':'Manage post';box.append(summary);
   const edit=button('Edit '+label),remove=button('Remove '+label);
   if(comment)box.append(edit,remove);
-  else{
-    box.className='feed-manage-post';
-    const actions=document.createElement('div');actions.className='feed-post-manage-options';actions.append(edit,remove);box.append(actions);
-    box.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&box.open&&!box.querySelector('dialog[open]')){event.preventDefault();box.open=false;summary.focus();}
-    });
-  }
+  else appendPostMenuActions(box,summary,[edit,remove,...extras]);
   const origin=location.hash;
   const here=()=>picker.value==='owner'&&location.hash===origin&&target.contains(box);
   for(const control of [edit,remove])control.setAttribute('aria-haspopup','dialog');
@@ -1011,7 +1022,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }:null,
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
-    postManage:key==='owner'?post=>post.id.startsWith('sample-group-')?null:sampleAuthorControls(post):null,
+    postManage:(post,extras)=>samplePostManage(post,key,extras),mergePersonalPostActions:route.kind==='feed',
     postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
     postReport:(doc,post,from)=>{
       reportLinkResult??=reportableSnapshot(key);
@@ -1099,7 +1110,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
       refresh();
       const restored=[...target.querySelectorAll('[data-feed-hide-post]')].find(node=>node.dataset.feedHidePost===id);
       actionMessage.textContent=restored?'Post restored to your Feed.':'Hide undone. Your current Feed filters still apply.';
-      (restored??target.querySelector('h2[tabindex]'))?.focus();
+      (restored?.closest('.feed-manage-post')?.querySelector('summary')??restored??target.querySelector('h2[tabindex]'))?.focus();
     };
     actions.append(hint,undo);
     if(hidden.size>1){
@@ -1111,7 +1122,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
         refresh();
         const first=[...target.querySelectorAll('[data-feed-hide-post]')].find(node=>ids.has(node.dataset.feedHidePost));
         actionMessage.textContent='Hidden posts restored. Your current Feed filters still apply.';
-        (first??target.querySelector('h2[tabindex]'))?.focus();
+        (first?.closest('.feed-manage-post')?.querySelector('summary')??first??target.querySelector('h2[tabindex]'))?.focus();
       };
       actions.append(restore);
     }
