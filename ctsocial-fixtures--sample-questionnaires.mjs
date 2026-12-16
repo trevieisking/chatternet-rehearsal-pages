@@ -88,7 +88,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   return {create,submit,withdraw,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
 }
 
-export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView}){
+export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView,groupName=null}){
   const d=host.ownerDocument,make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const panel=make('section');panel.className='sample-questionnaires';host.append(panel);
   const here=()=>panel.isConnected&&view===currentView();
@@ -115,6 +115,10 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
     if(scope==='site'){
       audience=make('select');audience.add(new Option('Only me','only-me'));audience.add(new Option('Chatternet community','community'));
       labelField(form,'Who can see this?',audience);
+    }else if(kind==='poll'&&groupName){
+      const audienceNote=make('p');
+      audienceNote.append(make('strong',groupName),d.createTextNode(' · Active group members only'));
+      form.append(audienceNote);
     }
     const fields=make('div');form.append(fields);
     const drafts=[];

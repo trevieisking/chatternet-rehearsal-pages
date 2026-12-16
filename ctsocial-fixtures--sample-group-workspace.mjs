@@ -1,5 +1,5 @@
 import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=group-event-20261215';
-import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quizzes-20261215';
+import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=group-poll-20261216';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
 
@@ -624,7 +624,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       view,groupScope:id,groupName:base.name,current:()=>{const actor=currentView();return {view:actor,result:state.eventResult(actor,id)};}
     });
   }else if(tab==='polls'||tab==='quizzes'){
-    mountSampleQuestionnaires(main,state.questionnaires,{view,scope:id,kind:tab==='polls'?'poll':'quiz',currentView});
+    mountSampleQuestionnaires(main,state.questionnaires,{view,scope:id,kind:tab==='polls'?'poll':'quiz',currentView,groupName:base.name});
   }
   target.replaceChildren(page);
 }
