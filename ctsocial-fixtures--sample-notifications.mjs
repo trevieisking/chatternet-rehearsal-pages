@@ -9,6 +9,10 @@ export function makeSampleNotifications(){
     ...(view==='owner'?activityExamples:[]),...activityRows
   ];
   return {
+    markUnread(view,id,prefs={},activityRows=[]){
+      if(!['owner','member'].includes(view)||!visible(view,prefs,activityRows).some(n=>n.id===id))return false;
+      return seen.get(view)?.delete(id)??false;
+    },
     list(view,inboxThreads,prefs={},activityRows=[]){
       if(!['owner','member'].includes(view))return {activities:[],unreadMessages:0,archivedUnreadMessages:0,eligible:false};
       const unread=prefs.messageAlerts===false?[]:inboxThreads.filter(t=>t.unread&&!t.muted);
@@ -33,7 +37,7 @@ export function makeSampleNotifications(){
     }
   };
 }
-export function renderSampleNotifications(slot,summary,{openInbox,openActivity,markRead,markActivityRead,activityFilter='unread',setActivityFilter,feedback=''}){
+export function renderSampleNotifications(slot,summary,{openInbox,openActivity,markRead,markUnread,markActivityRead,activityFilter='unread',setActivityFilter,feedback=''}){
   const d=slot.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const status=make('p');
@@ -81,11 +85,16 @@ export function renderSampleNotifications(slot,summary,{openInbox,openActivity,m
       if(openActivity)link.addEventListener('click',event=>openActivity(event,notification.id));
       const read=Object.assign(make('button','Mark read'),{type:'button'});
       read.setAttribute('aria-label','Mark read: '+notification.text);
-      read.dataset.sampleMarkRead='';
+      read.dataset.sampleMarkRead=notification.id;
       read.addEventListener('click',()=>markRead(notification.id));
       item.append(make('p',notification.text),link,d.createTextNode(' '));
       if(notification.unread)item.append(read);
-      else item.append(make('small','Read'));
+      else{
+        const unread=Object.assign(make('button','Mark unread'),{type:'button'});
+        unread.setAttribute('aria-label','Mark unread: '+notification.text);
+        unread.addEventListener('click',()=>markUnread(notification.id));
+        item.append(make('small','Read'),d.createTextNode(' '),unread);
+      }
       list.append(item);
     }
     slot.append(list);
