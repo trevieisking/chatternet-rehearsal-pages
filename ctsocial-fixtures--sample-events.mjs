@@ -135,6 +135,13 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
   function dateLine(event,utc=false){
     return Object.assign(make('time',labelEventTime(event.start,utc)),{dateTime:event.start});
   }
+  function appendAvailability(row,event){
+    if(event.cancelled||!Number.isInteger(event.capacity)||event.capacity<1||!Number.isInteger(event.count))return;
+    const count=Math.max(0,event.capacity-event.count);
+    const capacity=make('p',count===0?'Full':count===1?'1 place left':count+' places left');
+    capacity.className='status';
+    row.append(capacity);
+  }
   const screen=make('section');screen.className='card';
   const eventsHome=groupScope?'#group-section='+groupScope+'&events':'#events';
   const entryHref=id=>groupScope?eventsHome+'&'+id:'#event='+id;
@@ -313,7 +320,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
         const row=make('li'),entry=link(item.title,entryHref(item.id));
         entry.addEventListener('click',()=>onSelect(item.id));if(restoreId===item.id)focus=entry;
         const detail=make('p');detail.append(dateLine(item),doc.createTextNode((item.location?' · '+item.location:'')+(item.cancelled?' · Cancelled':item.audience==='only-me'?' · Only me':'')));
-        row.append(entry,detail);
+        row.append(entry,detail);appendAvailability(row,item);
         if(state.going(view,result,item.id))row.append(make('p','You’re going in this sample.'));
         list.append(row);
       }
@@ -350,7 +357,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       entry.addEventListener('click',()=>onSelect(item.id));
       if(restoreId===item.id)focus=entry;
       const detail=make('p');detail.append(dateLine(item),doc.createTextNode((item.location?' · '+item.location:'')+(item.cancelled?' · Cancelled':item.audience==='only-me'?' · Only me':'')));
-      row.append(entry,detail);
+      row.append(entry,detail);appendAvailability(row,item);
       if(state.going(view,result,item.id))row.append(make('p','You’re going in this sample.'));
       list.append(row);
     }

@@ -1,4 +1,4 @@
-import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=group-event-calendar-toggle-20261216';
+import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=event-availability-list-20261216';
 import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=poll-results-close-20261216';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture,samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs?v=group-page-inline-picture-20261216';
