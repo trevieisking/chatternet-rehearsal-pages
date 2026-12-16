@@ -270,7 +270,8 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       else if(item.groupId&&state.isParticipant(view))screen.append(make('p','Join '+item.groupName+' to RSVP.'));
       else screen.append(make('p','RSVP is unavailable in this sample view.'));
     }
-    screen.append(link(groupScope?'Back to group events':route.from==='home'?'Back to Home':'Back to Events',route.from==='home'&&!groupScope?'#home':eventsHome));addFeedBack();
+    screen.append(link(groupScope?'Back to group events':route.from==='home'?'Back to Home':'Back to Events',route.from==='home'&&!groupScope?'#home':eventsHome));
+    if(route.from!=='home')addFeedBack();
     target.replaceChildren(screen);
     return null;
   }
