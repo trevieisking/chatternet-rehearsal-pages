@@ -13,7 +13,7 @@ import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-
 import {sampleHyperlocalRoute,canOpenSampleHyperlocal,sampleHyperlocalRows,renderSampleHyperlocal} from './ctsocial-fixtures--sample-hyperlocal.mjs?v=hyperlocal-v1-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=moderation-queue-search-20261216';
-import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink,mountContactEmailCopy} from './ctsocial-fixtures--sample-post-reports.mjs?v=contact-address-copy-20261216';
+import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink,mountContactEmailCopy} from './ctsocial-fixtures--sample-post-reports.mjs?v=my-reports-layout-20261216';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
