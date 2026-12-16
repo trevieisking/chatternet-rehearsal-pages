@@ -1,5 +1,6 @@
 // Per-view, in-memory reporting rehearsal; no real submissions.
 const reportReasons=['Spam or scam','Harassment','Inappropriate content','Something else'];
+const reporterStatuses={open:'Waiting for review','follow-up':'Under follow-up',dismissed:'Review closed'};
 export function sampleReportsRoute(hash){
   if(hash==='#reports')return {kind:'list'};
   if(!hash.startsWith('#report-post='))return null;
@@ -18,7 +19,7 @@ export function makeSampleReports(now=()=>new Date()){
   }
   function list(view,result){
     if(view==='signedOut'||result?.state!=='ready')return [];
-    return (byView.get(view)??[]).map(({postId,...row})=>({...row}));
+    return (byView.get(view)??[]).map(({postId,...row})=>({...row,reviewStatus:reporterStatuses[decisions.get(row.id)??'open']}));
   }
   function submit(view,result,id,reason,note){
     if(!postFor(view,result,id)||!reportReasons.includes(reason)||typeof note!=='string'||note.trim().length>400)return 'invalid';
@@ -75,7 +76,7 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
       const list=make('ul');list.setAttribute('aria-label','Your sample reports');
       for(const row of rows){
         const item=make('li'),date=Object.assign(make('time',row.date.slice(0,10)),{dateTime:row.date});
-        item.append(make('strong',row.reason),make('p','Saved in this preview · '+row.id),date);
+        item.append(make('strong',row.reason),make('p','Status: '+row.reviewStatus),make('p','Saved in this preview · '+row.id),date);
         if(row.note)item.append(make('p',row.note));
         list.append(item);
       }
