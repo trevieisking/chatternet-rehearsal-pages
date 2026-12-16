@@ -339,3 +339,7 @@
 #community .sample-messages-page{position:static;inset:auto;width:100%;max-width:none;max-height:none;margin:0;overflow:visible;overscroll-behavior:auto;min-width:0}
 #community .sample-messages-page .row{gap:.6rem}
 #community .sample-messages-page .sample-inbox-thread-nav{position:static}
+
+/* Post bylines crop uploaded photos to the same square as the sample portrait. */
+#community [data-sample-post-byline] > .avatar{position:relative;inline-size:44px;block-size:44px;overflow:hidden}
+#community [data-sample-post-byline] > .avatar > .sample-avatar-upload{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover;border-radius:0}
