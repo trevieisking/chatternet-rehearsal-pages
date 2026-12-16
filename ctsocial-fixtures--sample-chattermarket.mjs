@@ -97,7 +97,10 @@ const exampleListings=[
 ];
 export function sampleMarketRoute(hash){
   if(hash==='#listing-new')return {kind:'edit',id:null,saved:false};
-  if(hash.startsWith('#listing-edit='))return {kind:'edit',id:/^#listing-edit=(local-[1-9][0-9]*)$/.exec(hash)?.[1]??'invalid',saved:false};
+  if(hash.startsWith('#listing-edit=')){
+    const edit=/^#listing-edit=(local-[1-9][0-9]*)(?:&from=(mine))?$/.exec(hash);
+    return {kind:'edit',id:edit?.[1]??'invalid',mine:edit?.[2]==='mine',saved:false};
+  }
   if(hash==='#market-mine')return {kind:'list',mine:true,saved:false};
   const mine=/^#market-mine&saved=(local-[1-9][0-9]*)$/.exec(hash);
   if(mine)return {kind:'list',mine:true,saved:false,savedId:mine[1]};
@@ -107,12 +110,12 @@ export function sampleMarketRoute(hash){
   if(shop)return {kind:'list',shop:shop[1],saved:false};
   if(hash==='#market'||hash==='#market-saved')return {kind:'list',saved:hash.endsWith('-saved')};
   if(!hash.startsWith('#listing='))return null;
-  const match=/^#listing=([a-z][a-z0-9-]*)(?:&option=(option-[a-z0-9-]+))?(&from=saved)?$/.exec(hash);
-  const route={kind:'listing',id:match?.[1]??null,saved:!!match?.[3]};
+  const match=/^#listing=([a-z][a-z0-9-]*)(?:&option=(option-[a-z0-9-]+))?(?:&from=(saved|mine))?$/.exec(hash);
+  const route={kind:'listing',id:match?.[1]??null,saved:match?.[3]==='saved',mine:match?.[3]==='mine'};
   if(match?.[2])route.option=match[2];return route;
 }
 export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Date.now()){
-  const saved=new Map(),filters=new Map(),created=new Map(),heldExamples=new Set(),sentReports=new Map(),shops=new Map();
+  const saved=new Map(),filters=new Map(),sellerFilters=new Map(),created=new Map(),heldExamples=new Set(),sentReports=new Map(),shops=new Map();
   let nextListing=0,nextOption=0;
   const eligible=(view,result)=>view!=='signedOut'&&result?.state==='ready';
   const marked=(view,id)=>saved.get(view)?.has(id)??false;
@@ -249,7 +252,16 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     reportIds.set(id,request);return true;
   }
   return {eligible,list,shop,saveShop,shopItems,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
-    setFilter:(view,filter)=>filters.set(view,filter)};
+    setFilter:(view,filter)=>filters.set(view,filter),
+    readSellerFilter:view=>sellerFilters.get(view)??'all',
+    setSellerFilter:(view,value)=>{if(marketSeller(view)&&sellerStatuses.has(value))sellerFilters.set(view,value);}};
+}
+const sellerStatuses=new Map([['all','All statuses'],['draft','Drafts'],['pending','Awaiting review'],['approved','Approved'],['sold-ended','Sold or ended'],['declined','Declined'],['archived','Archived'],['hidden','Hidden by admin']]);
+function sellerStatus(row){
+  if(row.review==='Archived')return 'archived';
+  if(row.review==='Hidden by admin')return 'hidden';
+  if(row.sold||(row.review==='Approved'&&row.window==='ended'))return 'sold-ended';
+  return row.review==='Approved'?'approved':row.review==='Pending'?'pending':row.review==='Declined'?'declined':'draft';
 }
 function marketSaleSummary(row,{includeBuyerFacts=true}={}){
   const summary=[];
@@ -585,15 +597,16 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     };
     form.append(label('Listing name',name.id),name,label('Currency',currency.id),currency,priceLabel,amount,label('Category',category.id),category,label('Section in your shop (optional)',shopSection.id),shopSection,
       label('Description',desc.id),desc,setup,checkout,optionSet,label('Listing photos',file.id),file,
-      make('p','Up to five PNG, JPG or WebP photos, 2 MB each. Nothing uploads.'),photos,submit,status,link('Cancel','#market'));
+      make('p','Up to five PNG, JPG or WebP photos, 2 MB each. Nothing uploads.'),photos,submit,status,link('Cancel',route.mine&&initial?'#listing='+initial.id+'&from=mine':'#market'));
     page.append(make('p','Only you can see this sample listing in this tab. Nothing is offered for sale.'),form);
     updateSaleForm();drawPhotos();drawOptions();
   }else if(route.kind==='listing'){
-    const item=state.list(view,result).find(row=>row.id===route.id&&(!route.saved||row.saved));
+    const item=state.list(view,result).find(row=>row.id===route.id&&(!route.saved||row.saved)&&(!route.mine||row.own));
     page.append(heading(item?.name??'Listing unavailable'),tab);
     if(item){
+      const origin=route.mine?'&from=mine':route.saved?'&from=saved':'';
       const selected=item.options.find(option=>option.key===route.option);
-      const optionLink=key=>'#listing='+item.id+(key?'&option='+key:'')+(route.saved?'&from=saved':'');
+      const optionLink=key=>'#listing='+item.id+(key?'&option='+key:'') + origin;
       const trading=(!item.window||item.window==='open')&&!item.sold&&(item.options.length>0||item.stock!==0);
       const optionDisplay=!item.sold&&item.window!=='ended';
       const available=Boolean(trading&&selected&&selected.available!==false&&selected.stock!==0);
@@ -703,7 +716,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         else if(item.review!=='Hidden by admin')change('archive','Archive listing');
         const remove=Object.assign(make('button','Remove private listing'),{type:'button'});
         remove.onclick=()=>{if(currentView()===view&&target.contains(page)&&state.remove(view,result,item.id))go('#market');};
-        if(!['Archived','Hidden by admin'].includes(item.review)&&!item.sold)controls.append(link('Edit listing','#listing-edit='+item.id));
+        if(!['Archived','Hidden by admin'].includes(item.review)&&!item.sold)controls.append(link('Edit listing','#listing-edit='+item.id+(route.mine?'&from=mine':'')));
         controls.append(remove);
       }
       if(!['Archived','Hidden by admin'].includes(item.review))page.append(saveButton(item,(saved,button)=>{
@@ -733,7 +746,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const share=shareListing(doc,item);if(share)page.append(share);
       page.append(status);
     }else page.append(make('p','This listing isn’t available in this preview.'));
-    page.append(link(route.saved?'Back to Saved listings':'Back to Chattermarket',route.saved?'#market-saved':'#market'));
+    page.append(link(route.mine?'Back to My listings':route.saved?'Back to Saved listings':'Back to Chattermarket',route.mine?'#market-mine':route.saved?'#market-saved':'#market'));
   }else{
     const design=route.shop?state.shop(view,result,route.shop):null;
     if(route.shop&&!design){
@@ -761,20 +774,23 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     for(const name of design?.sections??[])section.add(new Option(name,name));
     const list=make('div');if(design)list.className='market-store-list';
     const count=make('p');count.setAttribute('role','status');
+    const sellerFilter=Object.assign(make('select'),{id:'sample-seller-status'});
+    for(const [value,label] of sellerStatuses)sellerFilter.add(new Option(label,value));
+    sellerFilter.value=route.mine?state.readSellerFilter(view):'all';
     function draw(){
       const query=box.value.trim().toLocaleLowerCase('en-GB');
       const items=state.list(view,result,route.saved,route.mine?'mine':route.saved?'all':'browse').filter(row=>
-        (!route.shop||row.shop===route.shop)&&(!section.value||row.shopSection===section.value)&&(!category.value||row.category===category.value)&&(!query||(row.name+' '+row.description+' '+(row.shopSection??'')).toLocaleLowerCase('en-GB').includes(query)));
+        (!route.mine||sellerFilter.value==='all'||sellerStatus(row)===sellerFilter.value)&&(!route.shop||row.shop===route.shop)&&(!section.value||row.shopSection===section.value)&&(!category.value||row.category===category.value)&&(!query||(row.name+' '+row.description+' '+(row.shopSection??'')).toLocaleLowerCase('en-GB').includes(query)));
       if(design)items.sort((a,b)=>{
         const rank=row=>row.id===design.featured?-1:design.sections.includes(row.shopSection)?design.sections.indexOf(row.shopSection):design.sections.length;
         return rank(a)-rank(b);
       });
       list.replaceChildren();
       count.textContent=items.length===1?'1 listing':items.length+' listings';
-      if(!items.length)list.append(make('p',route.mine?'You have no listings in this preview.':route.saved?'No saved listings yet.':'No listings match your search.'));
+      if(!items.length)list.append(make('p',route.mine?(sellerFilter.value==='all'?'You have no listings in this preview.':'No listings match this status.'):route.saved?'No saved listings yet.':'No listings match your search.'));
       for(const row of items){
         const card=make('article');card.className='card';
-        const name=make('h3'),open=link(row.name,'#listing='+row.id+(route.saved?'&from=saved':''));
+        const name=make('h3'),open=link(row.name,'#listing='+row.id+(route.mine?'&from=mine':route.saved?'&from=saved':''));
         if(row.id===returnId)open.dataset.marketReturn='';
         name.append(open);
         const change=saveButton(row,(saved,button)=>{
@@ -801,6 +817,14 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       filters.append(box,category);
       if(design?.sections.length)filters.append(section);
       filters.append(clear);page.append(filters);
+    }
+    if(route.mine&&marketSeller(view)){
+      const label=Object.assign(make('label','Listing status'),{htmlFor:sellerFilter.id});
+      sellerFilter.onchange=()=>{
+        if(currentView()!==view||!target.contains(page))return;
+        state.setSellerFilter(view,sellerFilter.value);draw();
+      };
+      page.append(label,sellerFilter);
     }
     page.append(status,count,list);draw();
   }
