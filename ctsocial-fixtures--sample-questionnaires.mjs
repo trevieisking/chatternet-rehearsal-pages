@@ -260,7 +260,9 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       if(row.result){
         const score=Object.assign(make('h4','Your score: '+row.result.filter(Boolean).length+' of '+row.result.length),{tabIndex:-1});
         score.dataset.sampleQuizScore=row.id;
-        card.append(score);
+        const resultHead=make('div');resultHead.className='quiz-result-head';
+        const resultActions=make('div');resultActions.className='quiz-result-actions';
+        resultHead.append(score,resultActions);card.append(resultHead);
         const results=make('ol');
         results.id='quiz-review-'+row.id;
         const reviewStatus=make('p');reviewStatus.setAttribute('role','status');
@@ -285,7 +287,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             if(!here()||!toggle.isConnected)return;
             missedOnly=!missedOnly;toggle.setAttribute('aria-pressed',String(missedOnly));drawReview();
           };
-          card.append(toggle);
+          resultActions.append(toggle);
         }
         drawReview();card.append(reviewStatus,results);
         const retry=button('Practise again'),practice=make('dialog');
@@ -339,7 +341,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           practice.replaceChildren(make('h3','Quiz practice'),form);
           practice.showModal();targets[0]?.focus({preventScroll:true});
         };
-        card.append(retry,practice);
+        resultActions.append(retry);card.append(practice);
       }else if(!row.closed){
         const form=make('form');
         const firstInputs=[],selectionNotes=new Map();
