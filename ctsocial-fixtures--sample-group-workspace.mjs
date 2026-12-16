@@ -110,20 +110,20 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
   const managed=(view,id)=>groups.canManage(view,id);
   const eligibleOwnerContent=(view,id)=>accessible(view,id)&&canReadAuthor(view,groups.groupOwner(id));
   const state=id=>{
-    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},eventCalendar:true,order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],pinnedPost:null,polls:[],messages:[]});
+    if(!records.has(id))records.set(id,{pages:{events:false,polls:false,quizzes:false,media:false,messages:false},eventCalendar:true,feedVideo:true,order:'newest',posting:'members',design:{layout:'classic',menu:'top',placement:'topLeft',theme:{...groupDefaultTheme},tabColor:'purple',menuColor:'purple',highestCustom:0,tabOrder:[...groupCoreTabs],custom:[]},interactions:new Map(),posts:[],pinnedPost:null,polls:[],messages:[]});
     return records.get(id);
   };
   function settings(view,id){
     if(!accessible(view,id))return null;
-    const {pages,eventCalendar,order,posting,design}=state(id);
+    const {pages,eventCalendar,feedVideo,order,posting,design}=state(id);
     const maySeeCustom=managed(view,id)||eligibleOwnerContent(view,id);
     const custom=maySeeCustom?design.custom.map(row=>({...row,links:copyGroupPageLinks(row),picture:copyGroupPagePicture(row)})):[];
     const tabOrder=design.tabOrder.filter(key=>maySeeCustom||groupCoreTabs.includes(key));
-    return {pages:{...pages},eventCalendar,order,posting,design:{...design,theme:{...design.theme},tabOrder,custom}};
+    return {pages:{...pages},eventCalendar,feedVideo,order,posting,design:{...design,theme:{...design.theme},tabOrder,custom}};
   }
   function configure(view,id,input){
     if(!allows(view,'groups')||!managed(view,id)||!['newest','oldest'].includes(input?.order)||!['members','owner'].includes(input?.posting)||
-      [input?.events,input?.polls,input?.quizzes??false,input?.media??false,input?.messages??false,input?.eventCalendar??true].some(x=>typeof x!=='boolean'))return false;
+      [input?.events,input?.polls,input?.quizzes??false,input?.media??false,input?.messages??false,input?.eventCalendar??true,input?.feedVideo??true].some(x=>typeof x!=='boolean'))return false;
     let design=state(id).design;
     if(input.design){
       const d=input.design;
@@ -147,7 +147,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
         d.tabOrder.length!==keys.length||new Set(d.tabOrder).size!==keys.length||d.tabOrder.some(key=>!keys.includes(key)))return false;
       design={layout:d.layout,menu:placement.startsWith('side')?'side':'top',placement,theme,tabColor:d.tabColor,menuColor:d.menuColor,highestCustom,tabOrder:[...d.tabOrder],custom};
     }
-    Object.assign(state(id),{design,eventCalendar:input.eventCalendar??state(id).eventCalendar,pages:{events:input.events,polls:input.polls,quizzes:input.quizzes??false,media:input.media??false,messages:input.messages??false},order:input.order,posting:input.posting});return true;
+    Object.assign(state(id),{design,eventCalendar:input.eventCalendar??state(id).eventCalendar,feedVideo:input.feedVideo??state(id).feedVideo,pages:{events:input.events,polls:input.polls,quizzes:input.quizzes??false,media:input.media??false,messages:input.messages??false},order:input.order,posting:input.posting});return true;
   }
   function canPost(view,id){return allows(view,'posting')&&accessible(view,id)&&(state(id).posting==='members'||managed(view,id));}
   async function post(view,id,input,stillHere=()=>true){
@@ -156,9 +156,10 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     const image=input.image?{...input.image}:null;
     const selected=input.media;
     if((!text&&!image&&!selected)||image&&!validSamplePostPicture(image)||image&&selected||state(id).posts.length>=40)return false;
-    if((image||selected)&&!allows(view,'media'))return false;
+    const videoBlocked=()=>selected?.kind==='video'&&!state(id).feedVideo;
+    if(videoBlocked()||(image||selected)&&!allows(view,'media'))return false;
     const attachment=selected?await groupMediaChoice(selected.file,selected.kind):null;
-    if((selected&&!attachment)||((image||selected)&&!allows(view,'media'))||!stillHere()||!canPost(view,id)||state(id).posts.length>=40)return false;
+    if(videoBlocked()||(selected&&!attachment)||((image||selected)&&!allows(view,'media'))||!stillHere()||!canPost(view,id)||state(id).posts.length>=40)return false;
     const note=attachment?workspaceText(selected.title,80):'';
     state(id).posts.push({id:'sample-group-post-'+(++next),author:view,text,image,samplePostedAt:new Date().toISOString(),attachment:attachment?{...attachment,title:note||(attachment.kind==='audio'?'Group audio':'Group video')}:null});return true;
   }
@@ -416,8 +417,13 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       select.value=draft[key];select.onchange=()=>{draft[key]=select.value;if(key==='layout')refreshPlacement();renderVisual();};
       form.append(Object.assign(make('label',title),{htmlFor:select.id}),select);
     };
+    const feedVideo=Object.assign(make('input'),{type:'checkbox',id:'group-feed-allow-video',checked:settings.feedVideo});
+    const feedTools=make('fieldset');
+    feedTools.append(make('legend','Group Feed tools'),feedVideo,
+      Object.assign(make('label','Allow video in new group posts'),{htmlFor:feedVideo.id}),
+      make('p','Turning this off keeps existing videos visible and does not change text, photo or audio posting.'));
     form.append(Object.assign(make('label','Group Feed order'),{htmlFor:order.id}),order,
-      Object.assign(make('label','Who can post in the group Feed?'),{htmlFor:who.id}),who,make('h3','Optional group pages'));
+      Object.assign(make('label','Who can post in the group Feed?'),{htmlFor:who.id}),who,feedTools,make('h3','Optional group pages'));
     for(const kind of ['events','polls','quizzes','media','messages']){
       const input=Object.assign(make('input'),{type:'checkbox',id:'group-page-'+kind,checked:settings.pages[kind]});
       const line=make('div');line.append(input,Object.assign(make('label','Enable '+groupWorkspaceLabels[kind]),{htmlFor:input.id}));
@@ -654,7 +660,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       if(pictureEditors.some(editor=>!editor.report()))return;
       if(!groupSafeTheme(draft.theme)){status.textContent=contrastHint;contrast.focus();return;}
       if(draft.custom.some(row=>!groupPageLinks(row.links))){status.textContent='Give each link or button a label and a full HTTPS address without a username or password.';return;}
-      if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,eventCalendar:eventCalendar.checked,design:draft})){
+      if(state.configure(view,id,{order:order.value,posting:who.value,events:toggles.events.checked,polls:toggles.polls.checked,quizzes:toggles.quizzes.checked,media:toggles.media.checked,messages:toggles.messages.checked,eventCalendar:eventCalendar.checked,feedVideo:feedVideo.checked,design:draft})){
         redraw();const note=target.querySelector('[role=status]');if(note)note.textContent='Group page settings saved.';
       }else status.textContent='Give every custom page a different name. Built-in names are reserved.';
     });
@@ -702,7 +708,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     submit(form,'Send sample group message',()=>{if(state.sendGroupMessage(view,id,input.value))redraw();else status.textContent='Write a sample message first.';});
   }else if(tab==='media'){
     const items=state.readPosts(view,id).filter(item=>item.image||item.attachment);
-    if(!items.length)main.append(make('p','No group media yet. Add a photo, audio or video in the group Feed.'));
+    if(!items.length)main.append(make('p',settings.feedVideo?'No group media yet. Add a photo, audio or video in the group Feed.':'No group media yet. Add a photo or audio in the group Feed.'));
     for(const item of items){
       const article=make('article');article.className='card';
       if(item.text)article.append(make('p',item.text));
@@ -715,11 +721,11 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
     else if(state.canPost(view,id)){
       const form=formFor(),text=field(form,'Write a group post','group-feed-text','textarea',650);
       const file=field(form,'Add one photo (optional)','group-feed-photo','file');file.accept='image/png,image/jpeg,image/webp';
-      const pic=make('div');form.append(pic,make('p','One PNG, JPG or WebP, up to 2 MB. Or choose one audio or video file below.'));
-      const kind=make('select');kind.id='group-feed-media-kind';kind.add(new Option('No audio or video',''));kind.add(new Option('Audio (MP3 or WAV)','audio'));kind.add(new Option('Video (MP4 or WebM)','video'));
-      form.append(Object.assign(make('label','Audio or video type'),{htmlFor:kind.id}),kind);
-      const media=field(form,'Audio or video file','group-feed-media-file','file'),mediaTitle=field(form,'Media title (optional)','group-feed-media-title','text',80);
-      const hint=make('p','Audio up to 10 MB. Video up to 40 MB in this offline rehearsal. Nothing uploads.');
+      const pic=make('div');form.append(pic,make('p',settings.feedVideo?'One PNG, JPG or WebP, up to 2 MB. Or choose one audio or video file below.':'One PNG, JPG or WebP, up to 2 MB. Or choose one audio file below.'));
+      const kind=make('select');kind.id='group-feed-media-kind';kind.add(new Option(settings.feedVideo?'No audio or video':'No audio',''));kind.add(new Option('Audio (MP3 or WAV)','audio'));if(settings.feedVideo)kind.add(new Option('Video (MP4 or WebM)','video'));
+      form.append(Object.assign(make('label',settings.feedVideo?'Audio or video type':'Audio type'),{htmlFor:kind.id}),kind);
+      const media=field(form,settings.feedVideo?'Audio or video file':'Audio file','group-feed-media-file','file'),mediaTitle=field(form,'Media title (optional)','group-feed-media-title','text',80);
+      const hint=make('p',settings.feedVideo?'Audio up to 10 MB. Video up to 40 MB in this offline rehearsal. Nothing uploads.':'Audio up to 10 MB. New video posts are off for this group. Nothing uploads.');
       form.append(hint);
       kind.onchange=()=>{media.value='';media.disabled=!kind.value;media.accept=kind.value==='audio'?'audio/mpeg,audio/wav,audio/x-wav':'video/mp4,video/webm';};
       kind.onchange();
@@ -727,12 +733,12 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       const send=submit(form,'Post to group Feed',async()=>{
         if(reading)return;
         const chosen=media.files?.[0];
-        if(kind.value&&!chosen){status.textContent='Choose an audio or video file, or select No audio or video.';return;}
+        if(kind.value&&!chosen){status.textContent=settings.feedVideo?'Choose an audio or video file, or select No audio or video.':'Choose an audio file, or select No audio.';return;}
         reading=send.disabled=true;
         try{
           const done=await state.post(view,id,{text:text.value,image:photo,media:chosen?{kind:kind.value,file:chosen,title:mediaTitle.value}:null},open);
           if(!open())return;
-          if(done)redraw();else status.textContent='Write a post or choose one valid photo, audio or video file.';
+          if(done)redraw();else status.textContent=settings.feedVideo?'Write a post or choose one valid photo, audio or video file.':'Write a post or choose a valid photo or audio file.';
         }finally{if(open()){reading=send.disabled=false;}}
       });
       file.onchange=async()=>{
