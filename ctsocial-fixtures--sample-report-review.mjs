@@ -14,13 +14,25 @@ export function renderSampleReportReview(target,state,{view,currentView}){
   for(const [id,label] of filters)
     filter.append(Object.assign(make('option',label),{value:id}));
   const label=Object.assign(make('label','Show'),{htmlFor:filter.id});
+  const search=Object.assign(make('input'),{type:'search',id:'sample-review-search',maxLength:100,placeholder:'Reason or report reference'});
+  const searchLabel=Object.assign(make('label','Search reports'),{htmlFor:search.id});
+  const searchCount=make('p');searchCount.setAttribute('role','status');
+  const clear=Object.assign(make('button','Clear report search'),{type:'button',hidden:true});
   const queue=make('section');queue.setAttribute('aria-label','Report queue');
   function draw(restore=false){
     if(currentView()!=='moderator')return;
     const records=state.reviewQueue(view);
-    const visible=records.filter(row=>filter.value==='decided'?row.decision!=='open':row.decision===filter.value);
+    const scoped=records.filter(row=>filter.value==='decided'?row.decision!=='open':row.decision===filter.value);
+    const terms=search.value.trim().toLowerCase().split(/\s+/u).filter(Boolean);
+    const visible=scoped.filter(row=>{
+      const title=row.id==='example-report'?'Example report':row.id;
+      const text=(title+' '+row.id+' '+row.reason).toLowerCase();
+      return terms.every(term=>text.includes(term));
+    });
+    clear.hidden=!search.value;
+    searchCount.textContent=terms.length?visible.length+' matching '+(visible.length===1?'report':'reports'):'';
     queue.replaceChildren(make('h3',filters.get(filter.value)));
-    if(!visible.length)queue.append(make('p','No reports in this view.'));
+    if(!visible.length)queue.append(make('p',scoped.length&&terms.length?'No reports match this search.':'No reports in this view.'));
     for(const row of visible){
       const card=make('article');card.className='card';
       const display=row.decision==='dismissed'?'Dismissed':row.decision==='follow-up'?'Flagged for follow-up':'Open';
@@ -43,6 +55,14 @@ export function renderSampleReportReview(target,state,{view,currentView}){
     if(restore)filter.focus({preventScroll:true});
   }
   filter.onchange=()=>draw();
-  page.append(title,make('p','Fictional reports in this tab only. Reviewing a report does not change posts or accounts.'),label,filter,status,queue);
+  search.oninput=()=>draw();
+  clear.onclick=()=>{
+    if(currentView()!==view||!target.contains(clear))return;
+    search.value='';draw();search.focus();
+    searchCount.textContent='Report search cleared.';
+  };
+  const searchRow=Object.assign(make('div'),{className:'sample-inbox-search'});
+  searchRow.append(searchLabel,search,clear);
+  page.append(title,make('p','Fictional reports in this tab only. Reviewing a report does not change posts or accounts.'),label,filter,searchRow,searchCount,status,queue);
   target.replaceChildren(page);draw();
 }
