@@ -49,7 +49,7 @@ export function makeSampleVideos({canReadAuthor=()=>true}={}){
   }};
 }
 
-export function renderSampleVideos(target,state,result,route,{view,authorFor,remember=()=>{},lastVideo=null,go=()=>{},currentView=()=>view,feedBack=null,browse={query:''}}){
+export function renderSampleVideos(target,state,result,route,{view,authorFor,remember=()=>{},lastVideo=null,go=()=>{},currentView=()=>view,feedBack=null,profileBack=null,browse={query:''}}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -153,7 +153,8 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
       }
     }
     if(route.from==='group'&&item?.groupId)screen.append(link('Back to '+item.groupName,'#group='+item.groupId+'&from=groups'));
-    screen.append(link('Back to Videos','#videos'));
+    const fromProfile=item&&profileBack?.authorId===item.authorId&&!item.groupId&&['Community','Only me'].includes(item.groupName);
+    screen.append(fromProfile?link('Back to profile media',profileBack.profileHash):link('Back to Videos','#videos'));
   }
   screen.append(link('Back to Feed',feedBack??(route.from==='feed-groups'?'#feed-tag=groups':'#feed')));
   target.replaceChildren(screen);
