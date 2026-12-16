@@ -33,7 +33,7 @@ export function makeSampleNotifications(){
     }
   };
 }
-export function renderSampleNotifications(slot,summary,{openInbox,markRead,markActivityRead,feedback=''}){
+export function renderSampleNotifications(slot,summary,{openInbox,openActivity,markRead,markActivityRead,feedback=''}){
   const d=slot.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const status=make('p');
@@ -64,6 +64,8 @@ export function renderSampleNotifications(slot,summary,{openInbox,markRead,markA
     for(const notification of summary.activities){
       const item=make('li');
       const link=Object.assign(make('a',notification.label),{href:notification.destination});
+      link.dataset.sampleActivityId=notification.id;
+      if(openActivity)link.addEventListener('click',event=>openActivity(event,notification.id));
       const read=Object.assign(make('button','Mark read'),{type:'button'});
       read.setAttribute('aria-label','Mark read: '+notification.text);
       read.dataset.sampleMarkRead='';
