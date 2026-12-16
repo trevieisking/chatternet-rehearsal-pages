@@ -523,15 +523,29 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
   clear.onclick=()=>{if(currentView()!==view)return;search.value='';setQuery('');fill();search.focus();};
   fill();
   const searchRow=el('div','','friends-search-controls');searchRow.append(search,clear);
-  page.append(label,searchRow,filters,matches);
+  page.append(label,searchRow,filters);
   if(mayAct){
+    const settings=el('details','','friends-people-settings');
+    const summary=el('summary','Suggestions and blocking');
     const toggle=Object.assign(el('input',''),{type:'checkbox',id:'friends-suggestions-toggle',checked:contacts.recommendationsEnabled(view)});
     const opt=Object.assign(el('label','Show suggestions and let others see me in suggestions'),{htmlFor:toggle.id});
-    toggle.onchange=()=>{if(currentView()===view&&toggle.isConnected&&contacts.setRecommendations(view,toggle.checked))contactChanged(toggle.checked?'People you may know is on for this sample.':'People you may know is off for this sample.');};
-    const flags=el('p','');flags.append(toggle,opt);
-    page.append(flags,link('#settings',view==='member'?'Manage blocked people':'Manage blocks in Settings'));
+    toggle.onchange=()=>{
+      if(currentView()!==view||!toggle.isConnected||!contacts.setRecommendations(view,toggle.checked))return;
+      contactChanged(toggle.checked?'People you may know is on for this sample.':'People you may know is off for this sample.');
+      if(currentView()!==view||doc.location.hash!=='#friends')return;
+      const replacement=target.querySelector('.friends-people-settings');
+      if(!replacement)return;
+      replacement.open=true;
+      replacement.querySelector('#friends-suggestions-toggle')?.focus();
+    };
+    settings.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&settings.open){event.preventDefault();event.stopPropagation();settings.open=false;summary.focus();}
+    });
+    const flags=el('div','','friends-suggestion-option');flags.append(toggle,opt);
+    settings.append(summary,flags,link('#settings',view==='member'?'Manage blocked people':'Manage blocks in Settings'));
+    page.append(settings);
   }
-  page.append(suggestionNotice,undoSuggestion,results);
+  page.append(matches,suggestionNotice,undoSuggestion,results);
   target.replaceChildren(page,link('#feed','Back to Feed'));
 }
 
