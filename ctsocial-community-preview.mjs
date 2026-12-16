@@ -72,12 +72,12 @@ const tools=document.querySelector('.community-tools');
 const profileShortcut=tools.querySelector('summary[aria-label="Profile"]').parentElement;
 document.addEventListener('keydown',event=>{
   const open=tools.querySelector('details[open]');
-  if(event.key!=='Escape'||!open)return;
+  if(event.key!=='Escape'||event.defaultPrevented||!open)return;
   open.open=false;
   open.querySelector('summary').focus();
 });
 document.addEventListener('click',event=>{
-  if(!event.composedPath().includes(tools)){
+  if(!event.composedPath().includes(tools)&&!event.composedPath().includes(sampleInbox.dialog)){
     const open=tools.querySelector('details[open]');
     if(open)open.open=false;
   }
@@ -109,7 +109,7 @@ try{
 let inboxResumeHash='',backgroundHash=null,inboxLastRoute=null,inboxScroll=null,inboxProfileReturn=null;
 const inboxEntry=tools.querySelector('a[href="#messages"]');
 const messagesTrigger=tools.querySelector('summary[aria-label="Messages"]');
-let inboxLaunchFocus=messagesTrigger,inboxPageActive=false;
+let inboxLaunchFocus=messagesTrigger,inboxPageActive=false,inboxAlertReturn=null;
 const rememberInboxScroll=()=>{inboxScroll={left:window.scrollX,top:window.scrollY};};
 messagesTrigger.addEventListener('pointerdown',rememberInboxScroll);
 messagesTrigger.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')rememberInboxScroll();});
@@ -130,6 +130,7 @@ const sampleInbox=mountSampleInbox(document,()=>{
 window.addEventListener('pagehide',sampleInbox.cancelMedia);
 window.addEventListener('pagehide',()=>stopSampleGroupMedia(target));
 function enterSampleInbox(launcher=messagesTrigger){
+  inboxAlertReturn=null;
   inboxLaunchFocus=launcher;
   inboxResumeHash=location.hash;
   if(!inboxScroll)rememberInboxScroll();
@@ -241,9 +242,13 @@ function refreshNotices(view=picker.value,feedback=''){
   const data=notices.list(view,inboxState.list(view,{all:true}),prefs,getSampleActivity(view));
   renderSampleNotifications(alertPanel,data,{
     feedback,
-    openInbox:()=>{
+    openInbox:event=>{
+      if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(picker.value!==view){event.preventDefault();return;}
+      const href=event.currentTarget.getAttribute('href');
       rememberInboxScroll();
       enterSampleInbox(bellTrigger);
+      inboxAlertReturn={view,origin:inboxResumeHash,href};
     },
     markRead:id=>{
       if(picker.value===view&&notices.markRead(view,id,prefs,getSampleActivity(view))){
@@ -260,8 +265,15 @@ function refreshNotices(view=picker.value,feedback=''){
     }
   });
 }
+function focusAlertReturn(href){
+  ([...alertPanel.querySelectorAll('a[href]')].find(link=>link.getAttribute('href')===href)??bellTrigger).focus({preventScroll:true});
+}
 bellTrigger.closest('details').addEventListener('toggle',event=>{
-  if(event.currentTarget.open)refreshNotices();
+  if(!event.currentTarget.open)return;
+  const active=document.activeElement;
+  const focusedHref=alertPanel.contains(active)?active.getAttribute('href'):null;
+  refreshNotices();
+  if(focusedHref)focusAlertReturn(focusedHref);
 });
 
 const settingsShortcut=tools.querySelector('a[href="#settings"]');
@@ -490,8 +502,13 @@ function refresh({moveFocus=false,fromHash=null}={}){
   if(!inboxRoute&&wasInInbox){
     sampleInbox.dismiss();
     inboxLastRoute=null;
+    const alertReturn=inboxAlertReturn;inboxAlertReturn=null;
     if(backgroundHash===hash||(!backgroundHash&&hash==='#feed')){
-      (inboxLaunchFocus.isConnected?inboxLaunchFocus:messagesTrigger).focus({preventScroll:true});
+      if(alertReturn?.view===key&&alertReturn.origin===hash){
+        refreshNotices(key);
+        bellTrigger.closest('details').open=true;
+        focusAlertReturn(alertReturn.href);
+      }else (inboxLaunchFocus.isConnected?inboxLaunchFocus:messagesTrigger).focus({preventScroll:true});
       if(inboxScroll)window.scrollTo({...inboxScroll,behavior:'instant'});
       inboxScroll=null;
       return;
@@ -883,7 +900,7 @@ settingsShortcut.addEventListener('click',()=>{
 picker.addEventListener('change',()=>{
   actionMessage.textContent='';feedUndo.replaceChildren();
   const leavingWelcome=tools.hidden&&picker.value!=='signedOut'&&picker.value!=='moderator';
-  returnPerson=undefined;inboxProfileReturn=null;
+  returnPerson=undefined;inboxProfileReturn=null;inboxAlertReturn=null;
   if(picker.value!=='owner'){profileBuilder.clear('owner');profileAnswersSaved=false;}
   friendQuery='';friendsScope='all';groupQuery='';groupScope='all';
   feedQueries.all='';feedQueries.joined='';feedQueries.friends='';feedComments.all=true;feedComments.joined=true;feedComments.friends=true;featuredSort='likes';expandedFeedPosts.clear();
