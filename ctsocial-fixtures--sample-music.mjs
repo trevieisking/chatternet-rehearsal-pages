@@ -10,7 +10,7 @@ const active=new WeakMap();
 export function stopSampleMusic(target){active.get(target)?.();}
 
 export function makeSampleMusic(){
-  const local=new Map();
+  const local=new Map(),savedByViewer=new Map();
   let next=0;
   function list(view,result){
     if(result?.state!=='ready')return [];
@@ -32,8 +32,19 @@ export function makeSampleMusic(){
     if(!list(view,result).some(item=>item.id===id))return null;
     return local.get(id)?.file??sampleMusicAudio[id]??null;
   }
-  function remove(view,id){return view==='owner'&&local.delete(id);}
-  return {list,add,source,remove};
+  function isSaved(view,id){return savedByViewer.get(view)?.has(id)??false;}
+  function toggleSaved(view,result,id){
+    if(!source(view,result,id))return null;
+    const saved=savedByViewer.get(view)??new Set();
+    savedByViewer.set(view,saved);
+    if(saved.delete(id))return false;
+    saved.add(id);return true;
+  }
+  function remove(view,id){
+    if(view!=='owner'||!local.delete(id))return false;
+    savedByViewer.get(view)?.delete(id);return true;
+  }
+  return {list,add,source,remove,isSaved,toggleSaved};
 }
 
 export function renderSampleMusic(target,state,result,{view,currentView,browse={query:''}}){
@@ -75,6 +86,19 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   const list=make('ul');
   list.setAttribute('aria-label','Audio tracks');
+  let savedOnly=false;
+  const formats=make('div');formats.className='sample-profile-tabs';formats.setAttribute('role','group');formats.setAttribute('aria-label','Tracks to show');
+  const allTracks=button('All tracks'),savedTracks=button('Saved tracks');
+  allTracks.setAttribute('aria-pressed','true');savedTracks.setAttribute('aria-pressed','false');
+  formats.append(allTracks,savedTracks);
+  function selectTracks(onlySaved){
+    if(!section.isConnected||currentView()!==view||onlySaved===savedOnly)return;
+    savedOnly=onlySaved;
+    allTracks.setAttribute('aria-pressed',String(!savedOnly));savedTracks.setAttribute('aria-pressed',String(savedOnly));
+    searchControls.querySelector('input').dispatchEvent(new Event('input'));
+  }
+  allTracks.onclick=()=>selectTracks(false);
+  savedTracks.onclick=()=>selectTracks(true);
   function playTrack(item,origin){
     if(!section.isConnected||currentView()!==view)return;
     const source=state.source(view,result,item.id);
@@ -111,14 +135,28 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   function showTracks(query=browse.query.trim().toLocaleLowerCase('en-GB')){
     list.replaceChildren();
-    const tracks=state.list(view,result).filter(item=>[item.title,item.description,item.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
-    if(!tracks.length)list.append(make('li','No matching tracks.'));
+    const eligible=state.list(view,result).filter(item=>!savedOnly||state.isSaved(view,item.id));
+    const tracks=eligible.filter(item=>[item.title,item.description,item.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
+    if(!tracks.length)list.append(make('li',savedOnly&&!eligible.length?'No saved tracks yet.':'No matching tracks.'));
     for(const item of tracks){
       const li=make('li'),play=button('Play '+item.title);
       play.dataset.sampleTrack=item.id;
       li.append(make('h3',item.title),make('p',item.scope),play);
       if(item.description)li.insertBefore(make('p',item.description),play);
       play.onclick=()=>playTrack(item,play);
+      const saveLabel=saved=>(saved?'Unsave ':'Save ')+item.title;
+      const save=button(saveLabel(state.isSaved(view,item.id)));
+      save.onclick=()=>{
+        if(!section.isConnected||currentView()!==view)return;
+        const saved=state.toggleSaved(view,result,item.id);
+        if(saved===null)return;
+        if(savedOnly&&!saved){
+          searchControls.querySelector('input').dispatchEvent(new Event('input'));
+          savedTracks.focus();
+        }else save.textContent=saveLabel(saved);
+        note.textContent=(saved?'Saved ':'Unsaved ')+item.title+'.';
+      };
+      li.append(save);
       if(demos.some(track=>track.id===item.id)){
         const addNext=button('Play next: '+item.title);
         addNext.onclick=()=>{
@@ -143,7 +181,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   active.set(target,()=>{stop();active.delete(target);});
   const searchControls=sampleMediaSearch(doc,'track',browse,query=>showTracks(query));
-  section.append(note,player,queuePanel,searchControls,list);
+  section.append(note,player,queuePanel,formats,make('p','Saved tracks are private to this sample viewer and clear on refresh.'),searchControls,list);
   if(view==='owner'){
     const form=make('form');
     const title=Object.assign(make('input'),{placeholder:'Audio title',required:true,maxLength:96});
