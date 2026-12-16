@@ -15,7 +15,7 @@ export function samplePostPictureNode(doc,image){
   return Object.assign(doc.createElement('img'),{src:image.src,alt:image.alt,className:'sample-post-picture',loading:'lazy'});
 }
 
-export function samplePostPictureField(doc,{kind,get,set,isCurrent}){
+export function samplePostPictureField(doc,{kind,get,set,isCurrent,descriptionLabel=null}){
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const root=make('details');
   const toggle=make('summary','Add a picture');
@@ -23,7 +23,7 @@ export function samplePostPictureField(doc,{kind,get,set,isCurrent}){
   picker.setAttribute('aria-label','Choose a '+kind+' picture');
   const preview=make('img');preview.className='sample-post-picture';preview.alt='';
   const alt=Object.assign(make('input'),{maxLength:160,placeholder:'Describe this picture'});
-  alt.setAttribute('aria-label',kind==='post'?'Describe the post picture':'Describe the comment picture');
+  alt.setAttribute('aria-label',descriptionLabel??(kind==='post'?'Describe the post picture':'Describe the comment picture'));
   const remove=Object.assign(make('button','Remove picture'),{type:'button'});
   const status=make('p');status.setAttribute('role','status');
   let epoch=0,waiting=false;
@@ -63,7 +63,7 @@ export function samplePostPictureField(doc,{kind,get,set,isCurrent}){
   return {root,clear,report(){
     if(waiting){status.textContent='Wait for the picture to finish loading.';return false;}
     const image=get();
-    if(image&&!validSamplePostPicture(image)){root.open=true;alt.focus();status.textContent='Describe the picture before posting.';return false;}
+    if(image&&!validSamplePostPicture(image)){root.open=true;alt.focus();status.textContent=descriptionLabel?'Describe the picture before saving.':'Describe the picture before posting.';return false;}
     return true;
   }};
 }
