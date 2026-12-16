@@ -288,10 +288,22 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
     const scope=Object.assign(make('select'),{id:'event-scope'});
     for(const [value,name] of [['all','All events'],['going','I’m going'],['hosted','I’m hosting']])scope.add(new Option(name,value));
     scope.value=eventFilters.scope;
+    const from=Object.assign(make('input'),{type:'date',id:'event-from',value:eventFilters.from??''});
+    const through=Object.assign(make('input'),{type:'date',id:'event-through',value:eventFilters.through??''});
+    const dateKey=instant=>{
+      const local=new Date(instant);
+      return [String(local.getFullYear()).padStart(4,'0'),String(local.getMonth()+1).padStart(2,'0'),String(local.getDate()).padStart(2,'0')].join('-');
+    };
     const clear=Object.assign(make('button','Clear event filters'),{type:'button'});
     function draw(){
       const query=search.value.trim().toLocaleLowerCase('en-GB');
+      const invalid=Boolean(from.value&&through.value&&from.value>through.value);
+      from.setAttribute('aria-invalid',String(invalid));through.setAttribute('aria-invalid',String(invalid));
+      if(invalid){
+        list.replaceChildren();count.textContent='Choose an end date on or after the start date.';return;
+      }
       const matched=rows.filter(item=>
+        (!from.value||dateKey(item.start)>=from.value)&&(!through.value||dateKey(item.start)<=through.value)&&
         (scope.value==='all'||(scope.value==='going'&&state.going(view,result,item.id))||(scope.value==='hosted'&&item.owned))&&
         [item.title,item.groupName,item.location].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
       list.replaceChildren();
@@ -306,10 +318,14 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       }
     }
     const controls=make('div');controls.className='profile-builder-field';controls.setAttribute('role','group');controls.setAttribute('aria-label','Filter events');
-    controls.append(label,search,Object.assign(make('label','Events to show'),{htmlFor:scope.id}),scope,clear);
-    const update=()=>{eventFilters.query=search.value;eventFilters.scope=scope.value;draw();};
-    search.oninput=update;scope.onchange=update;
-    clear.onclick=()=>{search.value='';scope.value='all';update();search.focus();};
+    const dateHint=Object.assign(make('p','Date filters use your local time and include both dates.'),{id:'event-date-help'});
+    const fromLabel=Object.assign(make('label','From date'),{htmlFor:from.id});
+    const throughLabel=Object.assign(make('label','Through date'),{htmlFor:through.id});
+    from.setAttribute('aria-describedby',dateHint.id);through.setAttribute('aria-describedby',dateHint.id);
+    controls.append(label,search,Object.assign(make('label','Events to show'),{htmlFor:scope.id}),scope,dateHint,fromLabel,from,throughLabel,through,clear);
+    const update=()=>{Object.assign(eventFilters,{query:search.value,scope:scope.value,from:from.value,through:through.value});draw();};
+    search.oninput=update;scope.onchange=from.onchange=through.onchange=update;
+    clear.onclick=()=>{search.value=from.value=through.value='';scope.value='all';update();search.focus();};
     draw();screen.append(controls,count,list);addFeedBack();target.replaceChildren(screen);return focus;
   }
   const own=rows.filter(row=>row.owned);
