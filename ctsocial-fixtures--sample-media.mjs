@@ -73,6 +73,7 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
   const h=make('section');h.className='card';
   let focus=null;
   const rows=state.list(view,result,route.mine),suffix=route.mine?'&from=mine':'';
+  const matches=(p,query)=>[p.title,p.alt,p.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query));
   function photoLink(label,id){
     const a=link(label,'#photo='+id+suffix);
     a.addEventListener('click',()=>remember(id));
@@ -84,7 +85,7 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
     return img;
   }
   if(route.kind==='photo'){
-    const i=rows.findIndex(p=>p.id===route.id),photo=rows[i];
+    const photo=rows.find(p=>p.id===route.id);
     const fromProfile=photo&&profileBack?.authorId===photo.authorId&&!photo.groupId&&['Community','Only me'].includes(photo.scope);
     h.append(head(photo?.title??'Photo unavailable'));
     if(!fromProfile)h.append(sampleMediaTabs(doc,'photos'));
@@ -92,10 +93,17 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
     else{
       h.append(make('p',authorFor(photo.authorId)+' · '+photo.scope),picture(photo));
       if(photo.storyId)h.append(link('Read the original sample blog','#blog='+photo.storyId));
-      const buttons=make('nav');buttons.setAttribute('aria-label','Browse photos');
-      if(i>0)buttons.append(photoLink('Previous photo',rows[i-1].id));
-      if(i+1<rows.length)buttons.append(photoLink('Next photo',rows[i+1].id));
-      if(!fromProfile)h.append(buttons);
+      if(!fromProfile){
+        const query=String(browse.query??'').trim().toLocaleLowerCase('en-GB');
+        const inSearch=Boolean(query&&lastPhoto===photo.id&&matches(photo,query));
+        const siblings=inSearch?rows.filter(row=>matches(row,query)):rows;
+        const i=siblings.findIndex(row=>row.id===photo.id);
+        h.append(make('p','Photo '+(i+1)+' of '+siblings.length+(inSearch?' in your search':'')+'.'));
+        const buttons=make('nav');buttons.setAttribute('aria-label','Browse photos');
+        if(i>0)buttons.append(photoLink('Previous photo',siblings[i-1].id));
+        if(i+1<siblings.length)buttons.append(photoLink('Next photo',siblings[i+1].id));
+        if(buttons.childElementCount)h.append(buttons);
+      }
     }
     h.append(fromProfile?link('Back to profile media',profileBack.profileHash):link('Back to Media',route.mine?'#media-mine':'#media'));
   }else{
@@ -111,7 +119,7 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
       const list=make('div');
       function draw(query){
         list.replaceChildren();
-        const filtered=rows.filter(p=>[p.title,p.alt,p.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
+        const filtered=rows.filter(p=>matches(p,query));
         if(!filtered.length)list.append(make('p','No matching photos.'));
         for(const p of filtered){
           const figure=make('figure');figure.className='card';
