@@ -559,3 +559,9 @@
 #community .quiz-result-head h4{margin:0;overflow-wrap:anywhere}
 #community .quiz-result-actions{display:flex;flex-wrap:wrap;gap:.35rem;max-width:100%}
 #community .quiz-result-actions button{min-height:44px;margin:0}
+
+/* Vlogs lead with their existing player; written stories keep their reading order. */
+#community .sample-vlog-player-panel{padding:.55rem .7rem;margin-block:.7rem 1rem;border:1px solid var(--line);border-radius:.65rem;max-width:100%}
+#community .sample-vlog-player-panel h3{margin:.15rem 0;overflow-wrap:anywhere}
+#community .sample-vlog-player-panel button{min-height:44px}
+#community .sample-vlog-player-panel [role=status]:empty{margin:0}
