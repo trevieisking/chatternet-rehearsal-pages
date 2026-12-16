@@ -65,7 +65,7 @@ export function sampleMediaSearch(doc,name,browse,draw){
   return controls;
 }
 
-export function renderSampleMedia(target,state,result,route,{view,go,authorFor,lastPhoto=null,remember=()=>{},currentView=()=>view,feedBack=null,browse={query:''}}){
+export function renderSampleMedia(target,state,result,route,{view,go,authorFor,lastPhoto=null,remember=()=>{},currentView=()=>view,feedBack=null,profileBack=null,browse={query:''}}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const head=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -85,7 +85,9 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
   }
   if(route.kind==='photo'){
     const i=rows.findIndex(p=>p.id===route.id),photo=rows[i];
-    h.append(head(photo?.title??'Photo unavailable'),sampleMediaTabs(doc,'photos'));
+    const fromProfile=photo&&profileBack?.authorId===photo.authorId&&!photo.groupId&&['Community','Only me'].includes(photo.scope);
+    h.append(head(photo?.title??'Photo unavailable'));
+    if(!fromProfile)h.append(sampleMediaTabs(doc,'photos'));
     if(!photo)h.append(make('p','This photo isn’t available in this sample view.'));
     else{
       h.append(make('p',authorFor(photo.authorId)+' · '+photo.scope),picture(photo));
@@ -93,9 +95,9 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
       const buttons=make('nav');buttons.setAttribute('aria-label','Browse photos');
       if(i>0)buttons.append(photoLink('Previous photo',rows[i-1].id));
       if(i+1<rows.length)buttons.append(photoLink('Next photo',rows[i+1].id));
-      h.append(buttons);
+      if(!fromProfile)h.append(buttons);
     }
-    h.append(link('Back to Media',route.mine?'#media-mine':'#media'));
+    h.append(fromProfile?link('Back to profile media',profileBack.profileHash):link('Back to Media',route.mine?'#media-mine':'#media'));
   }else{
     h.append(head('Media'),sampleMediaTabs(doc,'photos'),make('p','Browse the sample photo gallery. Nothing is uploaded.'));
     if(result.state!=='ready')h.append(make('p','Media is unavailable in this sample view.'));

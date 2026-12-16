@@ -322,7 +322,9 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
               const image=Object.assign(el('img','','sample-post-picture'),{src:item.photo.src,alt:item.photo.alt,loading:'lazy'});
               tile.append(image);
             }
-            tile.append(link(item.href,item.title),el('p',item.audience));grid.append(tile);
+            const mediaLink=link(item.href,item.title);
+            if(item.photo)mediaLink.dataset.profilePhoto='';
+            tile.append(mediaLink,el('p',item.audience));grid.append(tile);
           }
           gallery.append(grid);inner.append(gallery);
         }
