@@ -12,7 +12,7 @@ import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-option-photo-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=report-filter-20261216';
-import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-status-20261216';
+import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink} from './ctsocial-fixtures--sample-post-reports.mjs?v=report-link-fix-20261216';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
 import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
@@ -258,6 +258,15 @@ let reportReturn=null;
 const postingActions=gate(makeSampleInteractions(views,()=>new Date(),canReadPublished,sampleSettings.mayReadPostAudience),{publish:{keys:['posting'],deny:null},reply:['posting'],editPost:['posting'],editReply:['posting'],restorePost:['posting'],restoreReply:['posting']});
 const sampleActions=gate(postingActions, {publish:{keys:['media'],deny:null,applies:(_text,_audience,image)=>Boolean(image)},reply:{keys:['media'],applies:(_id,_text,image)=>Boolean(image)}});
 const currentSampleFeed=view=>groupWorkspace.extendFeed(view,groupLifecycle.extendFeed(view,sampleActions.snapshot(view)));
+function reportableSnapshot(view){
+  const result=currentSampleFeed(view);
+  if(result.state!=='ready')return result;
+  return {...result,posts:result.posts.map(post=>{
+    if(!post.id.startsWith('sample-group-post-'))return post;
+    const source=groupWorkspace.readPosts(view,post.groupId,false).find(row=>row.id===post.id);
+    return {...post,own:!source||source.author===view};
+  })};
+}
 const savedPosts=makeSampleSavedPosts(currentSampleFeed);
 const sampleEvents=gate(makeSampleEvents(sampleMemberships,()=>new Date(),(view,host)=>host!=='owner'||canReadPublished(view,'sample-meadow')),{create:{keys:['events'],deny:null},update:{keys:['events'],deny:null},canHost:['events']});
 const samplePolls=makeSamplePolls(sampleMemberships);
@@ -683,7 +692,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }
   }
   if(sharedPost&&result.state==='ready')result={...result,posts:result.posts.filter(p=>p.id===route.id&&previewPostIsPublic(p))};
-  let eventFocus=null;
+  let eventFocus=null,reportLinkResult=null;
   if(inWelcome)renderSampleWelcome(target,{signedOut:false,intent:welcomeIntent});
   else if(inProfileBuilder)renderSampleProfileBuilder(target,profileBuilder,{view:key,currentView:()=>picker.value,editing:editProfileAnswers,finish:()=>{
     if(!draftText&&!draftPostPicture&&!draftAudienceChanged){const next=sampleSettings.read(key);draftAudience=next?.postAudience??'Only me';draftPostMembers=next?.postSelected??[];}
@@ -730,9 +739,9 @@ function refresh({moveFocus=false,fromHash=null}={}){
   }
   else if(datingRoute)renderSampleDating(target,sampleDating,result,datingRoute,{view:key,currentView:()=>picker.value});
   else if(marketRoute)eventFocus=renderSampleMarket(target,sampleMarket,result,marketRoute,{view:key,currentView:()=>picker.value,go:hash=>{location.hash=hash;},returnId:marketRoute.kind==='list'&&fromHash?sampleMarketRoute(fromHash)?.id:null,shareListing:(doc,item)=>samplePublicationShare(doc,'listing',item.id,()=>picker.value===key&&item.own&&item.review==='Approved'&&!item.sold&&(key==='member'||sampleSettings.maySharePublication(key)))});
-  else if(reportsRoute)renderSampleReports(target,sampleReports,result,reportsRoute,{
+  else if(reportsRoute)renderSampleReports(target,sampleReports,reportableSnapshot(key),reportsRoute,{
     back:reportReturn?.view===key&&reportReturn.reportHash===hash?reportReturn:null,
-    view:key,current:()=>({view:picker.value,result:sampleActions.snapshot(picker.value)}),go:hash=>{location.hash=hash;}
+    view:key,current:()=>({view:picker.value,result:reportableSnapshot(picker.value)}),go:hash=>{location.hash=hash;}
   });
   else if(person)renderPeople(target,key,person,{queryText:friendQuery,friendsScope,
     setFriendsScope:value=>{if(picker.value===key)friendsScope=value;},
@@ -874,7 +883,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
     commentActions:sampleAuthorControls,
     postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
     postReport:(doc,post,from)=>{
-      if(!sampleReports.postFor(key,result,post.id))return null;
+      reportLinkResult??=reportableSnapshot(key);
+      if(!sampleReports.postFor(key,reportLinkResult,post.id))return null;
       const link=sampleReportLink(doc,post,from);
       link.dataset.sampleReportPost=post.id;
       link.onclick=event=>{

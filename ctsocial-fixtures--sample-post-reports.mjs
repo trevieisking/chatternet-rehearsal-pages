@@ -41,7 +41,12 @@ export function makeSampleReports(now=()=>new Date()){
     decisions.set(id,decision);
     return true;
   }
-  return {postFor,list,submit,reviewQueue,review};
+  function nextExample(view,result){
+    if(view==='signedOut'||result?.state!=='ready')return null;
+    const alreadyReported=new Set((byView.get(view)??[]).map(row=>row.postId));
+    return result.posts.find(post=>post.own===false&&!alreadyReported.has(post.id))??null;
+  }
+  return {postFor,list,submit,reviewQueue,review,nextExample};
 }
 export function sampleReportLink(doc,post,from){
   const a=doc.createElement('a');
@@ -67,6 +72,8 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
     page.append(heading('My Reports'),emailGuide,
       make('h3','Sample reports'),
       make('p','These are practice reports in this view only. Nothing is sent to staff, and refreshing clears them.'));
+    const example=state.nextExample(view,result);
+    if(example)page.append(link('Try a sample report',sampleReportLink(doc,example).getAttribute('href')));
     const rows=state.list(view,result);
     if(!rows.length){
       page.append(make('p','No practice reports yet. Look for Report post beneath an eligible post in the sample Feed.'),
