@@ -10,12 +10,44 @@ export function sampleReportsRoute(hash){
 export function makeSampleReports(now=()=>new Date()){
   const byView=new Map();
   const decisions=new Map();
+  const drafts=new Map();
+  let draftView=null;
   const example={id:'example-report',reason:'Spam or scam',note:'Fictional example: a post looked like an unwanted promotion.'};
   let next=0;
   function postFor(view,result,id){
     if(view==='signedOut'||result?.state!=='ready'||typeof id!=='string')return null;
     const post=result.posts.find(p=>p.id===id);
     return post?.own===false?post:null;
+  }
+  function setDraftView(view){
+    if(draftView!==view){drafts.clear();draftView=view;}
+  }
+  function canDraft(view,result,id){
+    return view===draftView&&Boolean(postFor(view,result,id));
+  }
+  function pruneDrafts(view,getResult){
+    setDraftView(view);
+    if(!drafts.size)return;
+    const result=getResult();
+    for(const id of drafts.keys())if(!postFor(view,result,id))drafts.delete(id);
+  }
+  function readDraft(view,result,id){
+    if(!canDraft(view,result,id)){if(view===draftView)drafts.delete(id);return null;}
+    const found=drafts.get(id);
+    return found?{...found}:null;
+  }
+  function writeDraft(view,result,id,reason,note){
+    if(!canDraft(view,result,id)){if(view===draftView)drafts.delete(id);return 'invalid';}
+    if((reason!==''&&!reportReasons.includes(reason))||typeof note!=='string'||note.length>400)return 'invalid';
+    if(!reason&&!note){drafts.delete(id);return 'empty';}
+    if(!drafts.has(id)&&drafts.size>=30)return 'full';
+    drafts.set(id,{reason,note});
+    return 'saved';
+  }
+  function discardDraft(view,result,id){
+    if(!canDraft(view,result,id)){if(view===draftView)drafts.delete(id);return false;}
+    drafts.delete(id);
+    return true;
   }
   function list(view,result){
     if(view==='signedOut'||result?.state!=='ready')return [];
@@ -27,6 +59,7 @@ export function makeSampleReports(now=()=>new Date()){
     if(records.some(row=>row.postId===id))return 'duplicate';
     if(records.length>=30)return 'full';
     byView.set(view,[{id:'sample-report-'+(++next),postId:id,reason,note:note.trim(),date:now().toISOString()},...records]);
+    if(view===draftView)drafts.delete(id);
     return 'saved';
   }
   function reviewQueue(view){
@@ -46,7 +79,7 @@ export function makeSampleReports(now=()=>new Date()){
     const alreadyReported=new Set((byView.get(view)??[]).map(row=>row.postId));
     return result.posts.find(post=>post.own===false&&!alreadyReported.has(post.id))??null;
   }
-  return {postFor,list,submit,reviewQueue,review,nextExample};
+  return {postFor,list,submit,reviewQueue,review,nextExample,setDraftView,pruneDrafts,readDraft,writeDraft,discardDraft};
 }
 export function sampleReportLink(doc,post,from){
   const a=doc.createElement('a');
@@ -104,6 +137,8 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
       select.append(Object.assign(make('option','Choose a reason'),{value:''}));
       for(const reason of reportReasons)select.append(Object.assign(make('option',reason),{value:reason}));
       const note=Object.assign(make('textarea'),{id:'sample-report-note',rows:4,maxLength:400,placeholder:'Add a note (optional)'});
+      const restored=state.readDraft(view,result,route.id);
+      if(restored){select.value=restored.reason;note.value=restored.note;}
       const reasonLabel=Object.assign(make('label','Reason'),{htmlFor:select.id});
       const noteLabel=Object.assign(make('label','Note (optional)'),{htmlFor:note.id});
       const noteLimit=Object.assign(make('p'),{id:'sample-report-note-limit'});
@@ -117,7 +152,29 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
       const reviewButton=Object.assign(make('button','Review sample report'),{type:'submit',className:'primary'});
       const reviewPanel=make('section');reviewPanel.setAttribute('aria-label','Review sample report');reviewPanel.hidden=true;
       const status=make('p');status.setAttribute('role','status');
-      form.append(reasonLabel,select,noteLabel,note,noteLimit,reviewButton);
+      if(restored)status.textContent='Unfinished report restored.';
+      const lifecycle=make('p','Drafts stay in this tab until you save, discard, switch sample views or refresh.');
+      const discard=Object.assign(make('button','Discard draft'),{type:'button',disabled:!restored});
+      const fullHint='This tab already has 30 unfinished reports. Save or discard one before leaving this form to keep these details.';
+      const remember=()=>{
+        if(!target.contains(form)||form.hidden)return;
+        const live=current();
+        if(live.view!==view)return;
+        const write=state.writeDraft(view,live.result,route.id,select.value,note.value);
+        discard.disabled=!select.value&&!note.value;
+        if(write==='full')status.textContent=fullHint;
+        else if(status.textContent===fullHint)status.textContent='';
+      };
+      select.addEventListener('change',remember);
+      note.addEventListener('input',remember);
+      discard.onclick=()=>{
+        if(!target.contains(form)||form.hidden)return;
+        const live=current();
+        if(live.view!==view||!state.discardDraft(view,live.result,route.id))return;
+        select.value='';note.value='';discard.disabled=true;
+        updateNoteLimit();status.textContent='Draft discarded.';note.focus();
+      };
+      form.append(reasonLabel,select,noteLabel,note,noteLimit,lifecycle,reviewButton,discard);
       form.onsubmit=e=>{
         e.preventDefault();
         if(!target.contains(form)||form.hidden)return;
@@ -125,12 +182,13 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
         if(!selected||!reportReasons.includes(select.value)||note.value.trim().length>400){
           status.textContent='This report can’t be reviewed in this view.';return;
         }
+        remember();
         const draft={reason:select.value,note:note.value.trim()};
         const reviewTitle=Object.assign(make('h3','Review sample report'),{tabIndex:-1});
         const reference=make('blockquote',selected.text?.slice(0,160)||'This post contains a picture.');
         const edit=Object.assign(make('button','Edit report details'),{type:'button'});
         const save=Object.assign(make('button','Save sample report'),{type:'button',className:'primary'});
-        status.textContent='';
+        if(status.textContent!==fullHint)status.textContent='';
         reviewPanel.replaceChildren(reviewTitle,
           make('p','Only this post’s reference, your reason and your note will be saved in this preview. Comments and attachments are not included. Nothing is sent or blocked.'),
           make('h4','Selected post'),reference,
@@ -138,7 +196,7 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
         form.hidden=true;excerpt.hidden=true;reviewPanel.hidden=false;reviewTitle.focus();
         edit.onclick=()=>{
           if(!target.contains(reviewPanel)||current().view!==view)return;
-          reviewPanel.hidden=true;reviewPanel.replaceChildren();excerpt.hidden=false;form.hidden=false;status.textContent='';note.focus();
+          reviewPanel.hidden=true;reviewPanel.replaceChildren();excerpt.hidden=false;form.hidden=false;if(status.textContent!==fullHint)status.textContent='';note.focus();
         };
         save.onclick=()=>{
           if(!target.contains(save)||reviewPanel.hidden)return;
