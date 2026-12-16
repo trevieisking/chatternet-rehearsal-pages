@@ -89,6 +89,39 @@ export function sampleReportLink(doc,post,from){
   a.href='#report-post='+post.id+origin;
   return a;
 }
+export function mountContactEmailCopy(host){
+  if(!host||host.dataset.copyMounted==='true')return;
+  const address=host.querySelector('[data-contact-address]');
+  const feedback=host.querySelector('[data-contact-copy-feedback]');
+  if(!address||!feedback)return;
+  const value=address.textContent.trim();
+  if(value!=='info@chatterfriendsstreambandit.co.uk')return;
+  const copy=Object.assign(host.ownerDocument.createElement('button'),{type:'button',textContent:'Copy email address'});
+  host.dataset.copyMounted='true';
+  host.insertBefore(copy,feedback);
+  let request=0;
+  copy.addEventListener('click',async()=>{
+    const token=++request;
+    feedback.textContent='';
+    let copied=false;
+    try{
+      const clipboard=host.ownerDocument.defaultView.navigator.clipboard;
+      if(clipboard){await clipboard.writeText(value);copied=true;}
+    }catch{/* The visible address is the manual fallback. */}
+    if(!host.isConnected||token!==request)return;
+    feedback.textContent=copied?'Email address copied.':'Couldn’t copy automatically. Select and copy the email address above.';
+  });
+}
+function createContactEmailCopy(doc){
+  const host=doc.createElement('div');host.className='contact-email-copy';
+  const address=doc.createElement('span');
+  address.dataset.contactAddress='';address.textContent='info@chatterfriendsstreambandit.co.uk';
+  const feedback=doc.createElement('span');
+  feedback.dataset.contactCopyFeedback='';feedback.setAttribute('role','status');
+  host.append(address,feedback);
+  mountContactEmailCopy(host);
+  return host;
+}
 export function renderSampleReports(target,state,result,route,{view,current,go,back=null}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
@@ -101,7 +134,7 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
     const emailGuide=make('section');emailGuide.className='card';
     emailGuide.append(make('h3','Report a real concern by email'),
       make('p','This opens a blank email draft. Include only what the team needs to understand your concern. Don’t share passwords, payment details or other people’s private messages.'),
-      link('Open report email draft','mailto:info@chatterfriendsstreambandit.co.uk?subject=Chatternet%20report'));
+      link('Open report email draft','mailto:info@chatterfriendsstreambandit.co.uk?subject=Chatternet%20report'),createContactEmailCopy(doc));
     page.append(heading('My Reports'),emailGuide,
       make('h3','Sample reports'),
       make('p','These are practice reports in this view only. Nothing is sent to staff, and refreshing clears them.'));
