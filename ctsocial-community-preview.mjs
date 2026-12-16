@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-collection-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-unread-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-reasons-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
@@ -810,7 +810,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
   else if(groupWorkspaceRoute)renderSampleGroupWorkspace(target,groupWorkspace,groupLifecycle,key,groupWorkspaceRoute,()=>picker.value);
   else if(groupEditor)renderSampleGroupEditor(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,go:dest=>{location.hash=dest;}});
   else if(route.kind==='group'&&groupLifecycle.has(route.id))renderSampleGroupLifecycle(target,groupLifecycle,key,route.id,{currentView:()=>picker.value,from:route.from,workspaceLinks:(doc,host,view,id,overview)=>appendSampleGroupWorkspaceLinks(doc,host,groupWorkspace,view,id,overview)});
-  else renderCommunity(target,result,{route,navigation:true,feedViews:true,
+  else renderCommunity(target,result,{route,navigation:true,feedViews:true,explainFeedPosts:true,
     friendPosts:route.kind==='feed'?posts=>safety.stillFriends(key,'sample-meadow')?sampleProfileTimeline('sample-meadow',posts):[]:null,
     featured:route.kind==='feed'?{sort:featuredSort,isPublic:previewPostIsPublic,
       setSort:value=>{if(picker.value===key)featuredSort=value;},sampleShares:id=>featuredSampleShares[id]??0}:null,
