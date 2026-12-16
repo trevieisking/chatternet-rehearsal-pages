@@ -10,8 +10,8 @@ const active=new WeakMap();
 export function stopSampleMusic(target){active.get(target)?.();}
 
 export function makeSampleMusic(){
-  const local=new Map(),savedByViewer=new Map();
-  let next=0;
+  const local=new Map(),savedByViewer=new Map(),playlistsByViewer=new Map();
+  let next=0,nextPlaylist=0;
   function list(view,result){
     if(result?.state!=='ready')return [];
     const mine=view==='owner'?[...local.values()].reverse().map(({file,...item})=>item):[];
@@ -42,9 +42,31 @@ export function makeSampleMusic(){
   }
   function remove(view,id){
     if(view!=='owner'||!local.delete(id))return false;
-    savedByViewer.get(view)?.delete(id);return true;
+    savedByViewer.get(view)?.delete(id);
+    for(const playlist of playlistsByViewer.get(view)??[])playlist.tracks.delete(id);
+    return true;
   }
-  return {list,add,source,remove,isSaved,toggleSaved};
+  function playlists(view,result){
+    if(result?.state!=='ready')return [];
+    return (playlistsByViewer.get(view)??[]).map(({id,name})=>({id,name}));
+  }
+  function makePlaylist(view,result,raw){
+    const name=String(raw??'').trim(), own=playlistsByViewer.get(view)??[];
+    if(result?.state!=='ready'||!name||name.length>40||own.length>=5||own.some(x=>x.name.toLocaleLowerCase('en-GB')===name.toLocaleLowerCase('en-GB')))return null;
+    const id=String(++nextPlaylist);
+    own.push({id,name,tracks:new Set()});playlistsByViewer.set(view,own);return id;
+  }
+  function inPlaylist(view,result,playlistId,id){
+    const entry=(playlistsByViewer.get(view)??[]).find(row=>row.id===playlistId);
+    return Boolean(entry?.tracks.has(id)&&source(view,result,id));
+  }
+  function togglePlaylist(view,result,playlistId,id){
+    const entry=(playlistsByViewer.get(view)??[]).find(row=>row.id===playlistId);
+    if(!entry||!source(view,result,id))return null;
+    if(entry.tracks.delete(id))return false;
+    entry.tracks.add(id);return true;
+  }
+  return {list,add,source,remove,isSaved,toggleSaved,playlists,makePlaylist,inPlaylist,togglePlaylist};
 }
 
 export function renderSampleMusic(target,state,result,{view,currentView,browse={query:''}}){
@@ -87,19 +109,53 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   const list=make('ul');
   list.setAttribute('aria-label','Audio tracks');
-  let savedOnly=false;
+  let scope='all',playlistId='';
   const formats=make('div');formats.className='sample-profile-tabs';formats.setAttribute('role','group');formats.setAttribute('aria-label','Tracks to show');
-  const allTracks=button('All tracks'),savedTracks=button('Saved tracks');
-  allTracks.setAttribute('aria-pressed','true');savedTracks.setAttribute('aria-pressed','false');
-  formats.append(allTracks,savedTracks);
-  function selectTracks(onlySaved){
-    if(!section.isConnected||currentView()!==view||onlySaved===savedOnly)return;
-    savedOnly=onlySaved;
-    allTracks.setAttribute('aria-pressed',String(!savedOnly));savedTracks.setAttribute('aria-pressed',String(savedOnly));
-    searchControls.querySelector('input').dispatchEvent(new Event('input'));
+  const allTracks=button('All tracks'),savedTracks=button('Saved tracks'),showPlaylist=button('Show playlist');
+  allTracks.setAttribute('aria-pressed','true');savedTracks.setAttribute('aria-pressed','false');showPlaylist.setAttribute('aria-pressed','false');
+  showPlaylist.disabled=true;
+  formats.append(allTracks,savedTracks,showPlaylist);
+  const management=make('details');
+  const manageLabel=make('summary','Sample playlists');
+  const playlistForm=make('form');
+  const playlistName=Object.assign(make('input'),{id:'sample-playlist-name',maxLength:40,required:true});
+  const create=button('Create sample playlist');create.type='submit';
+  const picker=Object.assign(make('select'),{id:'sample-playlist-picker'});
+  const label=(text,control)=>Object.assign(make('label',text),{htmlFor:control.id});
+  playlistForm.append(label('Playlist name',playlistName),playlistName,create);
+  management.append(manageLabel,make('p','Playlists stay with this sample viewer until you refresh. They don’t change Play next.'),playlistForm,label('Choose a playlist',picker),picker);
+  const here=()=>section.isConnected&&currentView()===view;
+  const redraw=()=>searchControls.querySelector('input').dispatchEvent(new Event('input'));
+  function updatePicker(){
+    picker.replaceChildren(new Option('Choose a playlist',''));
+    for(const {id,name} of state.playlists(view,result))picker.add(new Option(name,id));
+    picker.value=playlistId;showPlaylist.disabled=!playlistId;
   }
-  allTracks.onclick=()=>selectTracks(false);
-  savedTracks.onclick=()=>selectTracks(true);
+  function selectTracks(nextScope){
+    if(!here()||nextScope==='playlist'&&!playlistId)return;
+    scope=nextScope;
+    [[allTracks,'all'],[savedTracks,'saved'],[showPlaylist,'playlist']].forEach(([control,key])=>control.setAttribute('aria-pressed',String(scope===key)));
+    redraw();
+  }
+  allTracks.onclick=()=>selectTracks('all');
+  savedTracks.onclick=()=>selectTracks('saved');
+  showPlaylist.onclick=()=>selectTracks('playlist');
+  picker.onchange=()=>{
+    if(!here())return;
+    playlistId=picker.value;showPlaylist.disabled=!playlistId;
+    if(scope==='playlist'&&!playlistId)selectTracks('all');
+    else redraw();
+  };
+  playlistForm.onsubmit=event=>{
+    event.preventDefault();
+    if(!here())return;
+    const id=state.makePlaylist(view,result,playlistName.value);
+    if(!id){note.textContent='Use a unique name of 1–40 characters. This preview allows five playlists.';return;}
+    playlistId=id;playlistForm.reset();updatePicker();
+    selectTracks('all');picker.focus();
+    note.textContent='Playlist created. Use Add to playlist on the tracks you want.';
+  };
+  updatePicker();
   function playTrack(item,origin,{automatic=false,restoreFocus=false}={}){
     if(!section.isConnected||currentView()!==view)return;
     const source=state.source(view,result,item.id);
@@ -149,9 +205,9 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   function showTracks(query=browse.query.trim().toLocaleLowerCase('en-GB')){
     list.replaceChildren();
-    const eligible=state.list(view,result).filter(item=>!savedOnly||state.isSaved(view,item.id));
+    const eligible=state.list(view,result).filter(item=>scope==='all'||(scope==='saved'?state.isSaved(view,item.id):state.inPlaylist(view,result,playlistId,item.id)));
     const tracks=eligible.filter(item=>[item.title,item.description,item.scope].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
-    if(!tracks.length)list.append(make('li',savedOnly&&!eligible.length?'No saved tracks yet.':'No matching tracks.'));
+    if(!tracks.length)list.append(make('li',!eligible.length&&scope==='saved'?'No saved tracks yet.':!eligible.length&&scope==='playlist'?'No tracks in this playlist yet.':'No matching tracks.'));
     for(const item of tracks){
       const li=make('li'),play=button('Play '+item.title);
       play.dataset.sampleTrack=item.id;
@@ -164,13 +220,26 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
         if(!section.isConnected||currentView()!==view)return;
         const saved=state.toggleSaved(view,result,item.id);
         if(saved===null)return;
-        if(savedOnly&&!saved){
+        if(scope==='saved'&&!saved){
           searchControls.querySelector('input').dispatchEvent(new Event('input'));
           savedTracks.focus();
         }else save.textContent=saveLabel(saved);
         note.textContent=(saved?'Saved ':'Unsaved ')+item.title+'.';
       };
       li.append(save);
+      if(playlistId){
+        const playlistLabel=added=>(added?'Remove from playlist: ':'Add to playlist: ')+item.title;
+        const put=button(playlistLabel(state.inPlaylist(view,result,playlistId,item.id)));
+        put.onclick=()=>{
+          if(!here()||!list.contains(put))return;
+          const added=state.togglePlaylist(view,result,playlistId,item.id);
+          if(added===null)return;
+          if(scope==='playlist'&&!added){redraw();showPlaylist.focus();}
+          else put.textContent=playlistLabel(added);
+          note.textContent=(added?'Added to playlist: ':'Removed from playlist: ')+item.title+'.';
+        };
+        li.append(put);
+      }
       if(demos.some(track=>track.id===item.id)){
         const addNext=button('Play next: '+item.title);
         addNext.onclick=()=>{
@@ -195,7 +264,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   active.set(target,()=>{stop();active.delete(target);});
   const searchControls=sampleMediaSearch(doc,'track',browse,query=>showTracks(query));
-  section.append(note,player,queuePanel,formats,make('p','Saved tracks are private to this sample viewer and clear on refresh.'),searchControls,list);
+  section.append(note,player,queuePanel,management,formats,make('p','Saved tracks are private to this sample viewer and clear on refresh.'),searchControls,list);
   if(view==='owner'){
     const form=make('form');
     const title=Object.assign(make('input'),{placeholder:'Audio title',required:true,maxLength:96});
