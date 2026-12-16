@@ -93,7 +93,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       });
       shortcuts.append(tile);
     }
-    home.append(welcome);
+    home.append(welcome,shortcuts);
     if(homeStarter){
       const start=make('section','');start.className='card';start.setAttribute('aria-labelledby','home-start-heading');
       const title=make('h3','New here?');title.id='home-start-heading';
@@ -110,7 +110,6 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       start.append(title,make('p','Choose a place to start. You can always find both pages in the menu.'),choices,skip);
       home.append(start);
     }
-    home.append(shortcuts);
     const {myGroups}=splitVisibleGroups(result,memberships);
     if(result.state==='ready'&&myGroups.length){
       const section=make('section','');

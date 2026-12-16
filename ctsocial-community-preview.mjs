@@ -31,7 +31,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-undo-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-action-order-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-shortcuts-layout-20261216';
 
 mountContactEmailCopy(document.querySelector('footer .contact-email-copy'));
 const picker=document.getElementById('sample-view');
@@ -261,7 +261,9 @@ function mountHomeSectionFinder(root,view){
     }
     links.hidden=false;
   };
-  section.append(label,field,hint,status,links);welcome.after(section);
+  const shortcuts=root.querySelector('.community-home > nav[aria-label="Home shortcuts"]');
+  section.append(label,field,hint,status,links);
+  (shortcuts??welcome).after(section);
   if(['owner','member'].includes(view))mountHomeFavourites(section,view,entries);
 }
 const homeFavouritesByView=new Map();
