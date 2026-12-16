@@ -56,7 +56,8 @@ export function sampleBlogsRoute(hash){
 }
 
 export function makeSampleBlogs({now=()=>new Date(),canReadAuthor=()=>true}={}){
-  const stories=[];
+  const stories=[],readingLists=new Map();
+  const canBookmark=view=>['owner','member'].includes(view);
   let draft=emptyBlogDraft(),savedPreview=null,next=0;
   function list(view,result,query=''){
     if(result?.state!=='ready')return [];
@@ -92,15 +93,27 @@ export function makeSampleBlogs({now=()=>new Date(),canReadAuthor=()=>true}={}){
     draft=emptyBlogDraft();savedPreview=null;
     return id;
   }
+  function savedList(view,result,query=''){
+    if(!canBookmark(view))return [];
+    const ids=readingLists.get(view);
+    return ids?list(view,result,query).filter(article=>ids.has(article.id)):[];
+  }
+  function toggleBookmark(view,result,id){
+    if(!canBookmark(view)||!list(view,result).some(article=>article.id===id))return null;
+    if(!readingLists.has(view))readingLists.set(view,new Set());
+    const ids=readingLists.get(view);
+    if(ids.delete(id))return false;
+    ids.add(id);return true;
+  }
   return {
-    list,save,review,publish,
+    list,save,review,publish,canBookmark,savedList,toggleBookmark,
     draft:view=>view==='owner'?copyDraft(draft):null,
     preview:view=>view==='owner'&&savedPreview?copyDraft(savedPreview):null,
     get:(view,result,id)=>list(view,result).find(b=>b.id===id)??null
   };
 }
 
-export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,clock='24',shareBlog=()=>null,browse={query:'',scope:'all'},returnId=null}){
+export function renderSampleBlogs(target,state,result,route,{view,currentView=()=>view,authorFor,go,clock='24',shareBlog=()=>null,browse={query:'',scope:'all'},returnId=null}){
   const d=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(d.createElement(tag),{textContent:text});
   const heading=text=>Object.assign(make('h2',text),{tabIndex:-1});
@@ -148,7 +161,7 @@ export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,c
       const search=Object.assign(make('input'),{type:'search',id:'find-sample-blog',maxLength:120,value:browse.query});
       const label=Object.assign(make('label','Find a blog'),{htmlFor:search.id});
       const scope=Object.assign(make('select'),{id:'blog-scope'});
-      for(const [value,name] of [['all','All blogs'],['community','Community blogs'],['group','Group blogs'],...(view==='owner'?[['private','Only me']]:[])])scope.add(new Option(name,value));
+      for(const [value,name] of [['all','All blogs'],['community','Community blogs'],['group','Group blogs'],...(state.canBookmark(view)?[['saved','Saved for later']]:[]),...(view==='owner'?[['private','Only me']]:[])])scope.add(new Option(name,value));
       scope.value=browse.scope;
       if(!scope.value)scope.value='all';
       const scopeLabel=Object.assign(make('label','Blogs to show'),{htmlFor:scope.id});
@@ -160,13 +173,13 @@ export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,c
       const count=make('p');count.setAttribute('role','status');
       function draw(){
         browse.query=search.value;browse.scope=scope.value;
-        const rows=state.list(view,result,search.value).filter(article=>scope.value==='all'||
+        const rows=scope.value==='saved'?state.savedList(view,result,search.value):state.list(view,result,search.value).filter(article=>scope.value==='all'||
           (scope.value==='community'&&!article.groupId&&article.audience==='Public')||
           (scope.value==='group'&&Boolean(article.groupId))||
           (scope.value==='private'&&article.audience==='Only me'));
         count.textContent=rows.length===1?'1 blog shown.':rows.length+' blogs shown.';
         entries.replaceChildren();
-        if(!rows.length)entries.append(make('p','No blogs found.'));
+        if(!rows.length)entries.append(make('p',scope.value==='saved'&&!search.value.trim()?'No saved blogs in this preview.':'No blogs found.'));
         for(const article of rows){
           const card=make('article');card.className='card';
           const h=make('h3'),open=link(article.title,'#blog='+article.id);
@@ -187,6 +200,26 @@ export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,c
     if(!article)section.append(make('p','This blog isn’t available in this sample view.'));
     else{
       section.append(details(article),paragraphs(article.text),blogMedia(article));
+      if(state.canBookmark(view)){
+        const bookmark=Object.assign(make('button'),{type:'button'});
+        const feedback=make('p');feedback.setAttribute('role','status');
+        const label=marked=>{bookmark.textContent=marked?'Remove from saved blogs':'Save for later';};
+        label(state.savedList(view,result).some(row=>row.id===article.id));
+        bookmark.onclick=()=>{
+          if(!target.contains(bookmark)||currentView()!==view)return;
+          const marked=state.toggleBookmark(view,result,article.id);
+          if(marked===null)return;
+          label(marked);
+          feedback.textContent=marked?'Saved for later in this sample view and tab.':'Removed from your saved blogs.';
+        };
+        const openSaved=link('Open saved blogs','#blogs');
+        openSaved.onclick=event=>{
+          if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+          if(!target.contains(openSaved)||currentView()!==view){event.preventDefault();return;}
+          browse.scope='saved';browse.query='';
+        };
+        section.append(bookmark,openSaved,feedback);
+      }
       const share=shareBlog(d,article);if(share)section.append(share);
       if(article.audience!=='Only me'){
         const more=make('details'),author=authorFor(article.authorId);
