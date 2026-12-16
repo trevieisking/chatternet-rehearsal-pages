@@ -82,7 +82,7 @@ export function sampleGroupWorkspaceRoute(hash){
   return route;
 }
 export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=null){
-  const records=new Map(),eventStores=new Map(),dismissedStarts=new Map();
+  const records=new Map(),eventStores=new Map(),collapsedStarts=new Map();
   let next=0,nextGroupEvent=0;
   const allows=(view,key)=>!controls||controls.allowed(view,key);
   const accessible=(view,id)=>['owner','active'].includes(groups.status(view,id));
@@ -253,7 +253,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     canCreate:(view,id)=>allows(view,'activities')&&managed(view,id),canSeeAuthor:canReadAuthor
   });
   function startHere(view,id){
-    if(groups.status(view,id)!=='active'||dismissedStarts.get(view)?.has(id))return [];
+    if(groups.status(view,id)!=='active')return [];
     const allowedSettings=settings(view,id);
     if(!allowedSettings)return [];
     const {design}=allowedSettings;
@@ -262,12 +262,16 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
     return [...(pin?[{label:'Pinned announcement',href:'#group-section='+id+'&feed&'+pin.id}]:[]),
       ...custom.map(row=>({label:row.label,href:'#group-section='+id+'&'+row.key}))];
   }
-  function dismissStart(view,id){
+  const startCollapsed=(view,id)=>collapsedStarts.get(view)?.has(id)===true;
+  function setStartCollapsed(view,id,collapsed){
     if(!startHere(view,id).length)return false;
-    if(!dismissedStarts.has(view))dismissedStarts.set(view,new Set());
-    dismissedStarts.get(view).add(id);return true;
+    if(collapsed){
+      if(!collapsedStarts.has(view))collapsedStarts.set(view,new Set());
+      collapsedStarts.get(view).add(id);
+    }else collapsedStarts.get(view)?.delete(id);
+    return true;
   }
-  return {questionnaires,accessible,managed,settings,configure,startHere,dismissStart,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
+  return {questionnaires,accessible,managed,settings,configure,startHere,startCollapsed,setStartCollapsed,canPost,post,readPosts,groupFeed,canPinAnnouncement,toggleAnnouncement,toggleLike,comment,share,extendFeed,eventsFor,eventResult,addEvent,readEvents,toggleRSVP,addPoll,readPolls,vote,mediaSource,sendGroupMessage,readGroupMessages,
     members:(view,id)=>accessible(view,id)?groups.groupRoster(view,id):[]};
 }
 export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overview=null){
@@ -289,17 +293,27 @@ export function appendSampleGroupWorkspaceLinks(doc,target,state,view,id,overvie
     start.setAttribute('aria-label','Start here');
     const title=doc.createElement('h3');title.textContent='Start here';
     const hint=doc.createElement('p');hint.textContent='New to this group? Start with these links.';
-    const list=doc.createElement('ul');
-    for(const row of links){
-      const item=doc.createElement('li'),a=doc.createElement('a');a.href=row.href;a.textContent=row.label;
-      item.append(a);list.append(item);
-    }
-    const dismiss=doc.createElement('button');dismiss.type='button';dismiss.textContent='Dismiss Start here';
-    dismiss.onclick=()=>{
-      if(!start.isConnected||!state.dismissStart(view,id))return;
-      start.remove();nav.querySelector('a')?.focus();
+    const list=doc.createElement('ul');list.id='group-start-here-links';
+    const toggle=doc.createElement('button');toggle.type='button';toggle.setAttribute('aria-controls',list.id);
+    const draw=rows=>{
+      const collapsed=state.startCollapsed(view,id);
+      toggle.textContent=collapsed?'Show Start here':'Hide Start here';
+      toggle.setAttribute('aria-expanded',String(!collapsed));
+      hint.hidden=list.hidden=collapsed;
+      list.replaceChildren();
+      if(!collapsed)for(const row of rows){
+        const item=doc.createElement('li'),a=doc.createElement('a');a.href=row.href;a.textContent=row.label;
+        item.append(a);list.append(item);
+      }
     };
-    start.append(title,hint,list,dismiss);target.append(start);
+    toggle.onclick=()=>{
+      if(!start.isConnected)return;
+      if(!state.setStartCollapsed(view,id,!state.startCollapsed(view,id))){
+        start.remove();nav.querySelector('a')?.focus();return;
+      }
+      draw(state.startHere(view,id));
+    };
+    draw(links);start.append(title,toggle,hint,list);target.append(start);
   }
   return nav;
 }
