@@ -1,6 +1,7 @@
 // Fictional long-form reading and writing. No persistence or external publication.
 const blogSeeds=[
   {id:'sample-blog-garden',title:'A little colour for the community garden',authorId:'sample-meadow',groupId:null,audience:'Public',date:'2026-12-10T10:00:00Z',text:'The winter planters looked bare, so we tried purple heather beside the path.\n\nNext time we will leave a small spot for the herbs people bring along.'},
+  {id:'sample-blog-seeds',title:'Making a small seed swap feel welcoming',authorId:'sample-meadow',groupId:null,audience:'Public',date:'2026-12-09T19:00:00Z',text:'Bring a few clearly labelled envelopes and leave room for people who come without seeds. Sharing growing tips is part of the fun.'},
   {id:'sample-blog-games',title:'Three ways to welcome a new player',authorId:'sample-robin-art',groupId:'55555555-5555-4555-8555-555555555555',audience:'Group',date:'2026-12-09T18:30:00Z',text:'Explain the first turn, lend a spare controller and give everyone a chance to choose the next game.\n\nA friendly welcome matters more than keeping score.'},
   {id:'sample-blog-lanterns',title:'Lanterns on the Night Watch trail',authorId:'sample-robin-walk',groupId:'44444444-4444-4444-8444-444444444444',audience:'Group',date:'2026-12-08T17:45:00Z',text:'Our fictional winter walk starts at the big gate. The quieter trail is the best place to look for lanterns through the trees.'}
 ];
@@ -187,6 +188,19 @@ export function renderSampleBlogs(target,state,result,route,{view,authorFor,go,c
     else{
       section.append(details(article),paragraphs(article.text),blogMedia(article));
       const share=shareBlog(d,article);if(share)section.append(share);
+      if(article.audience!=='Only me'){
+        const more=make('details'),author=authorFor(article.authorId);
+        more.append(make('summary','More by '+author.name));
+        const rows=state.list(view,result).filter(row=>row.id!==article.id&&row.authorId===article.authorId&&row.audience!=='Only me');
+        if(rows.length){
+          const list=make('ul');
+          for(const row of rows){
+            const item=make('li');item.append(link(row.title,'#blog='+row.id));list.append(item);
+          }
+          more.append(list);
+        }else more.append(make('p','No other stories from this author are visible in this view.'));
+        section.append(more);
+      }
     }
   }else if(route.kind==='blog-write'){
     const draft=state.draft(view);
