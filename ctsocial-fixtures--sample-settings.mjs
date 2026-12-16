@@ -160,7 +160,7 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   clock.add(new Option('24-hour (19:30)','24'));
   clock.add(new Option('12-hour (7:30 pm)','12'));
   const clockLabel=Object.assign(make('label','Time format'),{htmlFor:clock.id});
-  const clockHelp=make('p','Changes how times are shown in this preview, including posts and Inbox messages. Times still use UTC.');
+  const clockHelp=make('p','Choose a 12- or 24-hour clock. The Events page shows your local time, with a UTC reference on event details. Upcoming events on Home and Inbox messages still show UTC.');
   const larger=Object.assign(make('input'),{id:'setting-text',type:'checkbox'});
   const totals=Object.assign(make('input'),{id:'setting-totals',type:'checkbox'});
   const activityAlerts=Object.assign(make('input'),{id:'setting-activity-alerts',type:'checkbox'});
