@@ -61,15 +61,16 @@ export function inboxAudioTime(seconds){
 }
 
 const inboxDayFormat=new Intl.DateTimeFormat('en-GB',{
-  weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'
+  weekday:'long',day:'numeric',month:'long',year:'numeric'
 });
 export function inboxMessageDay(sentAt){
   const date=new Date(sentAt??NaN);
-  return Number.isFinite(date.getTime())?date.toISOString().split('T')[0]:null;
+  if(!Number.isFinite(date.getTime()))return null;
+  return String(date.getFullYear()).padStart(4,'0')+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
 }
 const inboxDateFormats=Object.fromEntries(['12','24'].map(clock=>[clock,new Intl.DateTimeFormat('en-GB',{
   day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',
-  hourCycle:clock==='12'?'h12':'h23',timeZone:'UTC',timeZoneName:'short'
+  hourCycle:clock==='12'?'h12':'h23',timeZoneName:'short'
 })]));
 
 function latestMessageInstant(thread){
