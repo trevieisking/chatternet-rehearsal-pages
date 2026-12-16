@@ -27,7 +27,7 @@ import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixt
 import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=focus-match-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=privacy-review-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs?v=privacy-review-20261216';
-import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friend-status-20261216';
+import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-collection-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
 import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-unread-20261216';
@@ -970,12 +970,15 @@ function refresh({moveFocus=false,fromHash=null}={}){
   const profileVideoOpener=profileVideoReturn&&hash===profileVideoReturn.profileHash&&fromHash===profileVideoReturn.videoHash
     ? [...target.querySelectorAll('[data-profile-video]')].find(link=>link.hash===fromHash)
     : null;
+  const collectionOpener=person?.tab==='media'&&!person.collection&&typeof fromHash==='string'
+    ? [...target.querySelectorAll('[data-profile-collection]')].find(link=>link.hash===fromHash)
+    : null;
   const fromHomeEvent=fromHash&&route.kind==='home'?sampleEventsRoute(fromHash):null;
   const homeEventReturn=fromHomeEvent?.from==='home'?[...target.querySelectorAll('[data-home-event]')].find(link=>link.dataset.homeEvent===fromHomeEvent.id):null;
   const reportOpener=reportReturn?.view===key&&reportReturn.origin===hash&&reportReturn.reportHash===fromHash
     ? [...target.querySelectorAll('[data-sample-report-post]')].find(link=>link.dataset.sampleReportPost===reportReturn.id&&!link.closest('[hidden]'))
     : null;
-  (reportOpener||exactFeedOpener||profilePhotoOpener||profileVideoOpener||original||friend||eventFocus||homeEventReturn||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
+  (reportOpener||exactFeedOpener||profilePhotoOpener||profileVideoOpener||collectionOpener||original||friend||eventFocus||homeEventReturn||(inSettings&&fromHash==='#profile-builder=edit'?document.getElementById('setting-profile-answers'):null)||target.querySelector('h2[tabindex]')||document.getElementById('community-main')).focus();
 }
 document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault();
