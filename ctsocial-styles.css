@@ -439,3 +439,13 @@
 .sample-inbox-attachment-options input[type=file]{max-width:100%}
 .sample-inbox-quick-composer>small{display:block;font-size:.75rem;color:var(--muted)}
 .sample-inbox-visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.sample-chat-bubble{width:fit-content;max-width:min(93%,34rem);padding:.5rem .65rem;margin:.45rem auto .45rem .15rem;border-radius:1rem 1rem 1rem .35rem;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
+.sample-chat-bubble[data-side=outgoing]{margin-inline:auto .15rem;border-radius:1rem 1rem .35rem 1rem;background:#efe5fc;border-color:#d8c2ee}
+.sample-chat-bubble>strong{font-size:.82rem}
+.sample-chat-bubble>p{margin:.2rem 0}
+.sample-chat-bubble .sample-inbox-actions{gap:.25rem;margin-top:.2rem}
+.sample-chat-bubble .sample-inbox-actions button{font-size:.83rem;padding:.3rem .5rem}
+.sample-voice-draft{max-block-size:min(29dvh,10rem);overflow:auto;margin-block:.25rem;border-style:dashed}
+.sample-inbox-compact-audio .sample-inbox-audio-extra,.sample-inbox-compact-audio [role=status]:empty{display:none}
+.sample-inbox-compact-audio [role=status]{font-size:.8rem}

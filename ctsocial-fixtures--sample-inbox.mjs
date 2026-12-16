@@ -88,7 +88,7 @@ function inboxOrder(a,b){
 
 export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
   const unread={owner:new Set(inboxScope.owner),member:new Set(inboxScope.member)};
-  const replies=new Map(),drafts=new Map(),audioDrafts=new Map(),photoDrafts=new Map(),replyTargets=new Map(),reactions=new Map();
+  const replies=new Map(),drafts=new Map(),audioDrafts=new Map(),photoDrafts=new Map(),replyTargets=new Map(),reactions=new Map(),recordings=new Map();
   const pinned={owner:new Set(),member:new Set()};
   const starred={owner:new Set(),member:new Set()};
   const archived={owner:new Set(),member:new Set()};let messageSeq=0;
@@ -98,14 +98,14 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
     if(view!=='owner'||!authorized(view,id))return null;
     const message=replies.get(id)?.find(row=>row.id===messageId);
     const elapsed=now()-Date.parse(message?.sentAt);
-    return message&&!message.photo&&elapsed>=0&&elapsed<=editWindowMs?message:null;
+    return message&&!message.photo&&!message.voiceId&&elapsed>=0&&elapsed<=editWindowMs?message:null;
   }
   const hasDraft=(view,id)=>view==='owner'&&authorized(view,id)&&(Boolean(drafts.get(id)?.trim())||audioDrafts.has(id)||photoDrafts.has(id));
   function thread(view,id){
     if(!authorized(view,id))return null;
     const {peerId,...row}=inboxThreads[id],copy={...row,id,muted:safety?.isMuted(view,counterpartId(view,id))??false,unread:unread[view].has(id),archived:archived[view].has(id),
       pinned:!archived[view].has(id)&&pinned[view].has(id),
-      messages:[...row.messages,...(replies.get(id)??[])].map(({seq,...m})=>({...m}))};
+      messages:[...row.messages,...(replies.get(id)??[]).filter(message=>view==='owner'||!message.localVoice)].map(({seq,...m})=>({...m}))};
     if(view==='member'){
       copy.title='Meadow Finch';
       copy.messages=copy.messages.map(m=>({...m,from:m.from==='Robin Vale'?'You':'Meadow Finch'}));
@@ -179,8 +179,10 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       return thread(view,id);
     },
     voiceSource(view,id,voiceId){
-      if(!authorized(view,id)||!inboxThreads[id].messages.some(row=>row.voiceId===voiceId))return null;
-      return voiceId===sampleInboxVoice.id?sampleInboxVoice.src:null;
+      if(!authorized(view,id))return null;
+      if(voiceId===sampleInboxVoice.id&&inboxThreads[id].messages.some(row=>row.voiceId===voiceId))return sampleInboxVoice.src;
+      const saved=view==='owner'&&recordings.get(voiceId);
+      return saved?.thread===id?saved.blob:null;
     },
     samplePhotoSource(view,id,messageId){
       return thread(view,id)?.messages.some(message=>message.id===messageId&&message.photo===true)?{...gardenPhoto}:null;
@@ -209,15 +211,15 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
     draftAudio(view,id){
       if(view!=='owner'||!authorized(view,id))return null;
       const item=audioDrafts.get(id);
-      return item?{name:item.name,size:item.blob.size}:null;
+      return item?{name:item.name,size:item.blob.size,recorded:item.recorded===true}:null;
     },
     draftAudioSource(view,id){
       return view==='owner'&&authorized(view,id)?audioDrafts.get(id)?.blob??null:null;
     },
     async setDraftAudio(view,id,file,stillHere){
-      if(view!=='owner'||!authorized(view,id))return false;
+      if(view!=='owner'||!authorized(view,id)||audioDrafts.get(id)?.recorded)return false;
       const mime=await checkedDraftAudio(file);
-      if(!mime||!stillHere()||!authorized(view,id))return false;
+      if(!mime||!stillHere()||!authorized(view,id)||audioDrafts.get(id)?.recorded)return false;
       const name=typeof file.name==='string'?file.name.slice(0,120):'Audio draft';
       audioDrafts.set(id,{name,blob:file.slice(0,file.size,mime)});
       return true;
@@ -226,8 +228,30 @@ export function makeSampleInbox(safety,{now=()=>Date.now()}={}){
       if(view!=='owner'||!authorized(view,id)||audioDrafts.has(id)||
          !(blob instanceof Blob)||!blob.size||blob.size>maxDraftAudio||
          !/^(?:audio\/(?:webm|ogg|mp4|wav)|video\/(?:webm|mp4))(?:;|$)/i.test(blob.type))return false;
-      audioDrafts.set(id,{name:'Recorded voice note',blob});
+      audioDrafts.set(id,{name:'Recorded voice note',blob,recorded:true});
       return true;
+    },
+    addSampleVoiceNote(view,id){
+      if(view!=='owner'||!authorized(view,id)||photoDrafts.has(id)||(replies.get(id)?.length??0)>=30)return false;
+      const item=audioDrafts.get(id);
+      if(!item?.recorded||[...recordings.values()].reduce((n,row)=>n+row.blob.size,0)+item.blob.size>maxDraftAudio)return false;
+      const replyTo=replyTargets.get(id);
+      if(replyTo&&!thread(view,id)?.messages.some(message=>message.id===replyTo))return false;
+      const seq=++messageSeq,voiceId='sample-recorded-'+seq;
+      recordings.set(voiceId,{thread:id,blob:item.blob});
+      replies.set(id,[...(replies.get(id)??[]),{id:'sample-reply-'+seq,from:'Meadow Finch',text:'Voice note (preview only)',voiceId,localVoice:true,seq,sentAt:new Date(now()).toISOString(),...(replyTo?{replyTo}:{})}]);
+      audioDrafts.delete(id);replyTargets.delete(id);
+      return true;
+    },
+    clearPrivateRecordings(){
+      recordings.clear();
+      for(const [id,item] of audioDrafts)if(item.recorded)audioDrafts.delete(id);
+      for(const [id,rows] of replies){
+        const removed=rows.filter(row=>row.localVoice);
+        if(!removed.length)continue;
+        if(removed.some(row=>row.id===replyTargets.get(id)))replyTargets.delete(id);
+        replies.set(id,rows.filter(row=>!row.localVoice));
+      }
     },
     removeDraftAudio(view,id){return view==='owner'&&authorized(view,id)&&audioDrafts.delete(id);},
     hasDraft,
@@ -386,8 +410,9 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
       const time=Object.assign(make('time',(clock==='12'?inboxDateFormats['12']:inboxDateFormats['24']).format(date)),{dateTime:sentAt});
       const label=make('small');label.append(time);return label;
     }
-    function audioControls(label,source){
+    function audioControls(label,source,{compact=false}={}){
       const holder=make('div');
+      if(compact)holder.className='sample-inbox-compact-audio';
       const start=button('Play '+label),pause=button('Pause '+label),stop=button('Stop '+label),slot=make('div');
       const status=make('p');status.setAttribute('role','status');
       const controls=make('div');controls.className='sample-inbox-actions';
@@ -415,6 +440,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           status.textContent=current.paused?label[0].toUpperCase()+label.slice(1)+' paused at '+rate()+'×.':'Playing '+label+' at '+rate()+'×.';
         }
       });
+      if(compact){stop.classList.add('sample-inbox-audio-extra');speedLabel.classList.add('sample-inbox-audio-extra');}
       pause.hidden=stop.hidden=true;controls.append(start,pause,stop,speedLabel);holder.append(controls,progressRow,slot,status);
       start.onclick=()=>{
         if(!dialog.open||!dialog.contains(start))return;
@@ -836,7 +862,8 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             history.append(divider);
             previousDay=day;
           }
-          const card=make('article');card.className='card post';
+          const card=make('article');card.className=quickThread?'post sample-chat-bubble':'card post';
+          if(quickThread)card.dataset.side=(view==='owner'?message.from==='Meadow Finch':message.from==='You')?'outgoing':'incoming';
           card.append(make('strong',message.from==='Meadow Finch'?ownerName:message.from),messageTime(message.sentAt));
           if(message.replyTo){
             const quoted=quoteFor(message.replyTo);
@@ -855,12 +882,15 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
               quote.append(openOriginal);card.append(quote);
             }
           }
-          if(message.voiceId){
+          if(message.localVoice){
+            card.append(make('p','Voice note (preview only)'),
+              audioControls('recorded voice note',()=>state.voiceSource(view,selected.id,message.voiceId),{compact:quickThread}));
+          }else if(message.voiceId){
             const transcript=make('details');
             transcript.append(make('summary','Transcript'),make('p',message.transcript));
-            card.append(make('p','Voice note · Synthetic sample'),
-              audioControls('voice note',()=>state.voiceSource(view,selected.id,message.voiceId)),transcript);
-            card.querySelector('button').textContent='Play sample voice note';
+            const playback=audioControls('voice note',()=>state.voiceSource(view,selected.id,message.voiceId));
+            playback.querySelector('button').textContent='Play sample voice note';
+            card.append(make('p','Voice note · Synthetic sample'),playback,transcript);
           }else if(message.photo){
             const picture=state.samplePhotoSource(view,selected.id,message.id);
             if(picture){
@@ -1067,6 +1097,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           file.setAttribute('aria-label','Choose audio for this draft');
           const trySample=button('Use a sample audio file');
           const panel=make('div');
+          const voiceDraft=make('div');voiceDraft.className='sample-chat-bubble sample-voice-draft';voiceDraft.dataset.side='outgoing';voiceDraft.hidden=true;
           const draftStatus=make('p');draftStatus.setAttribute('role','status');
           const record=button('Record voice note'),stopRecord=button('Stop recording'),discard=button('Discard recording');
           const recordStatus=make('p');recordStatus.setAttribute('role','status');
@@ -1128,11 +1159,16 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           let epoch=0,checking=false,phase='idle';
           function syncControls(item){
             const busy=phase!=='idle';
-            submit.disabled=checking||busy||!!item||readingPhoto||!!currentPhoto();
+            const canSendVoice=quickComposer&&item?.recorded;
+            if(quickComposer){
+              box.required=!canSendVoice;
+              submit.setAttribute('aria-label',canSendVoice?'Send sample voice note':'Add sample reply');
+            }
+            submit.disabled=checking||busy||!!item&&!canSendVoice||readingPhoto||!!currentPhoto();
             record.disabled=checking||busy||!!item;
             stopRecord.hidden=phase!=='recording';
             discard.hidden=!busy;
-            file.disabled=trySample.disabled=busy;
+            file.disabled=trySample.disabled=busy||Boolean(canSendVoice);
           }
           const localRecorder=makeSampleInboxRecorder({
             media:doc.defaultView?.navigator.mediaDevices,Recorder:doc.defaultView?.MediaRecorder,
@@ -1144,8 +1180,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
               if(phase==='recording')stopRecord.focus();
               if(phase==='idle'&&prev!=='idle'){
                 const saved=state.draftAudio(view,selected.id);
-                if(saved&&quickComposer){attachments.open=true;draft.open=true;}
-                (saved?panel.querySelector('button'):record)?.focus();
+                (saved?(quickComposer&&saved.recorded?voiceDraft:panel).querySelector('button'):record)?.focus();
               }
             },
             onBlob:blob=>dialog.open&&dialog.contains(form)&&state.setRecordedDraftAudio(view,selected.id,blob)
@@ -1159,17 +1194,23 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           discard.onclick=()=>localRecorder.cancel(true);
           function showDraft(){
             const item=state.draftAudio(view,selected.id);
-            badge.textContent=item?'Audio attached to draft':'Attach audio to draft';
+            const recording=quickComposer&&item?.recorded;
+            badge.textContent=item&&!recording?'Audio attached to draft':'Attach audio to draft';
             syncControls(item);
             panel.replaceChildren();
+            voiceDraft.replaceChildren();voiceDraft.hidden=!recording;
             if(!item)return;
-            const remove=button('Remove draft audio');
+            const remove=button(recording?'Discard voice note':'Remove draft audio');
             remove.onclick=()=>{
               if(!dialog.contains(form)||!state.removeDraftAudio(view,selected.id))return;
               epoch++;checking=false;stopPlayback();showDraft();
-              draftStatus.textContent='Audio removed. Your text draft is unchanged.';file.focus();
+              (recording?recordStatus:draftStatus).textContent='Audio removed. Your text draft is unchanged.';(recording?record:file).focus();
             };
-            panel.append(make('p',item.name),
+            if(recording){
+              voiceDraft.append(make('strong','Voice note draft'),
+                audioControls('voice note draft',()=>state.draftAudioSource(view,selected.id),{compact:true}),
+                remove);
+            }else panel.append(make('p',item.name),
               audioControls('draft audio',()=>state.draftAudioSource(view,selected.id)),
               remove,make('p','Audio stays unsent. Remove it to add a text-only sample reply.'));
           }
@@ -1194,7 +1235,8 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           };
           const recordingHint=make('p','Record up to 30 seconds. The microphone starts only if you allow it.');
           draft.append(badge,make('p','MP3 or WAV up to 10 MB. This plays the file as recorded and never uploads it.'),file,trySample);
-          draft.open=!!state.draftAudio(view,selected.id);
+          const initialAudio=state.draftAudio(view,selected.id);
+          draft.open=Boolean(initialAudio&&!(quickComposer&&initialAudio.recorded));
           const showPhotoControls=canAttachPhoto||Boolean(currentPhoto());
           photoDetails.open=!!currentPhoto();
           if(quickComposer){
@@ -1225,7 +1267,7 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
             label.classList.add('sample-inbox-visually-hidden');
             const textControl=make('div');textControl.className='sample-inbox-compose-text';textControl.append(label,box);
             bar.append(attachments,textControl,record,submit);
-            form.append(quoteDraft,recordingHint,controls,recordStatus,bar,draftCount,status);
+            form.append(quoteDraft,recordingHint,controls,recordStatus,voiceDraft,bar,draftCount,status);
           }else{
             draft.append(recordingHint,record,stopRecord,discard,recordStatus,panel,draftStatus);
             form.append(quoteDraft,label,box,draftCount,draft);
@@ -1237,10 +1279,15 @@ export function mountSampleInbox(doc,close,state,{threadAvatar=()=>null}={}){
           form.addEventListener('submit',event=>{
             event.preventDefault();
             if(readingPhoto||currentPhoto()){photoStatus.textContent='Draft photos cannot be sent in this preview.';return;}
-            if(checking||phase!=='idle'||state.draftAudio(view,selected.id)){draftStatus.textContent='Draft audio cannot be sent in this preview.';return;}
-            if(box.value.length>maxReplyText){status.textContent='Split or shorten the message before sending. Your draft has not been cut.';return;}
-            if(!state.reply(view,selected.id,box.value)){status.textContent='Type a reply, or refresh if this sample conversation is full.';return;}
-            render(route,view,{noticeText:'Sample reply added. It was not sent.',ownerName,onArchive,clock,profileLink,canAttachPhoto});
+            const item=state.draftAudio(view,selected.id),sendVoice=quickComposer&&item?.recorded;
+            if(checking||phase!=='idle'||item&&!sendVoice){draftStatus.textContent='Draft audio cannot be sent in this preview.';return;}
+            if(sendVoice){
+              if(!state.addSampleVoiceNote(view,selected.id)){status.textContent='Could not add your voice note. The draft is still here.';return;}
+            }else{
+              if(box.value.length>maxReplyText){status.textContent='Split or shorten the message before sending. Your draft has not been cut.';return;}
+              if(!state.reply(view,selected.id,box.value)){status.textContent='Type a reply, or refresh if this sample conversation is full.';return;}
+            }
+            render(route,view,{noticeText:sendVoice?'Voice note added to this preview only. Nothing was sent.':'Sample reply added. It was not sent.',ownerName,onArchive,clock,profileLink,canReply,canAttachPhoto});
             if(quickComposer){
               const updated=dialog.querySelector('.sample-inbox-scroll');
               if(updated)updated.scrollTop=updated.scrollHeight;
