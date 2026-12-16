@@ -19,7 +19,7 @@ import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocia
 import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs?v=play-next-20261216';
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=profile-video-return-20261216';
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=profile-photo-20261216';
-import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-author-20261216';
+import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=blog-saved-20261216';
 import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=polls-20261215';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=home-event-time-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs';
@@ -785,7 +785,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     feedBack,profileBack:profilePhotoReturn?.photoHash===hash?profilePhotoReturn:null,lastPhoto,browse:mediaBrowse[route.mine?'mine':'photos'],remember:id=>{lastPhoto=id;},currentView:()=>picker.value
   });
   else if(blogRoute)eventFocus=renderSampleBlogs(target,sampleBlogs,result,route,{
-    view:key,clock:prefs?.clock??'24',go:hash=>{location.hash=hash;},browse:blogFilters,
+    view:key,currentView:()=>picker.value,clock:prefs?.clock??'24',go:hash=>{location.hash=hash;},browse:blogFilters,
     returnId:blogRoute.kind==='blogs'&&fromHash?sampleBlogsRoute(fromHash)?.id:null,
     shareBlog:(doc,article)=>samplePublicationShare(doc,'blog',article.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&article.authorId==='sample-meadow'&&article.audience==='Public'&&!article.groupId),
     authorFor:id=>{
