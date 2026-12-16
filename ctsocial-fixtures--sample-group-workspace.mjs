@@ -1,5 +1,5 @@
 import {makeSampleEvents,renderSampleEvents} from './ctsocial-fixtures--sample-events.mjs?v=home-event-time-20261216';
-import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quiz-progress-20261216';
+import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fixtures--sample-questionnaires.mjs?v=quiz-learner-20261216';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
 
