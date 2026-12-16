@@ -442,8 +442,9 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
   const state=p=>contacts.connection(view,p.id)?.state;
   const friends=everyone?everyone.filter(p=>state(p)==='friend'):available.friends.filter(p=>allowProfile(p.id)&&stillFriends(view,p.id));
   const discover=everyone?everyone.filter(p=>!['friend','sent','received'].includes(state(p))):[...available.discover,...available.friends.filter(p=>!stillFriends(view,p.id))].filter(p=>allowProfile(p.id));
-  const suggested=everyone?contacts.suggestions(view,discover.map(p=>p.id)):[];
-  const reasons=new Map(suggested.map(row=>[row.id,row.reason]));
+  let lastDismissed=null;
+  const suggestionNotice=el('p','');suggestionNotice.setAttribute('role','status');suggestionNotice.hidden=true;
+  const undoSuggestion=Object.assign(el('button','Undo hide suggestion'),{type:'button',hidden:true});
   const search=el('input','','');
   search.type='search';
   search.value=queryText;
@@ -467,6 +468,8 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
   }
   const fill=()=>{
     const query=search.value.trim().toLowerCase();
+    const suggested=everyone?contacts.suggestions(view,discover.map(p=>p.id)):[];
+    const reasons=new Map(suggested.map(row=>[row.id,row.reason]));
     const buckets=[['My Friends',friends,'friends'],['Discover',discover,'discover']];
     if(mayAct)buckets.push(['People you may know',discover.filter(p=>reasons.has(p.id)),'discover'],['Received requests',everyone.filter(p=>state(p)==='received'),'requests'],['Sent requests',everyone.filter(p=>state(p)==='sent'),'requests']);
     let total=0,received=0,sent=0;
@@ -484,7 +487,12 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         if(mayAct&&name==='People you may know'){
           row.append(el('p',reasons.get(p.id)));
           const hide=Object.assign(el('button','Hide suggestion'),{type:'button'});
-          hide.onclick=()=>{if(currentView()===view&&hide.isConnected&&contacts.dismissSuggestion(view,p.id))contactChanged('Suggestion hidden. You can still search for this person.');};
+          hide.onclick=()=>{
+            if(currentView()!==view||!hide.isConnected||!allowProfile(p.id)||!contacts.dismissSuggestion(view,p.id))return;
+            lastDismissed=p.id;
+            suggestionNotice.hidden=false;suggestionNotice.textContent='Suggestion hidden. You can still search for this person.';
+            undoSuggestion.hidden=false;fill();undoSuggestion.focus();
+          };
           const add=friendControls(p);if(add)add.append(hide);row.append(add??hide);
         }else if(mayAct){
           const actions=friendControls(p,{withBlock:true});if(actions)row.append(actions);
@@ -502,6 +510,15 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
     matches.textContent=scope==='requests'?received+' received · '+sent+' sent'+(query?' matching your search.':'.'):
       total+(query?' matching ':' ')+(total===1?'person':'people')+'.';
   };
+  undoSuggestion.onclick=()=>{
+    if(currentView()!==view||!undoSuggestion.isConnected||!lastDismissed)return;
+    const id=lastDismissed;lastDismissed=null;undoSuggestion.hidden=true;
+    const restored=allowProfile(id)&&contacts.restoreSuggestion(view,id);
+    fill();
+    const row=restored&&[...results.querySelectorAll('[data-person-origin]')].find(a=>a.dataset.personOrigin==='People you may know:'+id);
+    suggestionNotice.textContent=row?'Suggestion restored.':restored?'Suggestion restored. Your current filters still apply.':'This suggestion is no longer available in this sample view.';
+    (row||search).focus();
+  };
   search.addEventListener('input',()=>{setQuery(search.value);fill();});
   clear.onclick=()=>{if(currentView()!==view)return;search.value='';setQuery('');fill();search.focus();};
   fill();
@@ -514,7 +531,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
     const flags=el('p','');flags.append(toggle,opt);
     page.append(flags,link('#settings',view==='member'?'Manage blocked people':'Manage blocks in Settings'));
   }
-  page.append(results);
+  page.append(suggestionNotice,undoSuggestion,results);
   target.replaceChildren(page,link('#feed','Back to Feed'));
 }
 

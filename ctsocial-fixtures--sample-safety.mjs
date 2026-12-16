@@ -41,6 +41,12 @@ export function makeSampleSafety({visible=()=>true}={}){
     }
     return false;
   }
+  function suggestionReason(view,id){
+    const a=actor(view);
+    if(!a||!recommend.has(a)||!canRequest(view,id)||!recommend.has(id)||pairs.has(pair(a,id)))return null;
+    const common=contactHighlights[a]?.filter(x=>contactHighlights[id]?.includes(x))??[];
+    return common.length?'Shared sample interest: '+common.join(', '):null;
+  }
   return {
     actor, canRequest, connection, request,
     mayManage:counterpart,canOpenProfile,
@@ -59,14 +65,18 @@ export function makeSampleSafety({visible=()=>true}={}){
       const a=actor(view);
       if(!a||!recommend.has(a))return [];
       return ids.flatMap(id=>{
-        if(!canRequest(view,id)||!recommend.has(id)||dismissed.has(edge(a,id))||pairs.has(pair(a,id)))return [];
-        const common=contactHighlights[a]?.filter(x=>contactHighlights[id]?.includes(x))??[];
-        return common.length?[{id,reason:'Shared sample interest: '+common.join(', ')}]:[];
+        if(dismissed.has(edge(a,id)))return [];
+        const reason=suggestionReason(view,id);
+        return reason?[{id,reason}]:[];
       });
     },
     dismissSuggestion(view,id){
       if(!this.suggestions(view,[id]).length)return false;
       dismissed.add(edge(actor(view),id));return true;
+    },
+    restoreSuggestion(view,id){
+      if(!suggestionReason(view,id))return false;
+      return dismissed.delete(edge(actor(view),id));
     },
     setBlock(view,id,enabled){
       if(!counterpart(view,id)||typeof enabled!=='boolean')return false;
