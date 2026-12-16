@@ -30,7 +30,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=profile-square-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-friends-20261215';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-unread-20261216';
 
 const picker=document.getElementById('sample-view');
 const menuToggle=document.getElementById('phone-menu-toggle');
@@ -151,7 +151,12 @@ messengerDock.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&messengerDock.open){event.preventDefault();messengerDock.open=false;messengerTrigger.focus();}
 });
 let dockView=null;
+function homeInboxUnread(view){
+  return sampleSettings.read(view)?.messageAlerts===false?0:inboxState.dock(view).filter(row=>row.unread).length;
+}
 function refreshMessenger(view,ownName){
+  const homeCount=target.querySelector('[data-home-inbox-count]');
+  if(homeCount)homeCount.textContent=sampleHomeInboxDescription(homeInboxUnread(view));
   if(dockView!==view){messengerDock.open=false;dockView=view;}
   messengerPanel.replaceChildren();
   messengerDock.hidden=!inboxState.canArchive(view);
@@ -493,7 +498,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }
   }
   const renderInbox=()=>{
-    sampleInbox.render(inboxRoute,key,{restored:inboxLastRoute?.kind==='thread',ownerName:ownName,clock:sampleSettings.read(key)?.clock??'24',canAttachPhoto:adminControls.allowed(key,'media'),canReply:adminControls.allowed(key,'messaging'),onArchive:()=>refreshNotices(key),profileLink:(doc,view,id)=>{
+    sampleInbox.render(inboxRoute,key,{restored:inboxLastRoute?.kind==='thread',ownerName:ownName,clock:sampleSettings.read(key)?.clock??'24',canAttachPhoto:adminControls.allowed(key,'media'),canReply:adminControls.allowed(key,'messaging'),onArchive:()=>{refreshMessenger(key,ownName);refreshNotices(key);},profileLink:(doc,view,id)=>{
       const profileId=inboxState.profileForThread(view,id);
       if(!profileId||!sampleSettings.mayOpenProfile(view,profileId))return null;
       const link=Object.assign(doc.createElement('a'),{href:'#profile='+profileId,textContent:'View profile',className:'community-back'});
@@ -718,7 +723,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     }:null,
     homeStarter:route.kind==='home'&&result.state==='ready'&&shouldShowHomeStarter(key)?{onDone:()=>finishHomeStarter(key)}:null,
     homeInbox:route.kind==='home'&&inboxState.canArchive(key)?{
-      unread:prefs?.messageAlerts===false?0:inboxState.dock(key).filter(row=>row.unread).length,
+      unread:homeInboxUnread(key),
       launch:(tile,event)=>{
         if(picker.value!==key){event.preventDefault();return;}
         rememberInboxScroll();enterSampleInbox(tile);
