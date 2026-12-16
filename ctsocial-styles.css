@@ -386,3 +386,10 @@
 #community .feed-manage-post>summary:is(:hover,:focus-visible),#community .feed-manage-post[open]>summary{background:var(--bg)}
 #community .feed-post-manage-options{position:absolute;z-index:3;inset-inline-end:0;inset-block-start:calc(100% + .2rem);display:grid;gap:.25rem;min-width:8.75rem;padding:.35rem;border:1px solid var(--line);border-radius:.55rem;background:var(--surface);box-shadow:0 5px 14px #24203626}
 #community .feed-post-manage-options>button{white-space:nowrap;text-align:start}
+
+/* Keep the desktop navigation within the viewport even on short pages. */
+@media(min-width:561px){
+ .community-preview-doc .community-layout>#community-main{grid-column:2}
+ .community-preview-doc footer.wrap{width:min(1010px,calc(100% - var(--community-menu-width) - 2rem));margin-inline-start:max(calc((100% - 1010px)/2),calc(var(--community-menu-width) + 1rem))}
+ .community-preview-doc .community-side{position:fixed;inset-inline-start:0;top:var(--community-header-height);width:var(--community-menu-width)}
+}
