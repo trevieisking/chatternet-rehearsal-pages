@@ -24,7 +24,7 @@ import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=event-availability-list-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs?v=friends-undo-20261216';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notification-unread-20261216';
-import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=messenger-avatar-20261216';
+import {makeSampleInbox,sampleInboxRoute,mountSampleInbox} from './ctsocial-fixtures--sample-inbox.mjs?v=messenger-single-audio-20261216';
 import {makeSampleSettings,renderSampleSettings,appendSampleProfileAudiences,renderSampleChosenProfiles,sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=inbox-local-time-20261216';
 import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.mjs?v=profile-settings-return-20261216';
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-undo-20261216';
@@ -214,7 +214,7 @@ messagesTrigger.addEventListener('keydown',event=>{if(event.key==='Enter'||event
 const safety=makeSampleSafety({visible:(viewer,id)=>id!=='sample-meadow'||viewer==='sample-meadow'||sampleSettings.read('owner')?.profileAudience==='Public'});
 const adminControls=makeSampleAdminControls();
 const gate=(store,rules)=>gateSampleMutations(store,adminControls,rules);
-const inboxState=gate(makeSampleInbox(safety),{reply:['messaging'],editReply:['messaging'],setReaction:['messaging'],addSamplePhoto:['messaging','media'],setDraftPhoto:{keys:['messaging','media'],recheck:3}});
+const inboxState=gate(makeSampleInbox(safety),{reply:['messaging'],addSampleVoiceNote:['messaging'],editReply:['messaging'],setReaction:['messaging'],addSamplePhoto:['messaging','media'],setDraftPhoto:{keys:['messaging','media'],recheck:3}});
 const sampleInbox=mountSampleInbox(document,()=>{
   const wasPage=inboxPageActive;
   history.replaceState(null,'',inboxResumeHash||'#feed');
@@ -752,6 +752,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
     if(location.hash!=='#welcome'&&location.hash!=='#signup-preview')welcomeIntent=sampleWelcomeIntent(location.hash);
     sampleInbox.setPage(null);inboxPageActive=false;
     sampleInbox.dismiss();
+    inboxState.clearPrivateRecordings();
     inboxLastRoute=null;inboxScroll=null;backgroundHash=null;
     stopSampleVideos(target);stopSampleMusic(target);stopSampleMusicVideo(target);stopSampleGroupMedia(target);
     const heading=renderSampleWelcome(target,{signedOut:true,intent:welcomeIntent,continueAsMember:()=>{

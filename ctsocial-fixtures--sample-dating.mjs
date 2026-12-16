@@ -247,12 +247,21 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       search.oninput=()=>{choices.scrollTop=0;refreshHobbies();};refreshHobbies();
       hobbySet.append(searchLabel,search,counter,choices,noHobbies);form.append(hobbySet);
       const save=button('Save Dating profile');save.type='submit';form.append(save);
+      const reviews=make('section');reviews.append(make('h3','Dating approvals'));
+      const visibility=make('p'),history=make('ul');
+      function drawReviewState(){
+        visibility.textContent=state.published(view)
+          ?'Your reviewed card can appear to other eligible sample viewers.'
+          :'Your card is not visible to other sample viewers.';
+        history.replaceChildren(...['dating','hobby'].flatMap(kind=>state.submissions(view,kind))
+          .map(row=>make('li',row.label+' · '+row.status)));
+      }
       form.onsubmit=e=>{
         e.preventDefault();
         if(currentView()!==view||!target.contains(page)||!state.save(view,result,{area:area.value,age:age.value,hobbies:[...picked],portrait:picture.value,bio:bio.value,answers:Object.fromEntries(fields.map(([key,el])=>[key,el.value]))}))return;
+        if(state.canPublish)drawReviewState();
         status.textContent='Dating profile saved for this sample view. Open Browse to see your updated suggestions. Public profile changes need admin review.';
       };
-      const reviews=make('section');reviews.append(make('h3','Dating approvals'));
       if(state.canPublish){
         const send=button('Submit saved Dating profile for review');
         send.onclick=()=>{
@@ -261,7 +270,7 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
           status.textContent=id?'Saved profile sent for sample admin review.':'Save an age, bio and sample picture first, or wait for your pending review.';
           if(id)draw();
         };
-        reviews.append(make('p',state.published(view)?'Your reviewed card can appear to other eligible sample viewers.':'Your card is not visible to other sample viewers.'),send);
+        reviews.append(visibility,send);
         const suggestForm=make('form');suggestForm.className='dating-fields';
         const hobbyLabel=make('label','New hobby or interest'),name=make('input');name.required=true;name.maxLength=40;name.id='dating-new-hobby';hobbyLabel.htmlFor=name.id;
         const categoryLabel=make('label','Existing hobby category'),category=make('select');category.id='dating-new-hobby-category';categoryLabel.htmlFor=category.id;
@@ -272,14 +281,9 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
           e.preventDefault();if(currentView()!==view||!target.contains(page))return;
           const id=state.suggest(view,result,name.value,category.value);
           status.textContent=id?'Hobby suggestion sent. It won’t be added until an admin approves.':'Use a new hobby name and an existing category. It may already exist or be awaiting review.';
-          if(id){name.value='';drawReviewHistory();}
+          if(id){name.value='';drawReviewState();}
         };
-        const history=make('ul');
-        function drawReviewHistory(){
-          history.replaceChildren(...['dating','hobby'].flatMap(kind=>state.submissions(view,kind))
-            .map(row=>make('li',row.label+' · '+row.status)));
-        }
-        reviews.append(make('h4','Suggest a hobby'),suggestForm,history);drawReviewHistory();
+        reviews.append(make('h4','Suggest a hobby'),suggestForm,history);drawReviewState();
       }
       const pause=button('Pause Dating preview');
       pause.onclick=()=>{if(currentView()!==view||!target.contains(page))return;state.pause(view);status.textContent='Dating paused. Your sample profile can be resumed.';draw();heading.focus();};

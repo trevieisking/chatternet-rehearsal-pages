@@ -416,3 +416,36 @@
 #community .sample-photo-viewer details{margin-block:.4rem}
 #community .sample-photo-viewer :is(summary,.community-back){min-height:44px}
 #community .sample-photo-viewer nav{display:flex;flex-wrap:wrap;gap:.4rem}
+
+/* The quick Messenger thread scrolls independently of its writing bar. */
+.sample-inbox.sample-inbox-pinned[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;block-size:min(720px,calc(100dvh - 24px));overflow:clip;padding:clamp(8px,2vw,18px)}
+.sample-inbox-pinned>header{min-width:0}
+.sample-inbox-pinned>header>p{margin:.15rem 0 .4rem;font-size:.8rem;color:var(--muted)}
+.sample-inbox-pinned>header .row{gap:.35rem}
+.sample-inbox-pinned>header h2{font-size:clamp(1rem,3.2vw,1.4rem);flex:1 1 auto;margin:0}
+.sample-inbox-pinned>header button{font-size:.83rem;padding-inline:.55rem}
+.sample-inbox-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:.1rem .15rem}
+.sample-inbox-quick-composer{position:relative;min-width:0;border-top:1px solid var(--line);padding:.4rem .15rem 0;background:var(--bg)}
+.sample-inbox-quick-composer p{margin:.2rem 0}
+.sample-inbox-quick-composer [role=status]:empty,.sample-inbox-record-controls:not(:has(button:not([hidden]))){display:none}
+.sample-inbox-quick-composer blockquote{max-height:3.5rem;overflow:auto;margin:.15rem 0}
+.sample-inbox-compose-bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;align-items:end;gap:.3rem}
+.sample-inbox-compose-bar button{min-width:44px;padding-inline:.45rem}
+.sample-inbox-compose-text textarea{font-size:max(16px,1rem);margin:0;min-height:44px;max-height:6rem;padding:.55rem .5rem;resize:none;field-sizing:content}
+.sample-inbox-attachments>summary{display:grid;place-items:center;min-height:44px;font-size:1.5rem;line-height:1;cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:9px}
+.sample-inbox-attachments>summary:focus-visible{outline:3px solid #1650a3;outline-offset:2px}
+.sample-inbox-attachment-options{position:absolute;z-index:4;inset-inline:.15rem;bottom:100%;max-height:min(16rem,40dvh);overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--line);border-radius:.75rem;padding:.5rem;box-shadow:0 .15rem .55rem #35214c38}
+.sample-inbox-attachment-options summary{cursor:pointer;min-height:44px;padding:.5rem 0}
+.sample-inbox-attachment-options input[type=file]{max-width:100%}
+.sample-inbox-quick-composer>small{display:block;font-size:.75rem;color:var(--muted)}
+.sample-inbox-visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+.sample-chat-bubble{width:fit-content;max-width:min(93%,34rem);padding:.5rem .65rem;margin:.45rem auto .45rem .15rem;border-radius:1rem 1rem 1rem .35rem;background:var(--surface);border:1px solid var(--line);overflow-wrap:anywhere}
+.sample-chat-bubble[data-side=outgoing]{margin-inline:auto .15rem;border-radius:1rem 1rem .35rem 1rem;background:#efe5fc;border-color:#d8c2ee}
+.sample-chat-bubble>strong{font-size:.82rem}
+.sample-chat-bubble>p{margin:.2rem 0}
+.sample-chat-bubble .sample-inbox-actions{gap:.25rem;margin-top:.2rem}
+.sample-chat-bubble .sample-inbox-actions button{font-size:.83rem;padding:.3rem .5rem}
+.sample-voice-draft{max-block-size:min(29dvh,10rem);overflow:auto;margin-block:.25rem;border-style:dashed}
+.sample-inbox-compact-audio .sample-inbox-audio-extra,.sample-inbox-compact-audio [role=status]:empty{display:none}
+.sample-inbox-compact-audio [role=status]{font-size:.8rem}
