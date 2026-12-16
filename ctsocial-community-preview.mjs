@@ -72,12 +72,12 @@ const tools=document.querySelector('.community-tools');
 const profileShortcut=tools.querySelector('summary[aria-label="Profile"]').parentElement;
 document.addEventListener('keydown',event=>{
   const open=tools.querySelector('details[open]');
-  if(event.key!=='Escape'||!open)return;
+  if(event.key!=='Escape'||event.defaultPrevented||!open)return;
   open.open=false;
   open.querySelector('summary').focus();
 });
 document.addEventListener('click',event=>{
-  if(!event.composedPath().includes(tools)){
+  if(!event.composedPath().includes(tools)&&!event.composedPath().includes(sampleInbox.dialog)){
     const open=tools.querySelector('details[open]');
     if(open)open.open=false;
   }
