@@ -150,6 +150,8 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
       };
       box.append(b);
     }
+    const label={sent:'Pending · awaiting their response',received:'Pending · awaiting your response',friend:'Friends'}[relation.state];
+    if(label)box.append(el('small',label,'sample-connection-status'));
     const act=(name,verb,notice,confirmation)=>button(name,()=>contacts.request(view,profile.id,verb,relation.rev),notice,confirmation);
     if(relation.state==='none'&&contacts.canRequest(view,profile.id))act('Add friend','send','Sample friend request sent.');
     if(relation.state==='sent')act('Cancel request','withdraw','Sample request cancelled.');
@@ -393,7 +395,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
     const query=search.value.trim().toLowerCase();
     const buckets=[['My Friends',friends,'friends'],['Discover',discover,'discover']];
     if(mayAct)buckets.push(['People you may know',discover.filter(p=>reasons.has(p.id)),'discover'],['Received requests',everyone.filter(p=>state(p)==='received'),'requests'],['Sent requests',everyone.filter(p=>state(p)==='sent'),'requests']);
-    let total=0;
+    let total=0,received=0,sent=0;
     results.replaceChildren(...buckets.filter(row=>scope==='all'||row[2]===scope).map(([name,collection])=>{
       const area=el('section','');
       area.setAttribute('aria-label',name);
@@ -415,13 +417,16 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         }
         list.append(row);
       }
+      if(name==='Received requests')received=list.childElementCount;
+      if(name==='Sent requests')sent=list.childElementCount;
       if(name!=='People you may know')total+=list.childElementCount;
       area.append(el('h3',name),list.childElementCount?list:el('p',query?'No matching people.':'No people to show in this sample view.'));
       return area;
     }));
     for(const [id,b] of activeButtons)b.setAttribute('aria-pressed',String(id===scope));
     clear.disabled=!search.value;
-    matches.textContent=total+(query?' matching ':' ')+(total===1?'person':'people')+'.';
+    matches.textContent=scope==='requests'?received+' received · '+sent+' sent'+(query?' matching your search.':'.'):
+      total+(query?' matching ':' ')+(total===1?'person':'people')+'.';
   };
   search.addEventListener('input',()=>{setQuery(search.value);fill();});
   clear.onclick=()=>{if(currentView()!==view)return;search.value='';setQuery('');fill();search.focus();};
