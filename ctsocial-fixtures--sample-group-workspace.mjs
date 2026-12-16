@@ -876,14 +876,40 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       }
       const href=state.share(view,id,item.id);
       if(href){
-        const share=make('div');share.hidden=true;
+        const share=make('dialog');share.className='feed-post-overlay sample-post-share';
+        share.setAttribute('aria-label','Share group post');
+        share.append(make('h3','Share group post'),make('p',base.name+' members only. This link doesn’t change access or post to the public Feed.'));
         const shareInput=field(share,'Members-only link','share-'+item.id);
         shareInput.value=href;shareInput.readOnly=true;
-        share.append(make('p','This preview link works only in this copy with access to this exact group. It never posts to the public Feed.'),
-          Object.assign(make('a','Open shared post'),{href,className:'community-back'}));
-        const shareButton=action('Share',()=>{share.hidden=!share.hidden;shareButton.setAttribute('aria-expanded',String(!share.hidden));if(!share.hidden){shareInput.focus();shareInput.select();}});
-        shareButton.setAttribute('aria-expanded','false');actions.append(shareButton);article.append(actions,share);
-      }else article.append(actions);
+        const notice=make('p');notice.setAttribute('role','status');
+        const current=()=>open()&&share.open&&state.share(view,id,item.id)===href;
+        const copy=action('Copy group link',async()=>{
+          if(!current())return;
+          try{
+            await doc.defaultView.navigator.clipboard.writeText(href);
+            if(current())notice.textContent='Group link copied. Membership is still required.';
+          }catch{
+            if(current()){shareInput.focus();shareInput.select();notice.textContent='Select and copy the link. Membership is still required.';}
+          }
+        });
+        const exact=Object.assign(make('a','Open shared post'),{href,className:'community-back'});
+        exact.onclick=event=>{if(!current())event.preventDefault();};
+        const shareButton=action('Share',()=>{
+          if(share.open||state.share(view,id,item.id)!==href)return;
+          notice.textContent='';
+          share.showModal();shareButton.setAttribute('aria-expanded','true');
+          shareInput.focus({preventScroll:true});shareInput.select();
+        });
+        shareButton.setAttribute('aria-haspopup','dialog');shareButton.setAttribute('aria-expanded','false');
+        share.addEventListener('close',()=>{
+          if(share.open)return;
+          shareButton.setAttribute('aria-expanded','false');
+          if(open())shareButton.focus({preventScroll:true});
+        });
+        share.append(copy,exact,action('Close share',()=>share.close()),notice);
+        actions.append(shareButton,share);
+      }
+      article.append(actions);
       article.append(comments);
       main.append(article);
     }
