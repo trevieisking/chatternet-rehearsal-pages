@@ -311,7 +311,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
         const haystack=[post.text??'',groups.get(post.groupId)??''].join(' ').toLowerCase();
         return terms.every(term=>haystack.includes(term));
       }):posts;
-      output.replaceChildren(...matching.map(post=>postCard(post,true,from)));
+      output.replaceChildren(...matching.map(post=>postCard(post,true,from,null,terms)));
       if(!matching.length)output.append(make('p',terms.length?'No visible posts match your search.':empty));
       clear.disabled=!query;
       status.textContent=terms.length?matching.length+' matching '+(matching.length===1?'post':'posts')+'.':'Search posts already visible in this view.';
@@ -325,7 +325,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     search();
   }
 
-  function postBody(card,post,from){
+  function postBody(card,post,from,terms){
     const body=make('p',post.text);
     card.append(body);
     if(!feedBrowse||!['feed','my-group-posts'].includes(from))return;
@@ -338,14 +338,23 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     let expanded=feedBrowse.isExpanded(post.id);
     const toggle=Object.assign(make('button',''),{type:'button',className:'feed-read-more'});
     toggle.setAttribute('aria-controls',body.id);
+    const visibleText=(short+' '+(groups.get(post.groupId)??'')).toLowerCase();
+    const foldedMatch=terms.some(term=>!visibleText.includes(term));
+    const hint=foldedMatch?make('small','Your search match is further down this post.'):null;
+    if(hint){hint.id=body.id+'-search-hint';hint.className='status';}
     const paint=()=>{
       body.textContent=expanded?post.text:short;
       toggle.textContent=expanded?'Show less':'Read more';
       toggle.setAttribute('aria-expanded',String(expanded));
+      if(hint){
+        hint.hidden=expanded;
+        if(expanded)toggle.removeAttribute('aria-describedby');else toggle.setAttribute('aria-describedby',hint.id);
+      }
     };
     toggle.addEventListener('click',()=>{
       expanded=!expanded;feedBrowse.setExpanded(post.id,expanded);paint();
     });
+    if(hint)card.append(hint);
     card.append(toggle);paint();
   }
 
@@ -391,7 +400,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     return section;
   }
 
-  function postCard(post,showGroup=false,from='feed',rankSort=null){
+  function postCard(post,showGroup=false,from='feed',rankSort=null,terms=[]){
     const card=make('article','');
     if(postActions||postBookmark)card.dataset.samplePostId=post.id;
     if(navigation)card.className='card post';
@@ -422,7 +431,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       disclosure.append(make('summary','Why this post appears'),make('p',reason));
       card.append(disclosure);
     }
-    if(post.text)postBody(card,post,from);
+    if(post.text)postBody(card,post,from,terms);
     const picture=postPicture?.(doc,post.image);
     if(picture)card.append(picture);
     if(!byline&&post.reactionCount)card.append(make('p',post.reactionCount+(post.reactionCount===1?' reaction':' reactions')));
