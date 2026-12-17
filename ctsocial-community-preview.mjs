@@ -16,7 +16,7 @@ import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-revie
 import {makeSampleReports,sampleReportsRoute,renderSampleReports,sampleReportLink,mountContactEmailCopy} from './ctsocial-fixtures--sample-post-reports.mjs?v=my-reports-layout-20261216';
 import {samplePostPictureField,samplePostPictureNode} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {demoMusicVideo,musicVideoRoute,makeSampleMusicVideos,renderSampleMusicVideos,stopSampleMusicVideo} from './ctsocial-fixtures--sample-music-videos.mjs';
-import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs';
+import {sampleFeedTag,sampleFeedItemOrigin,appendSampleFeedTags} from './ctsocial-fixtures--sample-feed-tags.mjs?v=feed-media-cards-20261217';
 import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixtures--sample-music.mjs?v=track-library-layout-20261217';
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=video-playback-layout-20261217';
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=photo-browse-layout-20261217';
@@ -31,7 +31,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-settings-layout-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-shortcuts-layout-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=feed-review-20261217';
 
 mountContactEmailCopy(document.querySelector('footer .contact-email-copy'));
 const picker=document.getElementById('sample-view');
@@ -1298,12 +1298,12 @@ function refresh({moveFocus=false,fromHash=null}={}){
         }
       }
       if(savedPosts.allowed(key))panel.append(Object.assign(document.createElement('a'),{href:'#saved',textContent:'Saved posts',className:'community-back'}));
-      const music=sampleMusicVideos.list(key,result).filter(item=>item.id===demoMusicVideo.id).map(item=>({title:item.title,href:'#music-video='+item.id,label:'From Music · Music video'}));
+      const music=sampleMusicVideos.list(key,result).filter(item=>item.id===demoMusicVideo.id).map(item=>({title:item.title,href:'#music-video='+item.id,label:'From Music · Music video',description:item.description}));
       const media=[
-        ...sampleMedia.list(key,result).filter(item=>item.scope==='Community').map(item=>({title:item.title,href:'#photo='+item.id,label:'From Media · Photo'})),
-        ...sampleVideos.list(key,result).filter(item=>!item.local&&item.groupName==='Community').map(item=>({title:item.title,href:'#video='+item.id,label:'From Media · Video'}))
+        ...sampleMedia.list(key,result).filter(item=>item.scope==='Community').map(item=>({title:item.title,href:'#photo='+item.id,label:'From Media · Photo',description:item.alt})),
+        ...sampleVideos.list(key,result).filter(item=>!item.local&&item.groupName==='Community').map(item=>({title:item.title,href:'#video='+item.id,label:'From Media · Video',description:item.description}))
       ];
-      const groups=sampleVideos.list(key,result).filter(item=>!item.local&&item.groupId).map(item=>({title:item.title,href:'#video='+item.id,label:'From Groups · '+item.groupName}));
+      const groups=sampleVideos.list(key,result).filter(item=>!item.local&&item.groupId).map(item=>({title:item.title,href:'#video='+item.id,label:'From Groups · '+item.groupName,description:item.description}));
       appendSampleFeedTags(panel,{selected:feedTag??'all',music,media,groups});
       if(!feedTag)appendSamplePollLinks(panel,samplePolls,result,{onSelect:rememberPoll});
     },memberships:joinedGroups,postByline:(doc,post)=>samplePostByline(doc,post,{name:ownName,clock:prefs?.clock??'24',avatar:sampleAppearance.read(key,'sample-meadow')?.avatar}),reactionTotals:prefs?.reactionTotals??true,commentAuthor:ownName,postActions:key==='owner'?post=>post.id.startsWith('sample-group-')?null:samplePostActions(post):null});
