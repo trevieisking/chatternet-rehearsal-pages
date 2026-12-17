@@ -111,8 +111,8 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
     screen.append(heading(item?.title??'Video unavailable'),sampleMediaTabs(doc,'videos'));
     if(!item)screen.append(make('p','This video isn’t available in this sample view.'));
     else{
-      screen.append(make('p',authorFor(item.authorId)+' · '+item.groupName+(item.local?' · On this device':' · 4 seconds · Silent sample')),
-        make('p',item.description));
+      screen.append(make('p',authorFor(item.authorId)+' · '+item.groupName+(item.local?' · On this device':' · 4 seconds · Silent sample')));
+      const playback=make('section');playback.setAttribute('aria-label','Video playback');
       const play=Object.assign(make('button',item.local?'Play local video':'Play sample video'),{type:'button',className:'primary'});
       const player=make('div'),notice=make('p');notice.setAttribute('role','status');
       const rate=Object.assign(make('select'),{id:'sample-video-rate'});
@@ -125,7 +125,7 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
         const active=player.querySelector('video');
         if(active)active.defaultPlaybackRate=active.playbackRate=Number(rate.value);
       };
-      screen.append(play,player,settings,notice);
+      playback.append(play,player,settings,notice);screen.append(playback);
       const sameGroup=item.groupId?rows.filter(row=>!row.local&&row.groupId===item.groupId):[];
       if(sameGroup.length>1){
         const picker=Object.assign(make('select'),{id:'sample-group-video-choice'});
@@ -152,6 +152,7 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
         if(index+1<sameGroup.length)choices.append(arrow('Next group video',sameGroup[index+1]));
         screen.append(choices);
       }
+      screen.append(make('p',item.description));
       play.addEventListener('click',()=>{
         if(play.disabled||!target.contains(screen)||currentView()!==view)return;
         const src=state.resolve(view,result,item.id);
