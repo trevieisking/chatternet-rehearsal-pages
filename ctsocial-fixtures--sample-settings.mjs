@@ -109,7 +109,6 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   const editor=Object.assign(make('a','Edit the 20 profile answers'),{href:'#profile-builder=edit',className:'community-back',id:'setting-profile-answers'});
   const confirmation=make('p',answersSaved?'Profile answers saved in this preview.':'');
   confirmation.setAttribute('role','status');
-  section.append(editor,confirmation);
   const form=make('form');
   form.setAttribute('aria-label','Sample privacy settings');
   const audienceLabel=Object.assign(make('label','Default audience for new posts'),{htmlFor:'setting-audience'});
@@ -218,7 +217,9 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   const top=Object.assign(make('button','Back to top of Settings'),{type:'button'});
   top.onclick=()=>jumpTo(heading);
   fill(data);
-  form.append(groups[0],field(nameLabel,displayName,nameHelp),
+  const profileActions=Object.assign(make('div'),{className:'row'});
+  profileActions.append(editor,confirmation);
+  form.append(groups[0],profileActions,field(nameLabel,displayName,nameHelp),
     ...profileInputs.flatMap(row=>[field(row.label,row.value,make('p','Use only details you want to enter in this preview.')),check(row.visible,row.visibleLabel,'Only applies when your profile is visible.')]),
     groups[1],field(profileLabel,visibility,profileHelp),chosenHolder,field(friendLabel,friendVisibility,friendHelp),field(publicationLabel,publications,publicationHelp),field(audienceLabel,audience,audienceHelp),postChosenHolder,
     groups[2],field(clockLabel,clock,clockHelp),
@@ -289,7 +290,9 @@ export function renderSampleSettings(target,{view,settings,onApplied,safetyPanel
   };
   closeReview.onclick=()=>privacy.close();
   privacy.onclose=()=>{if(target.contains(focusAfter))focusAfter.focus();};
-  section.append(shortcuts,review,privacy,resetDialog,form,top,back);
+  const privacyActions=Object.assign(make('div'),{className:'row'});
+  privacyActions.append(review);groups[1].after(privacyActions);
+  section.append(shortcuts,privacy,resetDialog,form,top,back);
 
   target.replaceChildren(section,...(safetyPanel?[safetyPanel]:[]),renderSettingsCatalog(d));
 }
