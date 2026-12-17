@@ -110,16 +110,20 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       start.append(title,make('p','Choose a place to start. You can always find both pages in the menu.'),choices,skip);
       home.append(start);
     }
+    const homeCards=()=>{const list=make('ul','');list.className='community-shortcuts home-card-list';list.setAttribute('role','list');return list;};
+    const homeCard=(entry,label,detail)=>{
+      entry.className='community-shortcut';
+      entry.replaceChildren(make('strong',label),detail);
+      const row=make('li','');row.append(entry);return row;
+    };
     const {myGroups}=splitVisibleGroups(result,memberships);
     if(result.state==='ready'&&myGroups.length){
       const section=make('section','');
       section.className='card home-joined-groups';
-      const list=make('ul','');
+      const list=homeCards();
       const names=myGroups.slice(0,3);
       for(const g of names){
-        const row=make('li','');
-        row.append(groupLink(g,'home-group-'+g.id,'home'));
-        list.append(row);
+        list.append(homeCard(groupLink(g,'home-group-'+g.id,'home'),g.name,make('span','Open group')));
       }
       section.append(make('h3','Your groups'),list);
       if(myGroups.length>names.length)section.append(link('See all your groups','#groups'));
@@ -130,15 +134,16 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
       upcoming.className='card';
       upcoming.setAttribute('aria-labelledby','home-events-heading');
       const title=make('h3','Coming up');title.id='home-events-heading';
-      const list=make('ul','');
+      const list=homeCards();
       for(const event of homeEvents){
-        const item=make('li',''),entry=link(event.title,'#event='+event.id+'&from=home');
+        const entry=link('','#event='+event.id+'&from=home');
         entry.dataset.homeEvent=event.id;
+        const detail=make('span','');
         const when=Object.assign(make('time',event.when),{dateTime:event.start});
-        item.append(entry,make('p',''));
-        item.lastElementChild.append(when,doc.createTextNode(' · '+(event.groupName??'Community')));
-        if(event.going)item.append(make('p','You’re going'));
-        list.append(item);
+        detail.append(when,doc.createTextNode(' · '+(event.groupName??'Community')));
+        const row=homeCard(entry,event.title,detail);
+        if(event.going)entry.append(make('span','You’re going'));
+        list.append(row);
       }
       upcoming.append(title,list,link('See all events','#events'));
       home.append(upcoming);
