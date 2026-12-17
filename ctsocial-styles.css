@@ -281,6 +281,9 @@
 .sample-messenger-dock nav a{display:inline-flex;align-items:center;min-height:44px}
 #community footer{padding-bottom:5.5rem}
 .sample-messenger-dock>summary{display:flex;align-items:center;gap:.45rem}
+/* The panel opens upward; this decorative cue follows native details state. */
+.sample-messenger-dock>summary::after{content:"";display:block;flex:none;width:.46em;height:.46em;border-top:1.7px solid currentColor;border-right:1.7px solid currentColor;transform:translateY(.12em) rotate(-45deg);margin-inline-start:.12em}
+.sample-messenger-dock[open]>summary::after{transform:translateY(-.12em) rotate(135deg)}
 .sample-messenger-icon{position:relative;display:inline-block;width:.95em;height:.72em;border:1.5px solid currentColor;border-radius:.16em;font-size:1.1em;color:inherit;text-indent:-99em}
 .sample-messenger-icon::after{content:"";position:absolute;width:.25em;height:.21em;background:#582b8f;left:.15em;bottom:-.17em;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:skewY(-30deg)}
 
