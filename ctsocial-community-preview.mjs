@@ -1181,7 +1181,7 @@ function refresh({moveFocus=false,fromHash=null}={}){
       section.append(title);mountSampleQuestionnaires(section,communityQuestions,{view:key,scope:'site',kind:'poll',currentView:()=>picker.value});
     }
   }else if(inQuizzes){
-    const section=Object.assign(document.createElement('section'),{className:'card'});
+    const section=Object.assign(document.createElement('section'),{className:'card sample-site-quizzes'});
     const title=Object.assign(document.createElement('h2'),{textContent:'Quizzes',tabIndex:-1});
     section.append(title);target.replaceChildren(section);
     if(result.state==='ready')mountSampleQuestionnaires(section,communityQuestions,{view:key,scope:'site',kind:'quiz',currentView:()=>picker.value});
