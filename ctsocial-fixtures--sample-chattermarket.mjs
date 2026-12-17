@@ -834,7 +834,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       count.textContent=items.length===1?'1 listing':items.length+' listings';
       if(!items.length)list.append(make('p',route.mine?(sellerFilter.value==='all'?'You have no listings in this preview.':'No listings match this status.'):route.saved?'No saved listings yet.':'No listings match your search.'));
       for(const row of items){
-        const card=make('article');card.className='card';
+        const card=make('article');card.className=route.shop?'card':'card market-directory-listing';
         const name=make('h3'),open=link(row.name,'#listing='+row.id+(route.mine?'&from=mine':route.saved?'&from=saved':''));
         if(row.id===returnId)open.dataset.marketReturn='';
         name.append(open);
@@ -847,7 +847,14 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         card.append(name,make('p',(showSort?marketBrowsePrice(row):(row.saleFormat==='auction'?'Auction · starting bid ':'')+row.price)+' · '+row.category+reviewLabel(row)+(row.window==='scheduled'?' · Scheduled':'')));
         if(route.shop&&row.shopSection)card.append(make('p','Shop section: '+row.shopSection));
         if(row.options.length)card.append(make('p',row.options.length+' item options'));
-        if(row.images[0])card.append(imageFor(row.images[0],true));
+        if(route.shop&&row.images[0])card.append(imageFor(row.images[0],true));
+        if(!route.shop){
+          const preview=make('div');preview.className='market-directory-photo';
+          if(row.images[0])preview.append(imageFor(row.images[0],true));
+          else preview.append(make('span','No listing photo'));
+          name.after(preview);
+          if(row.description)preview.after(make('p',row.description.length>160?row.description.slice(0,157).trimEnd()+'…':row.description));
+        }
         if(!['Archived','Hidden by admin'].includes(row.review))card.append(change);
         list.append(card);
       }
