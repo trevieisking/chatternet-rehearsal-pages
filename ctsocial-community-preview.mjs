@@ -31,7 +31,7 @@ import {makeSampleInteractions} from './ctsocial-fixtures--sample-interactions.m
 import {peopleRoute,renderPeople,samplePostByline,sampleProfile,sampleAvatar,sampleProfileTimeline,sampleProfileFriends,sampleFriendRequestAlerts,makeSampleProfileAppearance} from './ctsocial-fixtures--sample-people.mjs?v=friends-settings-layout-20261216';
 import views from './ctsocial-fixtures--shared-community.mjs';
 import {sampleMemberships} from './ctsocial-fixtures--group-preview-memberships.mjs';
-import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-shortcuts-layout-20261216';
+import {groupRoute,renderCommunity,sampleHomeInboxDescription} from './ctsocial-candidate--supabase--render-community.mjs?v=home-follow-through-20261217';
 
 mountContactEmailCopy(document.querySelector('footer .contact-email-copy'));
 const picker=document.getElementById('sample-view');
