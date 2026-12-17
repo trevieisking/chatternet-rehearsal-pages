@@ -21,7 +21,7 @@ import {makeSampleMusic,renderSampleMusic,stopSampleMusic} from './ctsocial-fixt
 import {makeSampleVideos,sampleVideosRoute,renderSampleVideos,stopSampleVideos} from './ctsocial-fixtures--sample-videos.mjs?v=video-playback-layout-20261217';
 import {makeSampleMedia,sampleMediaRoute,renderSampleMedia} from './ctsocial-fixtures--sample-media.mjs?v=photo-browse-layout-20261217';
 import {makeSampleBlogs,sampleBlogsRoute,renderSampleBlogs} from './ctsocial-fixtures--sample-blogs.mjs?v=vlog-player-layout-20261216';
-import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=poll-ballot-layout-20261216';
+import {makeSamplePolls,samplePollsRoute,renderSamplePolls,appendSamplePollLinks} from './ctsocial-fixtures--sample-polls.mjs?v=poll-cards-20261217';
 import {makeSampleEvents,sampleEventsRoute,renderSampleEvents,appendSampleGroupEvents,sampleEventTimeFormatter} from './ctsocial-fixtures--sample-events.mjs?v=events-date-layout-20261216';
 import {makeSampleSafety,sampleSafetyProfile,sampleSafetySettings} from './ctsocial-fixtures--sample-safety.mjs?v=friends-undo-20261216';
 import {makeSampleNotifications,renderSampleNotifications} from './ctsocial-fixtures--sample-notifications.mjs?v=notification-layout-20261217';
@@ -1178,7 +1178,8 @@ function refresh({moveFocus=false,fromHash=null}={}){
     if(route.kind==='polls'&&result.state==='ready'){
       const section=target.firstElementChild;
       const title=Object.assign(document.createElement('h3'),{textContent:'Create and answer polls'});
-      section.append(title);mountSampleQuestionnaires(section,communityQuestions,{view:key,scope:'site',kind:'poll',currentView:()=>picker.value});
+      const studio=Object.assign(document.createElement('section'),{className:'sample-site-poll-studio'});
+      studio.append(title);section.append(studio);mountSampleQuestionnaires(studio,communityQuestions,{view:key,scope:'site',kind:'poll',currentView:()=>picker.value});
     }
   }else if(inQuizzes){
     const section=Object.assign(document.createElement('section'),{className:'card'});
