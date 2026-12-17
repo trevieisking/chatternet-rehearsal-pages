@@ -579,3 +579,10 @@
 #community .dating-card-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin-block:.35rem .65rem}
 #community .dating-card-actions button{min-height:44px;max-width:100%;margin:0}
 #community .dating-card-safety{border-block-start:1px solid var(--line);padding-block-start:.55rem;margin-block-start:.7rem}
+
+/* Keep Inbox and community activity separate in the notification drawer. */
+[data-sample-notifications]>section+section{margin-block-start:.75rem;border-block-start:1px solid var(--line);padding-block-start:.6rem}
+[data-sample-notifications] .sample-notice-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .5rem}
+[data-sample-notifications] .sample-notice-actions :is(a,button){display:inline-flex;align-items:center;min-height:44px;margin:0;max-width:100%;overflow-wrap:anywhere}
+[data-sample-notifications] .sample-notice-bulk{margin-block:.35rem}
+[data-sample-notifications] .sample-notice-bulk button{min-height:44px}
