@@ -264,7 +264,11 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   }
   active.set(target,()=>{stop();active.delete(target);});
   const searchControls=sampleMediaSearch(doc,'track',browse,query=>showTracks(query));
-  section.append(note,player,queuePanel,management,formats,make('p','Saved tracks are private to this sample viewer and clear on refresh.'),searchControls,list);
+  const library=make('section');library.setAttribute('aria-labelledby','sample-music-library-title');
+  const libraryHeading=Object.assign(make('h3','Track library'),{id:'sample-music-library-title'});
+  library.append(libraryHeading,searchControls,formats,management,
+    make('p','Saved tracks are private to this sample viewer and clear on refresh.'),list);
+  section.append(note,player,queuePanel,library);
   if(view==='owner'){
     const form=make('form');
     const title=Object.assign(make('input'),{placeholder:'Audio title',required:true,maxLength:96});
