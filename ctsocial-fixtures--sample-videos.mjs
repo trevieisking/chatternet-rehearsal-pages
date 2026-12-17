@@ -1,4 +1,4 @@
-import {sampleVideoClips} from './ctsocial-fixtures--sample-video-clips.mjs?v=group-video-picker-20261216';
+import {sampleVideoClips,sampleVideoPosters} from './ctsocial-fixtures--sample-video-clips.mjs?v=video-thumbnails-20261217';
 import {sampleMediaTabs,sampleMediaSearch} from './ctsocial-fixtures--sample-media.mjs?v=media-20261215';
 
 const videoExamples=[
@@ -63,7 +63,7 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
       make('p','Open a clip, then press Play. The sample clips work offline.'));
     if(result?.state!=='ready')screen.append(make('p','Videos are unavailable in this sample view.'));
     else{
-      const list=make('ul');
+      const list=make('ul');list.className='sample-video-directory';
       function draw(query){
         list.replaceChildren();
         const filtered=rows.filter(item=>[item.title,item.description,item.groupName].some(text=>text?.toLocaleLowerCase('en-GB').includes(query)));
@@ -72,7 +72,14 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
           const row=make('li'),entry=link(item.title,'#video='+item.id);
           entry.addEventListener('click',()=>remember(item.id));
           if(lastVideo===item.id)focus=entry;
-          row.append(entry,make('p',authorFor(item.authorId)+' · '+item.groupName+(item.local?' · On this device':' · 4 seconds')));
+          row.className='sample-video-directory-card';
+          const name=make('h3');name.append(entry);
+          const poster=sampleVideoPosters[item.id];
+          const thumb=poster?Object.assign(make('img'),{src:poster,alt:'',loading:'lazy',decoding:'async'}):make('span','Local video');
+          thumb.className='sample-video-directory-poster';
+          entry.append(thumb);
+          row.append(name,make('p',authorFor(item.authorId)+' · '+item.groupName+(item.local?' · On this device':' · 4 seconds')));
+          if(item.description)row.append(make('p',item.description.length>100?item.description.slice(0,97).trimEnd()+'…':item.description));
           list.append(row);
         }
         return filtered.length;
@@ -152,13 +159,18 @@ export function renderSampleVideos(target,state,result,route,{view,authorFor,rem
         if(index+1<sameGroup.length)choices.append(arrow('Next group video',sameGroup[index+1]));
         screen.append(choices);
       }
-      screen.append(make('p',item.description));
+      if(item.description){
+        const description=make('details');description.className='sample-video-description';
+        description.append(make('summary','View more about this video'),make('p',item.description));
+        screen.append(description);
+      }
       play.addEventListener('click',()=>{
         if(play.disabled||!target.contains(screen)||currentView()!==view)return;
         const src=state.resolve(view,result,item.id);
         if(!src){notice.textContent='This sample video is unavailable.';return;}
         play.disabled=true;
         const video=Object.assign(make('video'),{controls:true,playsInline:true,preload:'none',className:'sample-video-player',tabIndex:0});
+        if(sampleVideoPosters[item.id])video.poster=sampleVideoPosters[item.id];
         video.setAttribute('aria-label',item.title);
         video.defaultPlaybackRate=video.playbackRate=Number(rate.value);
         const episode=()=>player.contains(video)&&target.contains(screen);

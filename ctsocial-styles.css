@@ -592,3 +592,12 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+/* Video directory only: actual sample frames with the title kept above the image. */
+#community .sample-video-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;padding:0;list-style:none}
+#community .sample-video-directory-card{min-width:0;overflow-wrap:anywhere;background:#faf6ff;border:1px solid #d6b9f3;border-radius:.75rem;padding:.65rem}
+#community .sample-video-directory-card>h3{margin:0;color:#49276e}
+#community .sample-video-directory-card>h3>a{display:flex;flex-direction:column;align-items:stretch;gap:.35rem;margin:0;color:#49276e}
+#community .sample-video-directory-poster{display:grid;place-items:center;width:100%;aspect-ratio:16/9;object-fit:contain;background:#241833;color:#fff;border-radius:.45rem}
+#community .sample-video-directory-card>p{margin:.35rem 0 .15rem}
+#community .sample-video-description>summary{min-height:44px;align-content:center;cursor:pointer}
