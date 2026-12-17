@@ -274,7 +274,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
   }
   if(compose)feed.append(compose);
   feedExtras?.(feed);
-  appendFeedPosts(feed,result.posts,'feed','No posts to show.');
+  appendFeedPosts(feed,result.posts,'feed','No posts to show.',navigation&&route.kind==='feed');
   if(navigation&&route.kind==='feed')target.replaceChildren(feed);
   else {
     const groupList=make('ul','');
@@ -289,7 +289,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     target.replaceChildren(make('h2','Groups'),groupList,feed);
   }
 
-  function appendFeedPosts(parent, posts, from, empty){
+  function appendFeedPosts(parent, posts, from, empty, searchFirst=false){
     if(!feedBrowse){
       for(const post of posts)parent.append(postCard(post,true,from));
       if(!posts.length)parent.append(make('p',empty));
@@ -315,7 +315,7 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     panel.append(label,row,commentControl,status);
     const output=make('section','');
     output.setAttribute('aria-label','Feed results');
-    parent.append(panel,output);
+    if(searchFirst){parent.prepend(panel);parent.append(output);}else parent.append(panel,output);
     const search=()=>{
       const query=input.value;
       feedBrowse.setQuery(query);
@@ -444,9 +444,15 @@ export function renderCommunity(target,result,{route={kind:'feed'},navigation=fa
     if(showGroup&&post.groupId){
       const name=groups.get(post.groupId);
       const heading=make('h3','');
+      if(navigation&&name&&route.kind==='feed'){
+        const source=make('div','');source.className='feed-group-source';
+        const mark=make('span',Array.from(name.trim())[0]?.toUpperCase()||'G');mark.className='feed-group-mark';mark.setAttribute('aria-hidden','true');
+        const label=make('small','From Groups');label.className='feed-group-label';
+        source.append(mark,label,heading);card.append(source);
+      }
       if(navigation&&name)heading.append(groupLink({name,id:post.groupId},from==='home'?'home:'+post.id:'post:'+post.id,from));
       else heading.textContent=name??'Group post';
-      card.append(heading);
+      if(!heading.parentNode)card.append(heading);
     }
     if(disclosure&&(!tidy||!manage))card.append(disclosure);
     if(post.text)postBody(card,post,from,terms);
