@@ -601,3 +601,9 @@
 #community .sample-profile-answer{border-radius:.6rem;background:#fff;padding:.65rem .8rem;min-width:0;overflow-wrap:anywhere;color:#242036}
 #community .sample-profile-answer dt{font-weight:700;color:#49276e}
 #community .sample-profile-answer dd{margin:.25rem 0 0;white-space:pre-wrap}
+
+/* Phone-only: keep profile editing together without taking over the header. */
+@media (max-width: 600px){
+  #community .sample-profile-actions{gap:.25rem .35rem;align-items:center;margin-block:.2rem .45rem}
+  #community .sample-profile-actions>a{justify-content:center;min-height:44px;font-size:.875rem;line-height:1.2;padding:.15rem .45rem;background:transparent;border:1px solid var(--line);border-radius:.5rem;text-align:center}
+}
