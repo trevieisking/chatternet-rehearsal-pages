@@ -150,7 +150,7 @@ export function renderSampleReports(target,state,result,route,{view,current,go,b
         link('Find a sample post to report','#feed'));
     }
     else{
-      const list=make('ul');list.setAttribute('aria-label','Your sample reports');
+      const list=make('ul');list.setAttribute('aria-label','Your sample reports');list.className='sample-report-receipts';
       for(const row of rows){
         const item=make('li'),date=Object.assign(make('time',row.date.slice(0,10)),{dateTime:row.date});
         item.append(make('strong',row.reason),make('p','Status: '+row.reviewStatus),make('p','Saved in this preview · '+row.id),date);
