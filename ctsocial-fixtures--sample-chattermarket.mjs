@@ -791,8 +791,12 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(view===route.shop)page.append(link('Customize my storefront','#market-shop-design='+view));
     }else page.append(heading(route.mine?'My listings':route.saved?'Saved listings':'Chattermarket'));
     page.append(tab,make('p','Browse fictional listings. Saves stay in this tab. No real listings, messages, or purchases.'));
-    page.append(link('Create listing','#listing-new'));
-    if(route.mine&&marketSeller(view))page.append(link('View my sample shop','#market-shop='+view),link('Customize my storefront','#market-shop-design='+view));
+    if(route.mine&&marketSeller(view)){
+      const actions=make('nav');actions.className='market-owner-actions';actions.setAttribute('aria-label','My listing and shop actions');
+      const createListing=link('Create a listing','#listing-new');createListing.classList.add('market-owner-create');
+      actions.append(createListing,link('View my sample shop','#market-shop='+view),link('Customize my storefront','#market-shop-design='+view));
+      page.append(actions);
+    }else page.append(link('Create listing','#listing-new'));
     if(route.mine&&route.savedId&&state.list(view,result,false,'mine').some(row=>row.id===route.savedId)){
       status.textContent='Saved in My listings for this sample view and open tab.';
     }
