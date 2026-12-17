@@ -592,3 +592,9 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+/* My Reports: distinct receipts without altering report content or email controls. */
+#community .sample-report-receipts{display:grid;gap:.65rem;padding:0;list-style:none;margin-block:.55rem}
+#community .sample-report-receipts>li{min-width:0;overflow-wrap:anywhere;background:#f4eaff;border:1px solid #d6b9f3;border-inline-start:.25rem solid #63358e;border-radius:.75rem;padding:.65rem .85rem;color:#252036}
+#community .sample-report-receipts>li>strong{color:#49276e}
+#community .sample-report-receipts>li>p{margin:.25rem 0}
