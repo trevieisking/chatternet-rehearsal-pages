@@ -106,18 +106,22 @@ export function renderSampleMedia(target,state,result,route,{view,go,authorFor,l
       const details=make('details');
       details.append(make('summary','Photo details'),make('p',authorFor(photo.authorId)+' · '+photo.scope),make('p',photo.alt));
       if(photo.storyId)details.append(link('Read the original sample blog','#blog='+photo.storyId));
-      h.append(stage,details);
+      h.append(stage);
       if(!fromProfile){
         const query=String(browse.query??'').trim().toLocaleLowerCase('en-GB');
         const inSearch=Boolean(query&&lastPhoto===photo.id&&matches(photo,query));
         const siblings=inSearch?rows.filter(row=>matches(row,query)):rows;
         const i=siblings.findIndex(row=>row.id===photo.id);
-        h.append(make('p','Photo '+(i+1)+' of '+siblings.length+(inSearch?' in your search':'')+'.'));
+        const position=make('p','Photo '+(i+1)+' of '+siblings.length+(inSearch?' in your search':'')+'.');
         const buttons=make('nav');buttons.setAttribute('aria-label','Browse photos');
         if(i>0)buttons.append(photoLink('Previous photo',siblings[i-1].id));
         if(i+1<siblings.length)buttons.append(photoLink('Next photo',siblings[i+1].id));
-        if(buttons.childElementCount)h.append(buttons);
+        const browseControls=make('div');browseControls.className='sample-photo-browse';
+        browseControls.append(position);
+        if(buttons.childElementCount)browseControls.append(buttons);
+        h.append(browseControls);
       }
+      h.append(details);
     }
     if(photo&&!fromProfile)h.append(sampleMediaTabs(doc,'photos'));
     h.append(link(fromProfile?'Back to profile media':'Back to Media',backHash));
