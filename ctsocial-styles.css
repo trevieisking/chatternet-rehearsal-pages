@@ -592,3 +592,18 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+#community .sample-profile-answers{display:grid;gap:.8rem;margin-top:1.1rem;min-width:0}
+#community .sample-profile-answers>h3{margin:0}
+#community .sample-profile-answer-section{background:#ede2fb;border:1px solid #d6b9f3;border-radius:.9rem;min-width:0;overflow:hidden}
+#community .sample-profile-answer-section>h4{margin:0;padding:.7rem .85rem;background:#49276e;color:#fff}
+#community .sample-profile-answer-section>dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.55rem;margin:0;padding:.65rem}
+#community .sample-profile-answer{border-radius:.6rem;background:#fff;padding:.65rem .8rem;min-width:0;overflow-wrap:anywhere;color:#242036}
+#community .sample-profile-answer dt{font-weight:700;color:#49276e}
+#community .sample-profile-answer dd{margin:.25rem 0 0;white-space:pre-wrap}
+
+/* Phone-only: keep profile editing together without taking over the header. */
+@media (max-width: 600px){
+  #community .sample-profile-actions{gap:.25rem .35rem;align-items:center;margin-block:.2rem .45rem}
+  #community .sample-profile-actions>a{justify-content:center;min-height:44px;font-size:.875rem;line-height:1.2;padding:.15rem .45rem;background:transparent;border:1px solid var(--line);border-radius:.5rem;text-align:center}
+}

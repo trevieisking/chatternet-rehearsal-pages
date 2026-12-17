@@ -1,6 +1,42 @@
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
 import {sampleProfileAudienceLabel} from './ctsocial-fixtures--sample-settings.mjs?v=profile-settings-return-20261216';
+import {sampleBuilderQuestions} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-settings-return-20261216';
+
+const profileAnswerTitles=['Getting to know me','What I enjoy','Find my people'];
+const profileAnswerSection=new Map(sampleBuilderQuestions().slice(5).map((question,index)=>[question.label,Math.floor(index/5)]));
+export function appendSampleProfileAnswers(target,answers){
+  const doc=target.ownerDocument;
+  const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
+  const grouped=profileAnswerTitles.map(()=>[]);
+  const other=[];
+  for(const row of answers??[]){
+    if(!row?.label?.trim()||!row?.value?.trim())continue;
+    const index=profileAnswerSection.get(row.label);
+    (index===undefined?other:grouped[index]).push(row);
+  }
+  const sections=[...grouped,other];
+  if(!sections.some(rows=>rows.length))return;
+  const area=make('section');
+  area.className='sample-profile-answers';
+  const heading=make('h3','More about me');heading.id='sample-profile-answer-heading';
+  area.setAttribute('aria-labelledby',heading.id);
+  area.append(heading);
+  for(const [index,rows] of sections.entries()){
+    if(!rows.length)continue;
+    const group=make('section');group.className='sample-profile-answer-section';
+    const title=make('h4',profileAnswerTitles[index]??'Other answers');title.id='sample-profile-answer-section-'+index;
+    group.setAttribute('aria-labelledby',title.id);
+    const list=make('dl');
+    for(const row of rows){
+      const answer=make('div');answer.className='sample-profile-answer';
+      answer.append(make('dt',row.label),make('dd',row.value));
+      list.append(answer);
+    }
+    group.append(title,list);area.append(group);
+  }
+  target.append(area);
+}
 // Closed, fictional directory. This never accepts shared account or Feed identities.
 const people = Object.freeze({
   'sample-meadow': Object.freeze({id:'sample-meadow', name:'Meadow Finch', initials:'MF', interest:'Community garden', about:'The fictional profile for your own preview account.'}),
@@ -350,11 +386,7 @@ export function renderPeople(target,view,route,{queryText="",setQuery=()=>{},fri
         }
         inner.append(el('h3','Websites'),list);
       }
-      if(custom?.extras?.length){
-        const detail=el('dl','');
-        for(const row of custom.extras)detail.append(el('dt',row.label),el('dd',row.value));
-        inner.append(el('h3','More about me'),detail);
-      }
+      appendSampleProfileAnswers(inner,custom?.extras);
     }else{
       const data=profileTabs(profile.id);
       if(selected==='posts'){
