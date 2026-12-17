@@ -586,3 +586,9 @@
 [data-sample-notifications] .sample-notice-actions :is(a,button){display:inline-flex;align-items:center;min-height:44px;margin:0;max-width:100%;overflow-wrap:anywhere}
 [data-sample-notifications] .sample-notice-bulk{margin-block:.35rem}
 [data-sample-notifications] .sample-notice-bulk button{min-height:44px}
+
+/* Put gallery position and navigation together under the image. */
+.sample-photo-viewer .sample-photo-browse{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem .75rem;margin-block:.35rem}
+.sample-photo-browse>p{margin:0}
+.sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
+.sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
