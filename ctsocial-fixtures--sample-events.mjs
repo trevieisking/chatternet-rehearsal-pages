@@ -202,9 +202,12 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       if(item.end)when.append(doc.createTextNode(' to '),dateLine({start:item.end}));
       const utcWhen=make('p','UTC reference: ');utcWhen.append(dateLine(item,true));
       if(item.end)utcWhen.append(doc.createTextNode(' to '),dateLine({start:item.end},true));
-      screen.append(when,utcWhen);
-      if(item.location)screen.append(make('p',item.location));
-      if(item.description)screen.append(make('p',item.description));
+      const info=groupScope?screen:make('div');
+      if(!groupScope)info.className='sample-event-info-card';
+      info.append(when,utcWhen);
+      if(item.location)info.append(make('p',item.location));
+      if(item.description)info.append(make('p',item.description));
+      if(!groupScope)screen.append(info);
       if(item.hosted){
         const notes=make('p');notes.dataset.eventUpdateNote='';notes.setAttribute('role','status');
         screen.append(make('p',item.audience==='group'?'Group members only':item.audience==='only-me'?'Only me':'Chatternet community'),notes);
@@ -292,6 +295,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
     const list=make('ul'),count=make('p');
     count.setAttribute('role','status');
     list.setAttribute('aria-label','Matching events');
+    if(!groupScope)list.className='sample-events-cards';
     const search=Object.assign(make('input'),{type:'search',id:'event-search',maxLength:100,value:eventFilters.query});
     const label=Object.assign(make('label','Find an event'),{htmlFor:search.id});
     const scope=Object.assign(make('select'),{id:'event-scope'});
