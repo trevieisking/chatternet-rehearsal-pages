@@ -49,19 +49,26 @@ export function renderSampleNotifications(slot,summary,{openInbox,openActivity,m
   if(feedback)status.textContent=feedback+' '+status.textContent;
   slot.replaceChildren(status);
   if(summary.unreadMessages){
+    const messages=make('section');messages.setAttribute('aria-labelledby','notice-inbox-heading');
+    const heading=make('h3','Inbox alerts');heading.id='notice-inbox-heading';
+    const links=make('div');links.className='sample-notice-actions';
     const archived=summary.archivedUnreadMessages??0;
     const message=make('p',summary.unreadMessages+' unread '+(summary.unreadMessages===1?'conversation':'conversations')+
       (archived?' · '+archived+' archived.':' in Inbox.'));
     const link=Object.assign(make('a','Open Inbox'),{href:'#inbox'});
     link.addEventListener('click',openInbox);
-    slot.append(message,link);
+    links.append(link);
     if(archived){
       const archiveLink=Object.assign(make('a','Open Archived'),{href:'#inbox-archived'});
       archiveLink.addEventListener('click',openInbox);
-      slot.append(d.createTextNode(' · '),archiveLink);
+      links.append(archiveLink);
     }
+    messages.append(heading,message,links);slot.append(messages);
   }
   if(summary.activities.length){
+    const activity=make('section');activity.setAttribute('aria-labelledby','notice-activity-heading');
+    const heading=make('h3','Community activity');heading.id='notice-activity-heading';
+    slot.append(activity);
     const controls=make('div');controls.setAttribute('role','group');controls.setAttribute('aria-label','Community activity filter');
     for(const [mode,label] of [['unread','Unread'],['all','All']]){
       const button=Object.assign(make('button',label),{type:'button'});
@@ -69,14 +76,15 @@ export function renderSampleNotifications(slot,summary,{openInbox,openActivity,m
       button.onclick=()=>setActivityFilter?.(mode);
       controls.append(button);
     }
-    slot.append(make('h3','Community activity'),controls);
+    controls.className='sample-notice-actions';activity.append(heading,controls);
     if(unreadActivity.length){
       const markAll=Object.assign(make('button','Mark all activity read'),{type:'button'});
       markAll.addEventListener('click',markActivityRead);
-      slot.append(markAll,make('p','This won’t mark Inbox conversations as read.'));
+      const bulk=make('div');bulk.className='sample-notice-bulk';
+      bulk.append(markAll,make('p','This won’t mark Inbox conversations as read.'));activity.append(bulk);
     }
     const rows=activityFilter==='all'?summary.activities:unreadActivity;
-    if(!rows.length){slot.append(make('p','No unread community activity.'));return;}
+    if(!rows.length){activity.append(make('p','No unread community activity.'));return;}
     const list=make('ul');list.setAttribute('aria-label','Community activity');
     for(const notification of rows){
       const item=make('li');
@@ -87,16 +95,17 @@ export function renderSampleNotifications(slot,summary,{openInbox,openActivity,m
       read.setAttribute('aria-label','Mark read: '+notification.text);
       read.dataset.sampleMarkRead=notification.id;
       read.addEventListener('click',()=>markRead(notification.id));
-      item.append(make('p',notification.text),link,d.createTextNode(' '));
-      if(notification.unread)item.append(read);
+      const actions=make('div');actions.className='sample-notice-actions';actions.append(link);
+      item.append(make('p',notification.text),actions);
+      if(notification.unread)actions.append(read);
       else{
         const unread=Object.assign(make('button','Mark unread'),{type:'button'});
         unread.setAttribute('aria-label','Mark unread: '+notification.text);
         unread.addEventListener('click',()=>markUnread(notification.id));
-        item.append(make('small','Read'),d.createTextNode(' '),unread);
+        actions.append(make('small','Read'),unread);
       }
       list.append(item);
     }
-    slot.append(list);
+    activity.append(list);
   }
 }
