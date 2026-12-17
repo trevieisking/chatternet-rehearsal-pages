@@ -592,3 +592,11 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+/* Standalone Polls: clear card boundaries without changing any vote controls. */
+#community .sample-poll-directory-cards{display:grid;gap:.65rem;padding:0;list-style:none}
+#community :is(.sample-poll-directory-cards>li,.sample-poll-vote-card,.sample-poll-results,.sample-site-poll-studio article){min-width:0;max-width:100%;overflow-wrap:anywhere;background:#fff;border:1px solid #d6b9f3;border-inline-start:.25rem solid #63358e;border-radius:.75rem;padding:clamp(.5rem,2vw,.85rem)}
+#community .sample-poll-directory-cards>li>a{color:#49276e;margin:0;min-height:44px}
+#community :is(.sample-poll-results>h3,.sample-site-poll-studio>h3,.sample-site-poll-studio article>h3){color:#49276e}
+#community .sample-poll-directory-cards>li>p{margin:.25rem 0 .45rem}
+#community :is(.sample-poll-vote-card,.sample-poll-results,.sample-site-poll-studio article){margin-block:.65rem}
