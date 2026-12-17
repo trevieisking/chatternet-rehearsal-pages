@@ -592,3 +592,6 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+#community .feed-group-source{display:grid;justify-items:start;gap:.2rem;margin:.45rem 0}#community .feed-group-source h3{margin:0;overflow-wrap:anywhere}#community .feed-group-mark{display:grid;place-items:center;width:2rem;aspect-ratio:1;border-radius:.42rem;background:#ede2fb;color:#49276e;font-weight:700}#community .feed-group-label{color:var(--muted)}
+#community .feed-media-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;padding:0;list-style:none}#community .feed-media-cards>li{min-width:0;padding:.7rem .85rem;border:1px solid var(--line);border-radius:.75rem;overflow-wrap:anywhere}#community .feed-media-cards h5{font-size:1rem;margin:0 0 .25rem}#community .feed-media-cards p{margin:.35rem 0}#community .feed-media-cards small{color:var(--muted)}#community .feed-media-cards summary{cursor:pointer}
