@@ -29,13 +29,32 @@ export function appendSampleFeedTags(feed,{selected='all',music,media,groups=[]}
   function addSection(title,items){
     group.append(make('h4',title));
     if(!items.length){group.append(make('p','No community items in this tag yet.'));return;}
-    const list=make('ul');
+    const list=make('ul');list.className='feed-media-cards';list.setAttribute('role','list');
     for(const item of items){
       const li=make('li');
       const href=item.href+'&feed='+selected;
       const anchor=Object.assign(make('a',item.title),{href});
       anchor.dataset.feedItemHref=href;
-      li.append(anchor,make('p',item.label));
+      const heading=make('h5');heading.append(anchor);
+      const source=make('small',item.label);
+      li.append(heading,source);
+      const description=item.description?.trim();
+      if(description){
+        const chars=Array.from(description);
+        if(chars.length<=120)li.append(make('p',description));
+        else{
+          const fold=make('details'),summary=make('summary','Read more');
+          summary.setAttribute('aria-label','Read more about '+item.title);
+          const teaser=make('p',chars.slice(0,116).join('').replace(/\s+\S*$/u,'')+'…');
+          fold.addEventListener('toggle',()=>{
+            teaser.hidden=fold.open;
+            summary.textContent=fold.open?'Show less':'Read more';
+            summary.setAttribute('aria-label',(fold.open?'Show less about ':'Read more about ')+item.title);
+          });
+          fold.append(summary,make('p',description));
+          li.append(teaser,fold);
+        }
+      }
       list.append(li);
     }
     group.append(list);
