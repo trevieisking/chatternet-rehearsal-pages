@@ -82,6 +82,41 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     target.replaceChildren(section);return;
   }
   const note=make('p');note.setAttribute('role','status');
+  const addHeading=make('div');addHeading.className='sample-music-heading';
+  heading.before(addHeading);addHeading.append(heading);
+  const addMusic=button('+');addMusic.className='sample-music-add';
+  addMusic.setAttribute('aria-label','Add to Music');addMusic.setAttribute('aria-haspopup','dialog');
+  addHeading.append(addMusic);
+  const addDialog=make('dialog');addDialog.className='feed-post-overlay sample-music-add-dialog';
+  const editorTitle=Object.assign(make('h3','Add to Music'),{id:'sample-music-add-title'});
+  addDialog.setAttribute('aria-labelledby',editorTitle.id);
+  const closeEditor=button('Close add to Music');
+  const choice=make('div');choice.className='sample-music-add-choices';
+  const choosePlaylist=button('Add playlist');choice.append(choosePlaylist);
+  const editorStatus=make('p');editorStatus.setAttribute('role','status');
+  addDialog.append(editorTitle,closeEditor,choice,editorStatus);section.append(addDialog);
+  let activeEditor='',editorEpoch=0,audioForm=null;
+  const closeAdd=()=>{
+    editorEpoch++;activeEditor='';
+    if(addDialog.open)addDialog.close();
+    if(here())addMusic.focus();
+  };
+  closeEditor.onclick=closeAdd;
+  addDialog.addEventListener('cancel',event=>{event.preventDefault();closeAdd();});
+  const openEditor=kind=>{
+    if(!here()||!addDialog.open)return;
+    editorEpoch++;activeEditor=kind;choice.hidden=true;editorStatus.textContent='';
+    editorTitle.textContent=kind==='playlist'?'Add playlist':'Add audio';
+    const form=kind==='playlist'?playlistForm:audioForm;
+    if(form){form.hidden=false;form.querySelector('input')?.focus();}
+  };
+  choosePlaylist.onclick=()=>openEditor('playlist');
+  addMusic.onclick=()=>{
+    if(!here()||addDialog.open)return;
+    editorEpoch++;activeEditor='';editorTitle.textContent='Add to Music';editorStatus.textContent='';
+    choice.hidden=false;playlistForm.hidden=true;if(audioForm)audioForm.hidden=true;
+    addDialog.showModal();choosePlaylist.focus();
+  };
   const player=make('div');
   const queuePanel=make('section');queuePanel.setAttribute('aria-label','Play next queue');queuePanel.hidden=true;
   let audio=null,url=null,opener=null,playingId=null,queuedId=null,repeatOn=false;
@@ -108,7 +143,7 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     player.replaceChildren();opener=null;playingId=null;repeatOn=false;
   }
   const list=make('ul');
-  list.setAttribute('aria-label','Audio tracks');
+  list.setAttribute('aria-label','Audio tracks');list.className='sample-music-track-cards';
   let scope='all',playlistId='';
   const formats=make('div');formats.className='sample-profile-tabs';formats.setAttribute('role','group');formats.setAttribute('aria-label','Tracks to show');
   const allTracks=button('All tracks'),savedTracks=button('Saved tracks'),showPlaylist=button('Show playlist');
@@ -123,7 +158,8 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   const picker=Object.assign(make('select'),{id:'sample-playlist-picker'});
   const label=(text,control)=>Object.assign(make('label',text),{htmlFor:control.id});
   playlistForm.append(label('Playlist name',playlistName),playlistName,create);
-  management.append(manageLabel,make('p','Playlists stay with this sample viewer until you refresh. They don’t change Play next.'),playlistForm,label('Choose a playlist',picker),picker);
+  playlistForm.hidden=true;addDialog.insertBefore(playlistForm,editorStatus);
+  management.append(manageLabel,make('p','Playlists stay with this sample viewer until you refresh. They don’t change Play next.'),label('Choose a playlist',picker),picker);
   const here=()=>section.isConnected&&currentView()===view;
   const redraw=()=>searchControls.querySelector('input').dispatchEvent(new Event('input'));
   function updatePicker(){
@@ -148,11 +184,11 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
   };
   playlistForm.onsubmit=event=>{
     event.preventDefault();
-    if(!here())return;
+    if(!here()||!addDialog.open||activeEditor!=='playlist')return;
     const id=state.makePlaylist(view,result,playlistName.value);
-    if(!id){note.textContent='Use a unique name of 1–40 characters. This preview allows five playlists.';return;}
+    if(!id){editorStatus.textContent='Use a unique name of 1–40 characters. This preview allows five playlists.';return;}
     playlistId=id;playlistForm.reset();updatePicker();
-    selectTracks('all');picker.focus();
+    selectTracks('all');management.open=true;closeAdd();
     note.textContent='Playlist created. Use Add to playlist on the tracks you want.';
   };
   updatePicker();
@@ -270,7 +306,8 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     make('p','Saved tracks are private to this sample viewer and clear on refresh.'),list);
   section.append(note,player,queuePanel,library);
   if(view==='owner'){
-    const form=make('form');
+    const openAudio=button('Add audio');openAudio.onclick=()=>openEditor('audio');choice.append(openAudio);
+    const form=audioForm=make('form');form.hidden=true;
     const title=Object.assign(make('input'),{placeholder:'Audio title',required:true,maxLength:96});
     const description=Object.assign(make('textarea'),{placeholder:'Audio description (optional)',maxLength:400,rows:5,className:'media-description-field'});
     for(const field of [title,description])field.setAttribute('aria-label',field.placeholder);
@@ -280,21 +317,22 @@ export function renderSampleMusic(target,state,result,{view,currentView,browse={
     form.append(make('h3','Add your own audio'),make('p','Choose an MP3 or WAV. It stays Only me in this tab and clears when you refresh. Nothing is uploaded.'),title,description,label,file,add);
     form.onsubmit=async e=>{
       e.preventDefault();
-      if(add.disabled)return;
-      add.disabled=true;
-      const stillHere=()=>target.contains(form)&&currentView()===view;
+      if(add.disabled||!addDialog.open||activeEditor!=='audio'||!here())return;
+      const attempt=editorEpoch;
+      add.disabled=true;editorStatus.textContent='Checking your audio file…';
+      const stillHere=()=>here()&&target.contains(form)&&addDialog.open&&activeEditor==='audio'&&attempt===editorEpoch;
       try{
         if(!await state.add(view,file.files?.[0],title.value,description.value,stillHere)){
-          if(stillHere())note.textContent='Choose a valid MP3 or WAV and enter a title.';
+          if(stillHere())editorStatus.textContent='Choose a valid MP3 or WAV and enter a title.';
           return;
         }
         if(!stillHere())return;
         form.reset();searchControls.querySelector('input').value='';searchControls.querySelector('input').dispatchEvent(new Event('input'));note.textContent='Added to your private audio. Press Play to listen.';
-        list.querySelector('button')?.focus();
-      }catch{if(stillHere())note.textContent='Could not open that audio file.';}
+        closeAdd();
+      }catch{if(stillHere())editorStatus.textContent='Could not open that audio file.';}
       finally{add.disabled=false;}
     };
-    section.append(form);
+    addDialog.insertBefore(form,editorStatus);
   }
   target.replaceChildren(section);
 }
