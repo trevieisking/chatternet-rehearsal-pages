@@ -62,7 +62,7 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
     if(result?.state!=='ready')section.append(make('p','Polls are unavailable in this sample view.'));
     else{
       const list=make('ul'),count=make('p');
-      list.setAttribute('aria-label','Matching polls');
+      list.setAttribute('aria-label','Matching polls');list.className='sample-poll-directory-cards';
       count.setAttribute('role','status');
       const search=Object.assign(make('input'),{type:'search',id:'poll-search',maxLength:100,value:filters.query});
       const scope=Object.assign(make('select'),{id:'poll-scope'});
@@ -117,7 +117,7 @@ export function renderSamplePolls(target,state,result,route,{view,onSelect=()=>{
       }
       if(state.canVote(view,result,p.id)){
         const form=make('form'),fields=make('fieldset');
-        form.className='sample-poll-ballot';fields.className='sample-poll-choices';
+        form.className='sample-poll-ballot sample-poll-vote-card';fields.className='sample-poll-choices';
         fields.append(make('legend','Choose one option'));
         for(const o of p.options){
           const id='poll-choice-'+o.id;
