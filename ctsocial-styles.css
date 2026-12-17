@@ -592,3 +592,15 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+/* Market directory cards only. Storefronts keep the seller’s theme. */
+#community .market-directory-listing{background:#f0e4ff;border:1px solid #d6b9f3;color:#252036;min-width:0;overflow-wrap:anywhere}
+#community .market-directory-listing>h3>a{color:#49276e;margin-block:0}
+#community .market-directory-photo{width:min(100%,15rem);aspect-ratio:16/9;display:grid;place-items:center;background:#fff;border:1px solid #d6b9f3;border-radius:.55rem;color:#49276e;overflow:hidden}
+#community .market-directory-photo>img{display:block;width:100%;height:100%;object-fit:contain;margin:0;max-height:none}
+
+/* Market owner shortcuts: separate controls without reducing phone hit areas. */
+#community .market-owner-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;margin-block:.65rem}
+#community .market-owner-actions>a{max-width:100%;min-height:44px;justify-content:center;text-align:center;overflow-wrap:anywhere;padding:.35rem .75rem;margin:0;color:#49276e;background:#fff;border:1px solid #946cb8;border-radius:.55rem;text-decoration:none}
+#community .market-owner-actions>a.market-owner-create{background:#49276e;border-color:#49276e;color:#fff}
+#community .market-owner-actions>a:hover{text-decoration:underline}
