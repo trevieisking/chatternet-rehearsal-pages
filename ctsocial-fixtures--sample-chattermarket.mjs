@@ -133,6 +133,7 @@ const exampleListings=[
 const marketPageTypes={standard:'Custom text',gallery:'Gallery',listings:'Shop listings',home:'Home',landing:'Landing',contact:'Contact',dispute:'Order help / dispute',itemActions:'Buy Now / Auction links'};
 const marketPageKey=/^custom(?:-[1-9][0-9]{0,8})?$/;
 const marketPageLimit=100;
+let marketMenuSerial=0;
 const marketMenuAlign={start:'Left',center:'Centre',end:'Right'};
 const marketMenuStyle={tabs:'Pill buttons',links:'Text links'};
 const marketMenuPlacement={top:'Top',left:'Left side',right:'Right side'};
@@ -492,8 +493,8 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       '--store-button-ink':marketReadable(colours.buttonText,buttonBg),'--store-selected-bg':activeBg,
       '--store-selected-ink':marketReadable(textStyle?colours.buttonText:colours.activeText,activeBg)}))node.style.setProperty(name,value);
   }
-  function storeMenuFrame(parent,menu,design){
-    const frame=make('div');frame.className='market-menu-frame';
+  function storeMenuFrame(parent,menu,design,mini=false){
+    const frame=make('div');frame.className='market-menu-frame'+(mini?' market-menu-mini':'');
     const placement=make('div');placement.className='market-menu-placement';placement.dataset.menuPlacement=design.menuPlacement??'top';
     menu.dataset.menuAlign=design.menuAlign;menu.dataset.menuStyle=design.menuStyle;menu.dataset.menuText=design.menuText??'center';
     const body=make('div');body.className='market-menu-body';
@@ -650,7 +651,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const menuPlacement=pick('Menu placement','menu-placement',marketMenuPlacement,draft.menuPlacement,menuPanel);
     const menuAlign=pick('Menu alignment','menu-align',marketMenuAlign,draft.menuAlign,menuPanel);
     const menuText=pick('Button text alignment','menu-text',marketMenuAlign,draft.menuText,menuPanel);
-    menuPanel.append(make('p','Side menus move to the top on narrow screens so there’s room for the shop content.'));
+    menuPanel.append(make('p','On narrow screens, a left or right menu opens from a Menu button on that side. Top menus stay visible.'));
     const menuStyle=pick('Menu style','menu-style',marketMenuStyle,draft.menuStyle,menuPanel);
     const menuColours=make('fieldset');menuColours.className='market-colour-controls';
     menuColours.append(make('legend','Menu colours'),make('p','Button fill colours apply to Pill buttons. Text adjusts if a colour is hard to read.'));
@@ -665,7 +666,8 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const here=()=>target.contains(form)&&currentView()===view;
     const status=make('p');status.setAttribute('role','status');
     const order=make('ol');const sections=[...draft.sections];
-    logo.after(removeLogo);cover.after(remove);branding.append(make('h3','Shop section order'),order);form.append(make('h3','Storefront preview'));
+    logo.after(removeLogo);cover.after(remove);branding.append(make('h3','Shop section order'),order);
+    form.append(make('h3','Storefront layout preview'),make('p','This small preview shows your layout. Use Preview shop to open every page and try Phone, Tablet or Desktop.'));
     const visual=make('div');visual.className='card';
     const actions=make('div');actions.className='market-preview-tabs';
     const back=button('Back to storefront');
@@ -798,12 +800,16 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const picked=listings.find(row=>row.id===design.featured);
       if(picked)visual.append(make('p','Featured: '+picked.name));
       const sampleItems=make('div');sampleItems.className='market-store-list';
-      for(const name of sections.length?sections:['Listings']){const tile=make('article');tile.className='card';tile.append(make('h3',name));sampleItems.append(tile);}
+      for(const row of [...listings].sort((a,b)=>Number(b.id===design.featured)-Number(a.id===design.featured)).slice(0,3)){
+        const tile=make('article');tile.className='card';tile.append(make('h3',row.name),make('p',row.price));
+        if(row.images[0])tile.append(imageFor(row.images[0],true));sampleItems.append(tile);
+      }
+      if(!listings.length)sampleItems.append(make('p','No approved listings yet.'));
       const exampleMenu=make('div');exampleMenu.className='market-preview-tabs market-store-menu';
       const menuItems=make('div');menuItems.className='market-store-menu-row';
       for(const name of ['Shop listings',...pages.filter(entry=>entry.inMenu!==false).slice(0,5).map(entry=>entry.label)])menuItems.append(make('span',name));
       menuItems.firstElementChild?.setAttribute('aria-current','page');
-      exampleMenu.append(menuItems);storeMenuFrame(visual,exampleMenu,design).append(sampleItems);remove.hidden=!coverImage;removeLogo.hidden=!logoImage;
+      exampleMenu.append(menuItems);storeMenuFrame(visual,exampleMenu,design,true).append(sampleItems);remove.hidden=!coverImage;removeLogo.hidden=!logoImage;
     }
     function drawOrder(focus=null,dir=0){
       order.replaceChildren();
@@ -1290,12 +1296,35 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const shopHome=link('Shop listings',shopHash);if(!route.shopPage&&!route.previewId)shopHome.setAttribute('aria-current','page');
       const pages=design.pages,visiblePages=pages.filter(entry=>entry.inMenu!==false);
       const pageLinks=make('div');pageLinks.className='market-store-menu-row';shopMenu.tabIndex=0;pageLinks.append(shopHome);
+      pageLinks.id='market-shop-menu-links-'+(++marketMenuSerial);
+      const menuButton=button('☰ Menu','Shop menu');menuButton.className='market-phone-menu-trigger';
+      menuButton.setAttribute('aria-expanded','false');menuButton.setAttribute('aria-controls',pageLinks.id);
+      function showCurrent(){
+        const current=pageLinks.querySelector('[aria-current=page]');if(!current||!current.getClientRects().length)return;
+        const scroller=pageLinks.scrollHeight>pageLinks.clientHeight&&doc.defaultView.getComputedStyle(pageLinks).overflowY==='auto'?pageLinks:shopMenu;
+        const visible=scroller.getBoundingClientRect(),item=current.getBoundingClientRect();
+        if(item.right>visible.right)scroller.scrollLeft+=item.right-visible.right+6;
+        else if(item.left<visible.left)scroller.scrollLeft+=item.left-visible.left-6;
+        if(item.bottom>visible.bottom)scroller.scrollTop+=item.bottom-visible.bottom+6;
+        else if(item.top<visible.top)scroller.scrollTop+=item.top-visible.top-6;
+      }
+      function togglePhoneMenu(open){
+        shopMenu.dataset.phoneOpen=String(open);menuButton.setAttribute('aria-expanded',String(open));
+        if(open)requestAnimationFrame(showCurrent);
+      }
+      menuButton.onclick=()=>togglePhoneMenu(menuButton.getAttribute('aria-expanded')!=='true');
+      shopMenu.addEventListener('keydown',event=>{
+        if(event.key==='Escape'&&menuButton.getClientRects().length&&menuButton.getAttribute('aria-expanded')==='true'){
+          event.preventDefault();event.stopPropagation();togglePhoneMenu(false);menuButton.focus();
+        }
+      });
+      requestAnimationFrame(showCurrent);
       for(const entry of visiblePages){
         const custom=link(entry.label,shopHash+'&page='+entry.id);
         if(route.shopPage===entry.id)custom.setAttribute('aria-current','page');
         pageLinks.append(custom);
       }
-      shopMenu.append(pageLinks);
+      shopMenu.append(menuButton,pageLinks);
       shopBody=storeMenuFrame(page,shopMenu,design);
       if(shopDraft&&route.previewId){
         const row=state.shopItems(view,result,route.shop).find(item=>item.id===route.previewId);
