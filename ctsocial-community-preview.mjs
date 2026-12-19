@@ -9,7 +9,7 @@ import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fi
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs?v=feed-share-overlay-20261216';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs';
 import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs?v=dating-card-layout-20261216';
-import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-custom-colours-20261219';
+import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-seller-settings-20261219';
 import {sampleHyperlocalRoute,canOpenSampleHyperlocal,sampleHyperlocalRows,renderSampleHyperlocal} from './ctsocial-fixtures--sample-hyperlocal.mjs?v=hyperlocal-v1-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
 import {renderSampleReportReview} from './ctsocial-fixtures--sample-report-review.mjs?v=moderation-queue-search-20261216';
@@ -431,7 +431,7 @@ const sampleApproval=makeSampleApprovalQueue();
 const groupLifecycle=gate(makeSampleGroupLifecycle((view,author)=>author!=='owner'||canReadPublished(view,'sample-meadow')),{saveGroup:['groups'],canCreate:['groups']});
 const groupWorkspace=makeSampleGroupWorkspace(groupLifecycle,(view,author)=>author!=='owner'||canReadPublished(view,'sample-meadow'),adminControls);
 const sampleDating=gate(makeSampleDating(sampleApproval),{suggest:['dating'],enable:['dating'],pendingPass:['dating'],undoPass:['dating'],submitProfile:['dating'],save:['dating'],choose:{keys:['dating'],deny:null,applies:(_result,_id,action)=>['like','pass'].includes(action)},saveStarter:['dating','messaging']});
-const sampleMarket=gate(makeSampleMarket(sampleApproval,(view,seller)=>seller!=='owner'||canReadPublished(view,'sample-meadow')),{store:{keys:['market'],deny:null},submit:['market'],canSubmit:['market'],saveShop:['market'],lifecycle:{keys:['market'],applies:(_result,_id,action)=>action==='restore'}});
+const sampleMarket=gate(makeSampleMarket(sampleApproval,(view,seller)=>seller!=='owner'||canReadPublished(view,'sample-meadow')),{store:{keys:['market'],deny:null},submit:['market'],canSubmit:['market'],saveShop:['market'],saveSellerSettings:['market'],publishShop:['market'],lifecycle:{keys:['market'],applies:(_result,_id,action)=>action==='restore'}});
 const sampleReports=makeSampleReports();
 let reportReturn=null;
 const postingActions=gate(makeSampleInteractions(views,()=>new Date(),canReadPublished,sampleSettings.mayReadPostAudience),{publish:{keys:['posting'],deny:null},reply:['posting'],editPost:['posting'],editReply:['posting'],restorePost:['posting'],restoreReply:['posting']});
