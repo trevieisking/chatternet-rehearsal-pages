@@ -127,7 +127,7 @@ export function sampleMarketRoute(hash){
   if(mine)return {kind:'list',mine:true,saved:false,savedId:mine[1]};
   const shopDesign=/^#market-shop-design=(owner|member)$/.exec(hash);
   if(shopDesign)return {kind:'shop-design',shop:shopDesign[1],saved:false};
-  const shop=/^#market-shop=(owner|member)(?:&page=(custom))?$/.exec(hash);
+  const shop=/^#market-shop=(owner|member)(?:&page=(custom|custom-2))?$/.exec(hash);
   if(shop)return {kind:'list',shop:shop[1],shopPage:shop[2]??null,saved:false};
   if(hash==='#market'||hash==='#market-saved')return {kind:'list',saved:hash.endsWith('-saved')};
   if(!hash.startsWith('#listing='))return null;
@@ -169,7 +169,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(view!==seller&&(!mayShowSeller(view,seller)||!items.length))return null;
     const design=shops.get(seller)??{name:marketShopTitle(seller),about:'',layout:'gallery',accent:'purple',background:'white',cover:null,featured:'',sections:[]};
     const names=[...new Set(items.map(row=>row.shopSection).filter(Boolean))];
-    return {...design,custom:design.custom?{...design.custom}:null,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
+    return {...design,custom:design.custom?{...design.custom}:null,customSecond:design.customSecond?{...design.customSecond}:null,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
       sections:[...design.sections.filter(name=>names.includes(name)),...names.filter(name=>!design.sections.includes(name))]};
   }
   function saveShop(view,result,seller,input){
@@ -180,6 +180,10 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     const customBody=typeof input.customBody==='string'?input.customBody.trim():'';
     if(customTitle.length>55||customBody.length>700||Boolean(customTitle)!==Boolean(customBody))return false;
     const custom=customTitle?{title:customTitle,body:customBody}:null;
+    const secondTitle=typeof input.secondTitle==='string'?input.secondTitle.trim():'';
+    const secondBody=typeof input.secondBody==='string'?input.secondBody.trim():'';
+    if(secondTitle.length>55||secondBody.length>700||Boolean(secondTitle)!==Boolean(secondBody))return false;
+    const customSecond=secondTitle?{title:secondTitle,body:secondBody}:null;
     if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||
       !Object.hasOwn(marketShopAccents,input.accent)||!Object.hasOwn(marketShopBackgrounds,input.background)||
       !Array.isArray(input.sections)||new Set(input.sections).size!==input.sections.length)return false;
@@ -187,7 +191,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(input.sections.some(section=>!names.has(section))||input.featured&&!items.some(row=>row.id===input.featured))return false;
     const cover=input.cover?{src:input.cover.src,alt:'Storefront cover'}:null;
     if(cover&&!validSamplePostPicture(cover))return false;
-    shops.set(seller,{name,about,custom,layout:input.layout,accent:input.accent,background:input.background,cover,
+    shops.set(seller,{name,about,custom,customSecond,layout:input.layout,accent:input.accent,background:input.background,cover,
       featured:input.featured||'',sections:[...input.sections]});
     return true;
   }
@@ -379,9 +383,12 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       form.append(Object.assign(make('label',name),{htmlFor:control.id}),control);return control;};
     const title=field('Storefront name','name',Object.assign(make('input'),{value:draft.name,maxLength:70,required:true}));
     const about=field('About this shop','about',Object.assign(make('textarea'),{value:draft.about,maxLength:550,rows:4}));
-    form.append(make('h3','Custom shop page'),make('p','Add a title and text to put a page in your shop menu. Leave both blank for no custom page. Text only.'));
+    form.append(make('h3','Custom shop page'),make('p','Add a title and text for each page you want in your shop menu. Leave both fields blank to leave that page out. Text only.'));
     const customTitle=field('Shop page title','page-title',Object.assign(make('input'),{value:draft.custom?.title??'',maxLength:55}));
     const customBody=field('Shop page text','page-text',Object.assign(make('textarea'),{value:draft.custom?.body??'',maxLength:700,rows:4}));
+    form.append(make('h3','Second shop page (optional)'));
+    const secondTitle=field('Second shop page title','page-two-title',Object.assign(make('input'),{value:draft.customSecond?.title??'',maxLength:55}));
+    const secondBody=field('Second shop page text','page-two-text',Object.assign(make('textarea'),{value:draft.customSecond?.body??'',maxLength:700,rows:4}));
     const pick=(title,key,values,value)=>{
       const control=make('select');for(const [code,name] of Object.entries(values))control.add(new Option(name,code));
       control.value=value;return field(title,key,control);
@@ -405,7 +412,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     back.onclick=()=>{if(!here())return;if(dismissForm)dismissForm();else go('#market-shop='+view);};
     actions.append(submit,back);form.append(visual,status,actions);
     const values=()=>({name:title.value,about:about.value,layout:layout.value,accent:accent.value,background:background.value,
-      cover:coverImage,featured:featured.value,sections:[...sections],customTitle:customTitle.value,customBody:customBody.value});
+      cover:coverImage,featured:featured.value,sections:[...sections],customTitle:customTitle.value,customBody:customBody.value,secondTitle:secondTitle.value,secondBody:secondBody.value});
     function draw(){
       const design=values();visual.replaceChildren();appearance(visual,design);
       storeHero(visual,{...design,name:design.name.trim()||'Your storefront'});
@@ -445,6 +452,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     form.onsubmit=event=>{
       event.preventDefault();if(!here()||reading)return;
       if(Boolean(customTitle.value.trim())!==Boolean(customBody.value.trim())){status.textContent='Add both the shop page title and text, or leave both blank.'; return;}
+      if(Boolean(secondTitle.value.trim())!==Boolean(secondBody.value.trim())){status.textContent='Add both the second page title and text, or leave both blank.'; return;}
       if(state.saveShop(view,result,route.shop,values()))go('#market-shop='+view);
       else status.textContent='Check your shop name and make sure the featured item is still approved.';
     };
@@ -842,21 +850,24 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       edit.onclick=()=>openForm(edit,{kind:'shop-design',shop:view,saved:false},'Customize my storefront');
       page.append(edit);
     }
-    if(design&&(design.custom||route.shopPage)){
+    if(design&&(design.custom||design.customSecond||route.shopPage)){
       const shopMenu=make('nav');shopMenu.className='market-preview-tabs';shopMenu.setAttribute('aria-label','Shop pages');
       const shopHash='#market-shop='+route.shop;
       const shopHome=link('Shop listings',shopHash);if(!route.shopPage)shopHome.setAttribute('aria-current','page');shopMenu.append(shopHome);
-      if(design.custom){
-        const custom=link(design.custom.title,shopHash+'&page=custom');
-        if(route.shopPage)custom.setAttribute('aria-current','page');
+      const pages=[['custom',design.custom],['custom-2',design.customSecond]];
+      for(const [key,entry] of pages){
+        if(!entry)continue;
+        const custom=link(entry.title,shopHash+'&page='+key);
+        if(route.shopPage===key)custom.setAttribute('aria-current','page');
         shopMenu.append(custom);
       }
       page.append(shopMenu);
       if(route.shopPage){
         const article=make('article');article.className='card';
-        const h=make('h3',design.custom?.title??'Shop page unavailable');h.tabIndex=-1;h.dataset.marketReturn='';
+        const entry=pages.find(([key])=>key===route.shopPage)?.[1];
+        const h=make('h3',entry?.title??'Shop page unavailable');h.tabIndex=-1;h.dataset.marketReturn='';
         article.append(h);
-        if(design.custom)for(const paragraph of design.custom.body.split(/\r?\n+/).filter(Boolean))article.append(make('p',paragraph));
+        if(entry)for(const paragraph of entry.body.split(/\r?\n+/).filter(Boolean))article.append(make('p',paragraph));
         else article.append(make('p','Go back to Shop listings to keep browsing.'));
         page.append(article,make('p','Fictional shop preview. Changes stay in this tab.'));
         target.replaceChildren(page);return h;
