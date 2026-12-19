@@ -136,6 +136,27 @@ const marketPageLimit=100;
 const marketMenuAlign={start:'Left',center:'Centre',end:'Right'};
 const marketMenuStyle={tabs:'Pill buttons',links:'Text links'};
 const marketMenuPlacement={top:'Top',left:'Left side',right:'Right side'};
+const marketPaletteLabels={heading:'Heading text colour',body:'Body text colour',menuBackground:'Menu background colour',
+  buttonBackground:'Menu button colour',buttonText:'Menu text colour',activeBackground:'Selected button colour',activeText:'Selected button text colour'};
+const marketHex=value=>typeof value==='string'&&value.length===7&&/^#[0-9a-f]{6}$/i.test(value)?value.toLowerCase():null;
+function marketPalette(input){
+  if(input==null)return {};
+  if(typeof input!=='object'||Array.isArray(input))return null;
+  const colours={};
+  for(const [key,value] of Object.entries(input)){
+    if(!Object.hasOwn(marketPaletteLabels,key)||!marketHex(value))return null;
+    colours[key]=marketHex(value);
+  }
+  return colours;
+}
+function marketPaletteDefaults(accent,background){
+  return {heading:accent,body:marketShopInk(background),menuBackground:background,
+    buttonBackground:background,buttonText:accent,activeBackground:accent,activeText:marketShopInk(accent)};
+}
+function marketReadable(foreground,background){
+  return marketShopContrast(marketShopLuminance(foreground),marketShopLuminance(background))>=4.5?foreground:marketShopInk(background);
+}
+
 
 
 const sampleSellerFields=[
@@ -237,7 +258,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(view!==seller&&(!mayShowSeller(view,seller)||!items.length))return null;
     const design=(view===seller?shops:publishedShops).get(seller)?.design??{name:marketShopTitle(seller),about:'',layout:'gallery',accent:'purple',background:'white',cover:null,featured:'',sections:[]};
     const names=[...new Set(items.map(row=>row.shopSection).filter(Boolean))];
-    return {...design,pages:(design.pages??[]).map(entry=>({...entry})),nextPage:design.nextPage??1,menuAlign:design.menuAlign??'start',menuPlacement:design.menuPlacement??'top',menuText:design.menuText??'center',menuStyle:design.menuStyle??'tabs',logo:design.logo?{...design.logo}:null,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
+    return {...design,pages:(design.pages??[]).map(entry=>({...entry})),nextPage:design.nextPage??1,menuAlign:design.menuAlign??'start',menuPlacement:design.menuPlacement??'top',menuText:design.menuText??'center',menuStyle:design.menuStyle??'tabs',palette:{...design.palette},logo:design.logo?{...design.logo}:null,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
       sections:[...design.sections.filter(name=>names.includes(name)),...names.filter(name=>!design.sections.includes(name))]};
   }
   function saveShop(view,result,seller,input){
@@ -254,8 +275,8 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
       keys.add(entry.id);labels.add(label.toLowerCase());
       pages.push({id:entry.id,label,title,body,type:entry.type,gallery:entry.gallery,listings:entry.listings,inMenu:entry.inMenu!==false});
     }
-    const accent=marketShopColour(input.accent,marketShopAccents),background=marketShopColour(input.background,marketShopBackgrounds);
-    if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||!accent||!background||
+    const accent=marketShopColour(input.accent,marketShopAccents),background=marketShopColour(input.background,marketShopBackgrounds),palette=marketPalette(input.palette);
+    if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||!accent||!background||!palette||
       !Array.isArray(input.sections)||new Set(input.sections).size!==input.sections.length)return false;
     const items=shopItems(view,result,seller),names=new Set(items.map(row=>row.shopSection).filter(Boolean));
     if(input.sections.some(section=>!names.has(section))||input.featured&&!items.some(row=>row.id===input.featured))return false;
@@ -264,7 +285,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if((cover&&!validSamplePostPicture(cover))||(logo&&!validSamplePostPicture(logo))||
       !Object.hasOwn(marketMenuAlign,input.menuAlign??'start')||!Object.hasOwn(marketMenuAlign,input.menuText??'center')||
       !Object.hasOwn(marketMenuPlacement,input.menuPlacement??'top')||!Object.hasOwn(marketMenuStyle,input.menuStyle??'tabs'))return false;
-    const design={name,about,pages,nextPage:input.nextPage,layout:input.layout,accent,background,cover,logo,
+    const design={name,about,pages,nextPage:input.nextPage,layout:input.layout,accent,background,palette,cover,logo,
       menuAlign:input.menuAlign??'start',menuPlacement:input.menuPlacement??'top',menuText:input.menuText??'center',menuStyle:input.menuStyle??'tabs',featured:input.featured||'',sections:[...input.sections]};
     const before=shops.get(seller);
     if(!before||JSON.stringify(before.design)!==JSON.stringify(design))shops.set(seller,{design,revision:(before?.revision??0)+1});
@@ -461,10 +482,15 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     node.classList.add('market-storefront');node.dataset.storeLayout=design.layout;
     const accent=marketShopColour(design.accent,marketShopAccents)??marketShopAccents.purple;
     const background=marketShopColour(design.background,marketShopBackgrounds)??marketShopBackgrounds.white;
-    const ink=marketShopInk(background);
-    const headingColour=marketShopContrast(marketShopLuminance(accent),marketShopLuminance(background))>=4.5?accent:ink;
-    for(const [name,value] of Object.entries({'--store-accent':accent,'--store-bg':background,'--store-ink':ink,
-      '--store-accent-ink':marketShopInk(accent),'--store-title':headingColour}))node.style.setProperty(name,value);
+    const colours={...marketPaletteDefaults(accent,background),...(marketPalette(design.palette)??{})};
+    const textStyle=design.menuStyle==='links';
+    const buttonBg=textStyle?colours.menuBackground:colours.buttonBackground;
+    const activeBg=textStyle?colours.menuBackground:colours.activeBackground;
+    for(const [name,value] of Object.entries({'--store-accent':accent,'--store-bg':background,
+      '--store-ink':marketReadable(colours.body,background),'--store-title':marketReadable(colours.heading,background),
+      '--store-menu-bg':colours.menuBackground,'--store-button-bg':buttonBg,
+      '--store-button-ink':marketReadable(colours.buttonText,buttonBg),'--store-selected-bg':activeBg,
+      '--store-selected-ink':marketReadable(textStyle?colours.buttonText:colours.activeText,activeBg)}))node.style.setProperty(name,value);
   }
   function storeMenuFrame(parent,menu,design){
     const frame=make('div');frame.className='market-menu-frame';
@@ -592,8 +618,26 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       type:'color',value:marketShopColour(draft.accent,marketShopAccents)??marketShopAccents.purple}),colours);
     const background=field('Background colour','background',Object.assign(make('input'),{
       type:'color',value:marketShopColour(draft.background,marketShopBackgrounds)??marketShopBackgrounds.white}),colours);
+    const palette={...draft.palette},paletteInputs={};
+    function addSwatches(keys,container){
+      for(const key of keys){
+        const input=field(marketPaletteLabels[key],'palette-'+key,Object.assign(make('input'),{type:'color'}),container);
+        const update=()=>{const value=marketHex(input.value);if(here()&&value){palette[key]=value;draw();}};
+        input.oninput=input.onchange=update;paletteInputs[key]=input;
+      }
+    }
+    function syncSwatches(){
+      const defaults=marketPaletteDefaults(accent.value,background.value);
+      for(const [key,input] of Object.entries(paletteInputs))if(input.value!==(palette[key]??defaults[key]))input.value=palette[key]??defaults[key];
+    }
+    addSwatches(['heading','body'],colours);
     const resetColours=button('Reset shop colours');colours.append(resetColours);
-    resetColours.onclick=()=>{if(here()){accent.value=marketShopAccents.purple;background.value=marketShopBackgrounds.white;draw();}};
+    resetColours.onclick=()=>{
+      if(!here())return;
+      accent.value=marketShopAccents.purple;background.value=marketShopBackgrounds.white;
+      for(const key of Object.keys(marketPaletteLabels))delete palette[key];
+      draw();
+    };
 
     const listings=state.shopItems(view,result,view);
     const featured=pick('Featured listing','featured',{'':'No featured listing',...Object.fromEntries(listings.map(row=>[row.id,row.name]))},draft.featured);
@@ -608,6 +652,13 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const menuText=pick('Button text alignment','menu-text',marketMenuAlign,draft.menuText,menuPanel);
     menuPanel.append(make('p','Side menus move to the top on narrow screens so there’s room for the shop content.'));
     const menuStyle=pick('Menu style','menu-style',marketMenuStyle,draft.menuStyle,menuPanel);
+    const menuColours=make('fieldset');menuColours.className='market-colour-controls';
+    menuColours.append(make('legend','Menu colours'),make('p','Button fill colours apply to Pill buttons. Text adjusts if a colour is hard to read.'));
+    const menuKeys=['menuBackground','buttonBackground','buttonText','activeBackground','activeText'];
+    addSwatches(menuKeys,menuColours);
+    const resetMenuColours=button('Reset menu colours');resetMenuColours.onclick=()=>{if(here()){for(const key of menuKeys)delete palette[key];draw();}};
+    menuColours.append(resetMenuColours);menuPanel.append(menuColours);
+
     const menuOrder=make('ol');menuOrder.className='market-studio-menu-order';menuPanel.append(menuOrder);
     const remove=Object.assign(make('button','Remove storefront cover'),{type:'button'});
     const submit=Object.assign(make('button','Save draft'),{type:'submit'});
@@ -740,9 +791,9 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       closePage(id);status.textContent='Page updated in your draft. Save draft to keep it.';
     };
     const values=()=>({name:title.value,about:about.value,layout:layout.value,accent:accent.value,background:background.value,
-      cover:coverImage,logo:logoImage,menuAlign:menuAlign.value,menuPlacement:menuPlacement.value,menuText:menuText.value,menuStyle:menuStyle.value,featured:featured.value,sections:[...sections],pages,nextPage});
+      cover:coverImage,logo:logoImage,palette:{...palette},menuAlign:menuAlign.value,menuPlacement:menuPlacement.value,menuText:menuText.value,menuStyle:menuStyle.value,featured:featured.value,sections:[...sections],pages,nextPage});
     function draw(){
-      const design=values();visual.replaceChildren();appearance(visual,design);
+      syncSwatches();const design=values();visual.replaceChildren();appearance(visual,design);
       storeHero(visual,{...design,name:design.name.trim()||'Your storefront'});
       const picked=listings.find(row=>row.id===design.featured);
       if(picked)visual.append(make('p','Featured: '+picked.name));
@@ -751,6 +802,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const exampleMenu=make('div');exampleMenu.className='market-preview-tabs market-store-menu';
       const menuItems=make('div');menuItems.className='market-store-menu-row';
       for(const name of ['Shop listings',...pages.filter(entry=>entry.inMenu!==false).slice(0,5).map(entry=>entry.label)])menuItems.append(make('span',name));
+      menuItems.firstElementChild?.setAttribute('aria-current','page');
       exampleMenu.append(menuItems);storeMenuFrame(visual,exampleMenu,design).append(sampleItems);remove.hidden=!coverImage;removeLogo.hidden=!logoImage;
     }
     function drawOrder(focus=null,dir=0){
