@@ -119,6 +119,10 @@ function marketSeller(view){return ['owner','member'].includes(view)?view:null;}
 const maxListingPhotos=5;
 const marketUSBPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEVUlEQVR42u3dTWgcZRzA4Xcnm6gkwaZYBMUctLS1igar4CcRxKuU6kHRiwXrqRpFRESQQgUJYin10ArFi8XgR5GKuZbYRvyqWJsEkghNRLSRNFmzFU222fUglNhDMNmZzO7O85xKtslm381v/+9Mt5Pc3OxCANITWQIQIYgQECGIEBAhiBAQIYgQWFv5uL5Q+7pmq0nWFAul9CPUHll26ee/mhrz8oO4alxdipECId2DskiBkG6HkQIh3Q4jBUK6HUYKhHQ7jBQI6XYYKRDS7dDb1iBlUSwpA6suyCSEmp+EQJoR2otC0jtSkxBsR0GEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIofHkLcEa2LZ7oL6+4VMHuj1rayY3N7uwzM2uwJ21/KSYkGKhJEL5SbFGI3RMqMAMPZbaJEIQoTHoEYkQSFGdnZh5/2itvyTvO96wPyvO0FSjQU7M1H6B0MjbUQUiQgVCtichiBAQIYgQiF0j/Femvo8/XcVnPf7Ydk8/JiEgQhAhiBAQIYgQECGIEBAhZJCL/yZooPe+7pcHL/vzlhvannvkxnxT7mK5sufI6NTs/JdvPzA0OZcLudYrmw5+PvHF0HlLJ0IS9PqTm3sODk0V5h/q2vDC9pteeW+kdLG8a//pEMKm69v2PXurCEVIsta3t7Q0RyGEgTPTM8X/XOBn/NcLi4uVmv3O77h/R+M9Hd+fPCrCGNTXW7HfOXb2cE/XyZGZ/m+mvhsvLL3prk0db33yk9cpk5Bkffb1uYEz0w/eds1Lj248/uP0of6J5nz07vO3t+SjWzrbvx0r2I6KkNiUKyGKcuVypSnKLZYrIYSOtubODVedPjt37KtzJ4bOf/jqnYf6Jy4dE268rvVwT5d1yxr/RJGgkZ+Ld2/pCCHcc/P64cliCKESwps7t17bcUUI4erW5t9m5pf+/T/+LP0y/bd1MwmJTe9H4689sfnphztDCHs/GA0hFC6U9vaN9e7cOl8qL5Yre46MhhD+3Y5WKiGE8EbfmHUTIbGZ/P2vZ/b/cNkHB4dnBodnln7k3hdPWCsR1jeXt8AxISBCsB2l4dXCm0tMQkCEIEJAhCBCQIQgQkCEIEKgei5vASYhiBAQIYgQECGIsHY9taPbU4UIdQiZ347qkIaUm5tdWObm9nXN1miltu0eaLwHdeqAV8CqFAulRpiEYDtKRoeGMShCECEZHh3GYNKcmElWXZ+kkV+MljkxI0Ipyk+EkO0IHRNCykQIIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIihExHuMyFMYD/afmOTEKwHQUR2pFCWntRkxDqZDtqGEJCY3AFk1CHkESBK9uO6hCS6CVK6OuCAhOJUIcQeyPRGtwHKDDmCHUIMXaRr/L+/AJDqHIs5eO6bzWivXQitEGFKnnbGogQRAiIEEQIiBBECIgQsucf2JZXMHCQ8MQAAAAASUVORK5CYII=',alt:'Illustration of the USB cable'};
 const marketHDMIPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEPklEQVR42u3dT4iUZRzA8XfemUUilsxgszCHgg4KEuQh2QyDLoEQsQ3VYcOjlXvY64LgJRDEgwcXiuwgGRTI4sVLkdkfFl0Ww7aiUGk3hSAWlBXZnNnZ6TAxBC1j7sw7zzvv+/mcZv8wf96ZL7/nfVkfC0s3qxEQTuwQgAhBhIAIQYSACEGEgAhBhEBvlbp1R4MbBxxN8ub2rVr4CLVHnrU+/53UWJIfdKvG9aUYKxDCnpTFCoSwHcYKhLAdxgqEsB3GCoSwHcYKhLAdxgqEsB36szUILO5KysC6CzIJIfWTEAgZobUoJL0iNQnBchRECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIELKn5BD0wL7hY/31hE9Oj3vXeqawdLPa5sd24M5bflJMyO1bNRHKT4opjdA5oQJz9FrSSYQgQmPQK8q37FwdPTX1tbeTfpSFCzOpyu+Lo99n9bPiCk0nsnxhxgDEclR+0JFYgWASyg+TUIFgEsoPk1CBYBLKD5NQgWASyg+TEBAhiBAQIYgQECGIEBBhX3v/83fW/PLDr8YmJisTxysHP3jjhb3bm988cX7swHt7W7/89qGXT5wfW/N+yBg7cAdQr9UPHzgdRdGGBwbGj7xyd7k2c+7KSrX+2NaH47iwutooFKKhLQ+tVOuOlQhJ1t3l2meT346Ovzhz7koURfO//vnkts3Xfvpj69ND168uPl7elKpn++zukey9BZe+m7IczbvrVxeHtmxs3v7x4sKOXeUoinY8V567uODgmISp9unpM+l8Yo9E5dbt4kBxYrLy7y//+/vFYlxfWW3enptZeOm1Z858dGHbzie+nLrs0ylCunbu17Tm9ZWntm++cW2xefvO0l+NRmPTo4NRFC3fqTqAOWE5GtKDgxtef3f32U9mW9/54cJ8Zf/wz7O/OzgmIQn6Z5naiIql+Oyp2V8u3Wj96PL0b5X9zx9862NHKT9SugP3Pf89YXrPCefLWf2szMXfZO9F9ezqaJsduPt1Er5ZeTWdTyzD2+DjnBBECCTAhRlSd/pkEgIiBBECIgQRAiIEEQIiBBEGMTqyZ3Rkj7cHEYZP0TuECI1EcE5oJCJCIxFEaCQiQiMRRGgkIkIjEURoJJI5Kd3ycB3uuUtiz2Ryw7WT0+Nq6UQGtzxM80i06yH5Wo4aGl6RCAERGh1eSz/LzoWZdNo3fEx+RG0vzIhQivITIeQ7QueEEJgIQYQgQkCEIEJAhCBCQIQgQkCEIEJAhCBCQIQgQkCEIEJAhJDrCNtsjAH8T+07MgnBchREaEUKodaiJiH0yXLUMISExuB9TEIdQhIF3t9yVIeQRC9xQvcLCkwkQh1C1xuJe/AYoMAuR6hD6GIXpQ4fz39gCB2OpVK3HluNaC9MhBao0CF/tgYiBBECIgQRAiIEEQIihPz5G/MSWAlUhK5wAAAAAElFTkSuQmCC',alt:'Illustration of the HDMI cable'};
+const sampleListingArt={
+  notebook:{src:'data:image/png;base64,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',alt:'Illustration of a green garden notebook'},
+  paper:{src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAADECAIAAACqf4t5AAAE+ElEQVR42u3dT2oU3RfH4U5ZEMQMzB7MQKIQl+FU1KnrcAWuI9MomboMAxocxHEGmZiBQQIKDhokiMTG7qp77jnPs4Dfn8r9+L3V6fd16+L8agG0M3gEIEIQISBCECEgQhAhIEIQISBCECEgQhAhIEIQITC90SMI69vXH5v9D9zZ9eMWIVM2tv5/o0pFqLeI/zuVKULVxfr/okkRqk6TIqReeCs+BEGKUHiCFKHwEKQItRf5SapRhNpTowi1hxpFKL+AD794iqP2MIwilB+lh3HUHoZRhN3nd3/7RDkrurw+MIx/2Mr99xPKL0GK6VcxbYQzXD4VOHOHWVNMGOE8734KbNVhvhRH+dHpDzpNioMCzWAraz7GNH/mjvLDJFrCtX4G8xe4/fmN0+8YWMI2Ayi/4Oeh00kc5adAt1MRdvD6p0ApeidsWSCuSyJs/EzNoA6rX0cNILmvpoMCb3f27q2jbBLrLmHbZye/ZB2G3cNRfgp0NXUdVSClr6aDZ4QORRjr6ZhBHdaN0AZS87wNnshNR4fHTqcOZzZ6FvIr3mHzz0sHBSpQh6UjVCA6HIoXCM1P41i8wKln8Oz0Y4UTvLf/2PthZ0toA7GHLZewVIE5JqJahzPv4aBAaHtKB08c2po1QjOIMWwZoQLRYcsIFYgOvRNC4XdCM4gxbBmhAtGh6ygUvo6aQYzhP42e76R8gZuWS2gGMYaW0ERQeAnNIMaw/XUUaBahGcQYWkIovIRmEGNoCaHwEppBjKElhPLvhECzCN1FcSP9D762Ni1f4MZ1FKKzhCaCLEvohRCvha6j4J0QECGIEGgRoU9lqGkjJ98SgusoiBAQIdTla2vT8gVuLCFYwtpMBJYQRAiIEEQIiBBECIgQ8ka4s+v3jVS0kZNvCcF1FGpzjZyWL3BjCaHMEu7sjv5NMyailE19HmkJwXUURAgkidCv7PFCaAnBdRRoG6EbKe6ilhDKX0eNIWbQEkLtJTSGmEFLCOWX0BhiBi0hlF9CY4gZtIRQfgmNIWbQEkL5JTSGmMEQS6hDFOg6CoWvo8YQMxhlCXWIAttfR3WIAr0TQtV3QmOIGQy0hDpEge2vozpEge3fCXWIAhtHqEMU2D5CHaLARYRfUfTY4feT9w7u+i6vDxS4CPJ7QntI5bM3eBbGsOwMBjl1gb4xo0MF1jxvsc59d3/x/bLDuwdPdeU9MEmEPXZoEld3/fC1AkNfR/u9l9KRgKdrCPuk4jysT6cPnN0EMxjqUHUQoUmkzlkaPDtjmH4Gg/9p3sE/1BvkFqHDHgsMewW9qZv7XoRPTZcdPtr/oisDWDHCRZjfXpjEFe09f6HAbBH+frLd/SIR+fX9TjjzRf/D1R3nuNMZ7OINMEmEnf6Bh/OQLcLp/uQzhn3NYKcDmCTC6X4GOuyiwN7zW8pzo9v4Z6fLDp/c+6mrsAOY47mleq2a4rNTk7iil6+eyU+EE6ZIqB9uMlsX51eJf2arpHh0eOxwx5/BxB+GJ/+U3ypaP0vYxyoaw5gzWORXwYUivL1GHcYpsNrXMCpGKEX5ibCbayre+mbg65c+vJGfCIOdBjVqT4Rq1J4IUaP2RBj2DAlSeCIUpPBEiCCFJ8L4ZzFxk6oToSZVJ0I2dI4Dlqk3ESpz2ko1JkI0w18MHgGIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEr4BV1GRBTDsr3KAAAAAElFTkSuQmCC',alt:'Illustration of a pack of coloured craft paper'}
+};
 const exampleListings=[
   {id:'cables',name:'Desk cable selection',category:'Computers & accessories',amount:'5',price:'£5.00',
     description:'Illustrated sample listing to try different cable options. Nothing is for sale.',options:[
@@ -913,7 +917,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     if(!dismissForm)checkout.append(link('Open Seller Settings','#market-seller-settings'));
     const photos=make('div');
     const submit=Object.assign(make('button','Save private listing'),{type:'submit',className:'primary'});
-    let imageDraft=initial?.images??[],reading=false,optionReading=0;
+    let imageDraft=initial?.images??[],reading=false,optionReading=0,samplePhotoControl=null;
     const here=()=>target.contains(form)&&currentView()===view;
     let optionID=0;
     const variants=(initial?.options??[]).map(row=>({...row,id:++optionID}));
@@ -922,7 +926,11 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const optionList=make('div');
     const addOption=Object.assign(make('button','Add option'),{type:'button'});
     optionSet.append(optionList,addOption);
-    function optionControls(){submit.disabled=reading||optionReading>0;addOption.disabled=optionReading>0||variants.length>=maxListingOptions;}
+    function optionControls(){
+      submit.disabled=reading||optionReading>0;addOption.disabled=optionReading>0||variants.length>=maxListingOptions;
+      if(samplePhotoControl)samplePhotoControl.disabled=reading||imageDraft.length>=maxListingPhotos||imageDraft.some(isSamplePhoto);
+    }
+    function isSamplePhoto(photo){return Object.values(sampleListingArt).some(sample=>photo.src===sample.src);}
     function drawOptions(focusID=null){
       optionList.replaceChildren();optionControls();
       if(!variants.length)optionList.append(make('p','No options added.'));
@@ -975,6 +983,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const row={id:++optionID,name:'',amount:'',photo:null,available:true};variants.push(row);drawOptions(row.id);
     };
     function drawPhotos(){
+      optionControls();
       photos.replaceChildren(make('p',imageDraft.length+' of '+maxListingPhotos+' photos'));
       imageDraft.forEach((photo,index)=>{
         const row=make('div');
@@ -1064,7 +1073,15 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         sampleStatus.textContent='Sample details filled. Existing entries were kept. Nothing has been saved.';
       };
       const sampleActions=make('div');sampleActions.className='market-preview-tabs';
-      sampleActions.append(sample,sampleStatus);form.append(sampleActions);
+      samplePhotoControl=button('Add sample photo');
+      samplePhotoControl.onclick=()=>{
+        if(!here()||samplePhotoControl.disabled)return;
+        const illustration=sampleListingArt[basis.value==='weight'?'paper':'notebook'];
+        imageDraft.push({...illustration});drawPhotos();
+        sampleStatus.textContent='Fictional illustration added. Nothing was uploaded or saved.';
+        photos.querySelectorAll('button')[imageDraft.length-1]?.focus();
+      };
+      sampleActions.append(sample,samplePhotoControl,sampleStatus);form.append(sampleActions);
     }
     const adultPlaceholder=make('div');
     adultPlaceholder.className='profile-builder-field';
@@ -1424,8 +1441,14 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       }
     }
     shopBody.append(make('p','Browse fictional listings. Saves stay in this tab. No real listings, messages, or purchases.'));
-    if(route.mine&&route.savedId&&state.list(view,result,false,'mine').some(row=>row.id===route.savedId)){
+    const justSaved=route.mine&&route.savedId?state.list(view,result,false,'mine').find(row=>row.id===route.savedId):null;
+    if(justSaved){
       status.textContent='Saved in My listings for this sample view and open tab.';
+      if(justSaved.review==='Draft'){
+        const next=make('p');next.append(link('Open saved draft','#listing='+justSaved.id+'&from=mine'),
+          ' to check it and choose Submit listing for review. Nothing has been submitted yet.');
+        shopBody.append(next);
+      }
     }
     if(route.shop)shopBody.append(make('p','Only reviewed listings are shown in this shop. Shop sections don’t alter Chattermarket’s main categories.'));
     const box=Object.assign(make('input'),{type:'search',placeholder:'Search listings'});
