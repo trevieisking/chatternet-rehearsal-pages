@@ -705,3 +705,9 @@
 #community .market-storefront>.market-store-hero[data-shop-header-align=end]>.market-shop-brand{justify-content:flex-end}
 #community .market-storefront>.market-store-footer{color:var(--store-ink,#222033);border-top:1px solid var(--store-accent,#60339b);padding:.65rem;margin-top:.75rem;overflow-wrap:anywhere}
 #community .market-storefront>.market-store-footer>p{white-space:pre-line;margin:0}
+
+
+/* The platform mark is separate from the seller's optional text. */
+#community .market-storefront>.market-store-footer{display:flex;align-items:flex-end;justify-content:flex-end;flex-wrap:wrap;gap:.45rem .7rem}
+#community .market-storefront>.market-store-footer>p{flex:1 1 11rem;min-inline-size:0}
+#community .market-storefront>.market-store-footer>.market-platform-footer-logo{display:block;flex:none;inline-size:min(7rem,100%);block-size:auto;margin-inline-start:auto}
