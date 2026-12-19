@@ -1,5 +1,7 @@
 // Fictional adult profiles. An opt-in rehearsal is not access to a live feature.
 const datingAreas=['Harbour','Hilltown'];
+const datingMoneyRule='Never ask someone in Dating for money, gifts or a subscription. Do not send money or follow a payment link a match gives you.';
+const datingEvidenceRule='Use a private Dating report. Keep the screenshots that show the request and just enough surrounding messages to explain it. Cover unrelated personal details and don’t post the screenshots publicly.';
 const datingReportReasons=[
   ['','Choose a reason'],['money','Asked me for money, a gift or a paid subscription'],
   ['spam','Spam or scam'],['harassment','Harassment'],['other','Other concern']
@@ -217,7 +219,12 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
       status.textContent=wasMoney?'Money request practice report finished. Nothing was sent or saved.':
         'Practice report finished. Nothing was sent or saved, and this profile was not blocked.';
     };
-    form.append(reasonLabel,reason,finish,cancel);
+    const evidence=make('div');
+    evidence.hidden=true;
+    evidence.append(make('p',datingEvidenceRule),make('p','You can report without a screenshot. This preview does not collect images.'));
+    reason.onchange=()=>{evidence.hidden=reason.value!=='money';};
+    report.addEventListener('click',()=>{evidence.hidden=true;});
+    form.append(reasonLabel,reason,evidence,finish,cancel);
     rehearsal.append(reportTitle,info,make('p',isPast?'Reporting does not reopen the conversation.':'Reporting does not block this profile.'),form);
     return {report,rehearsal};
   }
@@ -237,8 +244,15 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
         ? 'Your sample card is hidden while paused. Resuming can show it again if it was already approved.'
         : 'You can browse fictional profiles without showing a Dating card of your own. Your card can only appear to other sample daters after you submit it for review and it is approved.');
       visibility.id='dating-entry-visibility';
-      start.setAttribute('aria-describedby',visibility.id);
-      content.append(visibility,make('p','Your Dating card never appears on Feed or your regular profile.'),start);
+      const rule=make('p',datingMoneyRule);
+      rule.id='dating-entry-money-rule';
+      const safety=make('section');
+      const safetyTitle=make('h3','Dating safety: no money requests');
+      safetyTitle.id='dating-entry-safety-title';
+      safety.setAttribute('aria-labelledby',safetyTitle.id);
+      safety.append(safetyTitle,rule,make('p',datingEvidenceRule),make('p','Chatternet plans or credits are separate from payments to another user.'));
+      start.setAttribute('aria-describedby',visibility.id+' '+rule.id);
+      content.append(visibility,make('p','Your Dating card never appears on Feed or your regular profile.'),safety,start);
       return;
     }
     const menu=make('nav');menu.setAttribute('aria-label','Dating preview sections');
