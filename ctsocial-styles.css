@@ -607,3 +607,17 @@
 #community .market-page-directory{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
 #community .market-page-directory>ul,#community .market-page-directory>.market-preview-tabs{max-block-size:16rem;overflow:auto;padding-block:.25rem}
 #community .market-page-directory button,#community .market-page-directory a{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
+
+/* Shared branding and navigation within fictional storefronts. */
+#community .market-shop-brand{display:flex;align-items:center;gap:.7rem}
+#community .market-shop-brand img[data-shop-logo]{inline-size:clamp(44px,15vw,76px);block-size:clamp(44px,15vw,76px);aspect-ratio:1;object-fit:contain;flex:none;margin:0}
+#community .market-studio-panel{border:1px solid #ded3ed;border-radius:.65rem;margin:.65rem 0;padding:.55rem;min-inline-size:0}
+#community .market-studio-panel>summary{cursor:pointer;font-weight:700;color:#482778}
+#community .market-studio-menu-order{max-block-size:16rem;overflow:auto;overflow-wrap:anywhere}
+#community .market-store-menu[data-menu-align=center]{justify-content:center}
+#community .market-store-menu[data-menu-align=end]{justify-content:flex-end}
+#community .market-store-menu[data-menu-style=links] a{border:0;background:transparent;text-decoration:underline;color:#482778}
+#community .market-store-menu[data-menu-style=links] a[aria-current=page]{font-weight:750}
+#community .market-store-menu>span,#community .market-store-menu[data-menu-style=tabs] .market-page-directory a{padding:.1rem .65rem;border:1px solid #dacdea;border-radius:.7rem}
+#community .market-store-menu[data-menu-style=tabs] .market-page-directory a[aria-current=page]{background:#482778;color:#fff}
+#community .market-store-menu[data-menu-style=links]>span{border:0;padding:.1rem;text-decoration:underline}
