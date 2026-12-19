@@ -288,7 +288,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     current.add(id);return true;
   }
   function store(view,result,input,id=null){
-    if(!sellerReady(view,result)||!input||typeof input.name!=='string'||typeof input.description!=='string')return null;
+    if(!sellerReady(view,result)||!input||input.adultContent||typeof input.name!=='string'||typeof input.description!=='string')return null;
     const name=input.name.trim(),description=input.description.trim(),amount=String(input.amount??'').trim();
     const currency=input.currency??'GBP';
     if(!name||name.length>80||!description||description.length>600||!marketCategories.includes(input.category)||
@@ -977,7 +977,15 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(!savedId){status.textContent='Check the name, price and description, or refresh if this preview is full.';return;}
       go('#market-mine&saved='+savedId);
     };
-    form.append(label('Listing name',name.id),name,label('Currency',currency.id),currency,priceLabel,amount,label('Category',category.id),category,label('Section in your shop (optional)',shopSection.id),shopSection,
+    const adultPlaceholder=make('div');
+    adultPlaceholder.className='profile-builder-field';
+    const adult=Object.assign(make('input'),{id:'market-listing-adult-placeholder',type:'checkbox',disabled:true});
+    const adultLabel=label('Adult content (18+) — unavailable',adult.id);
+    const adultNote=Object.assign(make('p','Adult listings are not allowed while this option is off. This is a placeholder for future age checks and moderation.'),{id:'market-listing-adult-note'});
+    adult.setAttribute('aria-describedby',adultNote.id);
+    adultLabel.prepend(adult);
+    adultPlaceholder.append(adultLabel,adultNote);
+    form.append(label('Listing name',name.id),name,label('Currency',currency.id),currency,priceLabel,amount,label('Category',category.id),category,adultPlaceholder,label('Section in your shop (optional)',shopSection.id),shopSection,
       label('Description',desc.id),desc,setup,checkout,optionSet,label('Listing photos',file.id),file,
       make('p','Up to five PNG, JPG or WebP photos, 2 MB each. Nothing uploads.'),photos,submit,status,cancelForm(route.mine&&initial?'#listing='+initial.id+'&from=mine':'#market'));
     page.append(make('p','Only you can see this sample listing in this tab. Nothing is offered for sale.'),form);
