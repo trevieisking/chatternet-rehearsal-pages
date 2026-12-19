@@ -1047,6 +1047,25 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(!savedId){status.textContent='Check the name, price and description, or refresh if this preview is full.';return;}
       go('#market-mine&saved='+savedId);
     };
+    if(!initial){
+      const sample=button('Use sample listing');
+      const sampleStatus=make('p');sampleStatus.setAttribute('role','status');
+      sample.onclick=()=>{
+        if(!here()||reading||optionReading)return;
+        const fill=(field,value)=>{if(!field.value.trim())field.value=value;};
+        const byWeight=basis.value==='weight';
+        fill(name,byWeight?'Sample craft paper pack':'Sample garden notebook');
+        fill(amount,currency.value==='JPY'?'1200':'12');
+        fill(desc,byWeight?'Fictional pack of craft paper, for testing the listing form only. No real sale.':
+          'Fictional notebook with blank pages for garden notes. This is a sample listing, not a real sale.');
+        if(byWeight)fill(netWeight,netUnit.value==='g'?'250':netUnit.value==='kg'?'0.25':'0.5');
+        if(saleFormat.value==='fixed')fill(stock,'1');
+        fill(condition,'new');fill(delivery,'pickup');
+        sampleStatus.textContent='Sample details filled. Existing entries were kept. Nothing has been saved.';
+      };
+      const sampleActions=make('div');sampleActions.className='market-preview-tabs';
+      sampleActions.append(sample,sampleStatus);form.append(sampleActions);
+    }
     const adultPlaceholder=make('div');
     adultPlaceholder.className='profile-builder-field';
     const adult=Object.assign(make('input'),{id:'market-listing-adult-placeholder',type:'checkbox',disabled:true});
