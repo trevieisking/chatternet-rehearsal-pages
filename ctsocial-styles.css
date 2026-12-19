@@ -602,3 +602,8 @@
 #community .market-preview-dialog::backdrop{background:#1c1229a8}
 #community .market-preview-dialog section.card{margin:0;overflow-wrap:anywhere}
 #community .market-preview-dialog :is(input,select,textarea){max-width:100%;min-width:0}
+
+/* Fictional shop page directories stay compact as pages are added. */
+#community .market-page-directory{min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere}
+#community .market-page-directory>ul,#community .market-page-directory>.market-preview-tabs{max-block-size:16rem;overflow:auto;padding-block:.25rem}
+#community .market-page-directory button,#community .market-page-directory a{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;text-align:start}
