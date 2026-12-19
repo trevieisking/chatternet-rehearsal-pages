@@ -783,7 +783,11 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         else if(item.review!=='Hidden by admin')change('archive','Archive listing');
         const remove=Object.assign(make('button','Remove private listing'),{type:'button'});
         remove.onclick=()=>{if(currentView()===view&&target.contains(page)&&state.remove(view,result,item.id))go('#market');};
-        if(!['Archived','Hidden by admin'].includes(item.review)&&!item.sold)controls.append(link('Edit listing','#listing-edit='+item.id+(route.mine?'&from=mine':'')));
+        if(!['Archived','Hidden by admin'].includes(item.review)&&!item.sold){
+          const edit=button('Edit listing');
+          edit.onclick=()=>openForm(edit,{kind:'edit',id:item.id,mine:route.mine,saved:false},'Edit listing');
+          controls.append(edit);
+        }
         controls.append(remove);
       }
       if(!item.own&&state.canReport(view)){
