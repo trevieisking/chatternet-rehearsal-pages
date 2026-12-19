@@ -547,7 +547,12 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       className:'market-platform-footer-logo',src:'./ctsocial-assets--chatternet-wordmark.webp',
       alt:'Chatternet by Chatterfriends',width:640,height:165
     });
-    footer.append(brand);node.append(footer);
+    const home=Object.assign(make('a'),{
+      className:'market-platform-footer-link',href:'https://chatternet.co.uk/',
+      target:'_blank',rel:'noopener noreferrer'
+    });
+    home.setAttribute('aria-label','Open Chatternet’s landing page (opens in a new tab)');
+    home.append(brand);footer.append(home);node.append(footer);
   }
   if(route.kind==='seller-settings'){
     if(!marketSeller(view)){
