@@ -296,7 +296,7 @@ function marketSaleSummary(row,{includeBuyerFacts=true}={}){
   if(includeBuyerFacts&&row.delivery)summary.push('Delivery: '+marketDeliveries[row.delivery]);
   return summary;
 }
-export function renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing=()=>null,returnId=null}){
+export function renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing=()=>null,returnId=null,dismissForm=null}){
   const doc=target.ownerDocument;
   const make=(tag,text='')=>Object.assign(doc.createElement(tag),{textContent:text});
   const link=(text,href)=>Object.assign(make('a',text),{href,className:'community-back'});
@@ -305,9 +305,37 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
   if(!state.eligible(view,result)){
     page.append(heading('Chattermarket unavailable'),link('Back to Feed','#feed'));target.replaceChildren(page);return;
   }
-  const tab=make('nav');tab.setAttribute('aria-label','Chattermarket sections');
-  for(const [label,href,selected] of [['Browse','#market',!route.saved&&!route.mine],['Saved listings','#market-saved',route.saved],['My listings','#market-mine',route.mine]]){
+  const tab=make('nav');tab.className='market-preview-tabs';tab.setAttribute('aria-label','Chattermarket sections');
+  const seller=marketSeller(view);
+  const sections=[['Browse','#market',!route.saved&&!route.mine&&!route.shop],['Saved listings','#market-saved',route.saved],['My listings','#market-mine',route.mine]];
+  if(seller)sections.push(['My sample shop','#market-shop='+seller,route.shop===seller]);
+  for(const [label,href,selected] of sections){
     const a=link(label,href);if(selected)a.setAttribute('aria-current','page');tab.append(a);
+  }
+  const button=(name,label=name)=>Object.assign(make('button',name),{type:'button',ariaLabel:label});
+  const cancelForm=href=>{
+    if(!dismissForm)return link('Cancel',href);
+    const control=button('Cancel');control.onclick=dismissForm;return control;
+  };
+  function openForm(trigger,nextRoute,title){
+    if(!target.contains(page)||currentView()!==view||page.querySelector('dialog[open]'))return;
+    const modal=make('dialog');modal.className='market-preview-dialog';modal.setAttribute('aria-label',title);
+    const inner=make('div');modal.append(inner);page.append(modal);
+    const dismiss=()=>modal.close();
+    modal.addEventListener('close',()=>{
+      modal.remove();
+      if(trigger.isConnected&&currentView()===view)trigger.focus();
+    },{once:true});
+    renderSampleMarket(inner,state,result,nextRoute,{view,currentView,shareListing,dismissForm:dismiss,
+      go:hash=>{
+        if(!target.contains(page)||currentView()!==view)return;
+        dismiss();
+        if(hash==='#market-shop='+route.shop&&nextRoute.kind==='shop-design'){
+          renderSampleMarket(target,state,result,route,{view,currentView,go,shareListing,returnId});
+          target.querySelector('[data-market-customize]')?.focus();
+        }else go(hash);
+      }});
+    modal.showModal();inner.querySelector('form input')?.focus();
   }
   const status=make('p');status.setAttribute('role','status');
   function saveButton(row,onChange){
@@ -408,11 +436,12 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(state.saveShop(view,result,route.shop,values()))go('#market-shop='+view);
       else status.textContent='Check your shop name and make sure the featured item is still approved.';
     };
+    if(dismissForm)form.append(cancelForm('#market-shop='+view));
     page.append(form);target.replaceChildren(page);drawOrder();draw();return;
   }
   if(route.kind==='edit'){
     const initial=route.id?state.list(view,result).find(row=>row.id===route.id&&row.own&&!['Archived','Hidden by admin'].includes(row.review)&&!row.sold):null;
-    page.append(heading(initial?'Edit listing':'Create listing'),tab);
+    page.append(heading(initial?'Edit listing':'Create listing'));if(!dismissForm)page.append(tab);
     if(route.id&&!initial){
       page.append(make('p','This listing cannot be edited in this view.'),link('Back to Chattermarket','#market'));
       target.replaceChildren(page);return;
@@ -618,7 +647,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     };
     form.append(label('Listing name',name.id),name,label('Currency',currency.id),currency,priceLabel,amount,label('Category',category.id),category,label('Section in your shop (optional)',shopSection.id),shopSection,
       label('Description',desc.id),desc,setup,checkout,optionSet,label('Listing photos',file.id),file,
-      make('p','Up to five PNG, JPG or WebP photos, 2 MB each. Nothing uploads.'),photos,submit,status,link('Cancel',route.mine&&initial?'#listing='+initial.id+'&from=mine':'#market'));
+      make('p','Up to five PNG, JPG or WebP photos, 2 MB each. Nothing uploads.'),photos,submit,status,cancelForm(route.mine&&initial?'#listing='+initial.id+'&from=mine':'#market'));
     page.append(make('p','Only you can see this sample listing in this tab. Nothing is offered for sale.'),form);
     updateSaleForm();drawPhotos();drawOptions();
   }else if(route.kind==='listing'){
@@ -788,11 +817,16 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     }
     if(design){
       appearance(page,design);storeHero(page,design);
-      if(view===route.shop)page.append(link('Customize my storefront','#market-shop-design='+view));
     }else page.append(heading(route.mine?'My listings':route.saved?'Saved listings':'Chattermarket'));
-    page.append(tab,make('p','Browse fictional listings. Saves stay in this tab. No real listings, messages, or purchases.'));
-    page.append(link('Create listing','#listing-new'));
-    if(route.mine&&marketSeller(view))page.append(link('View my sample shop','#market-shop='+view),link('Customize my storefront','#market-shop-design='+view));
+    const create=button('+','Create a listing');create.title='Create a listing';create.className='market-preview-add'; 
+    create.onclick=()=>openForm(create,{kind:'edit',id:null,saved:false},'Create a listing');
+    tab.append(create);page.append(tab);
+    if(design&&view===route.shop){
+      const edit=button('Customize my storefront');edit.dataset.marketCustomize='';
+      edit.onclick=()=>openForm(edit,{kind:'shop-design',shop:view,saved:false},'Customize my storefront');
+      page.append(edit);
+    }
+    page.append(make('p','Browse fictional listings. Saves stay in this tab. No real listings, messages, or purchases.'));
     if(route.mine&&route.savedId&&state.list(view,result,false,'mine').some(row=>row.id===route.savedId)){
       status.textContent='Saved in My listings for this sample view and open tab.';
     }
