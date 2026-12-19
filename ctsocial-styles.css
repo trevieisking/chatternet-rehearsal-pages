@@ -669,3 +669,11 @@
  #community .market-menu-placement:is([data-menu-placement=left],[data-menu-placement=right]) .market-store-menu-row{inline-size:100%;flex-direction:column;align-items:stretch}
  #community .market-menu-placement:is([data-menu-placement=left],[data-menu-placement=right]) .market-store-menu-row>:is(a,span){inline-size:100%;min-inline-size:0;white-space:normal;overflow-wrap:anywhere}
 }
+
+/* Independent shop palette, reused by the simulator and published sample shop. */
+#community .market-storefront .market-menu-placement>.market-store-menu{background:var(--store-menu-bg);border-radius:.6rem}
+#community .market-storefront .market-menu-placement>.market-store-menu .market-store-menu-row>:is(a,span){color:var(--store-button-ink);background:var(--store-button-bg);border-radius:.55rem}
+#community .market-storefront .market-menu-placement>.market-store-menu[data-menu-style=tabs] .market-store-menu-row>[aria-current=page]{color:var(--store-selected-ink);background:var(--store-selected-bg);border-color:currentColor}
+#community .market-storefront .market-menu-placement>.market-store-menu[data-menu-style=links] .market-store-menu-row>[aria-current=page]{color:var(--store-selected-ink);background:var(--store-selected-bg);font-weight:750}
+#community .market-storefront .market-menu-body>article.card :is(h2,h3,h4){color:var(--store-title)}
+#community .market-storefront .market-menu-placement>.market-store-menu :is(a,span):focus-visible{outline:2px solid currentColor;outline-offset:-3px}
