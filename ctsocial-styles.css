@@ -644,3 +644,11 @@
 #community .market-storefront>.market-store-menu :is(a,span){color:var(--store-title,#60339b);background:transparent}
 #community .market-storefront>.market-store-menu[data-menu-style=tabs] a[aria-current=page]{background:var(--store-accent);color:var(--store-accent-ink,#fff);border-color:currentColor}
 #community .market-storefront>.market-store-menu[data-menu-style=links] a[aria-current=page]{background:transparent;color:var(--store-title,#60339b)}
+
+/* One straight, keyboard-scrollable menu in the storefront and device preview. */
+#community .market-storefront>nav.market-store-menu{display:block;overflow-x:auto;max-inline-size:100%;padding:.25rem .25rem .45rem}
+#community .market-store-menu-row{display:flex;align-items:center;gap:.45rem;inline-size:max-content;min-inline-size:100%}
+#community [data-menu-align=center]>.market-store-menu-row{justify-content:center}
+#community [data-menu-align=end]>.market-store-menu-row{justify-content:flex-end}
+#community .market-store-menu-row>a{flex:0 0 auto;white-space:nowrap;margin:0;padding:.05rem .65rem;min-block-size:44px;display:inline-flex;align-items:center}
+#community [data-menu-style=tabs]>.market-store-menu-row>a{border:1px solid currentColor;border-radius:.7rem;text-decoration:none}
