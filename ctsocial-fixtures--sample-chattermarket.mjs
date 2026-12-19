@@ -537,10 +537,17 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     if(design.about)header.append(make('p',design.about));node.append(header);
   }
   function storeFooter(node,design){
-    if(!design.footerText?.trim())return;
     const footer=make('footer');footer.className='market-store-footer';
     footer.setAttribute('aria-label','Shop footer');
-    footer.append(make('p',design.footerText.trim()));node.append(footer);
+    const text=design.footerText?.trim();
+    if(text)footer.append(make('p',text));
+    // This rehearsal is a Chatternet-hosted shop. A future verified custom
+    // domain gets its own server-rendered policy, never a seller design toggle.
+    const brand=Object.assign(make('img'),{
+      className:'market-platform-footer-logo',src:'./ctsocial-assets--chatternet-wordmark.webp',
+      alt:'Chatternet by Chatterfriends',width:640,height:165
+    });
+    footer.append(brand);node.append(footer);
   }
   if(route.kind==='seller-settings'){
     if(!marketSeller(view)){
@@ -700,7 +707,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     let coverImage=draft.cover,logoImage=draft.logo,reading=false;
     form.append(menuPanel,footerPanel);
     const footerText=field('Shop footer text (optional)','footer-text',Object.assign(make('textarea'),{value:draft.footerText,rows:2,maxLength:240}),footerPanel);
-    footerPanel.append(make('p','Shown at the bottom of every shop page. Leave this blank to keep the shop footer empty.'));
+    footerPanel.append(make('p','Shown at the bottom of every shop page. The Chatternet logo stays on Chatternet-hosted shops, even if you leave this text blank. It is not part of your editable footer text.'));
     menuPanel.append(make('p','One menu across all shop pages. Add pages using + above, then choose which pages to show here. Hiding a link does not make the page private.'));
     const menuPlacement=pick('Menu placement','menu-placement',marketMenuPlacement,draft.menuPlacement,menuPanel);
     const menuAlign=pick('Menu alignment','menu-align',marketMenuAlign,draft.menuAlign,menuPanel);
