@@ -143,7 +143,7 @@ export function sampleMarketRoute(hash){
   if(match?.[2])route.option=match[2];return route;
 }
 export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Date.now()){
-  const saved=new Map(),filters=new Map(),sellerFilters=new Map(),created=new Map(),heldExamples=new Set(),sentReports=new Map(),shops=new Map();
+  const saved=new Map(),filters=new Map(),sellerFilters=new Map(),created=new Map(),heldExamples=new Set(),sentReports=new Map(),shops=new Map(),publishedShops=new Map();
   let nextListing=0,nextOption=0;
   const eligible=(view,result)=>view!=='signedOut'&&result?.state==='ready';
   const marked=(view,id)=>saved.get(view)?.has(id)??false;
@@ -174,7 +174,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(!eligible(view,result)||!marketSeller(seller))return null;
     const items=shopItems(view,result,seller);
     if(view!==seller&&(!mayShowSeller(view,seller)||!items.length))return null;
-    const design=shops.get(seller)??{name:marketShopTitle(seller),about:'',layout:'gallery',accent:'purple',background:'white',cover:null,featured:'',sections:[]};
+    const design=(view===seller?shops:publishedShops).get(seller)?.design??{name:marketShopTitle(seller),about:'',layout:'gallery',accent:'purple',background:'white',cover:null,featured:'',sections:[]};
     const names=[...new Set(items.map(row=>row.shopSection).filter(Boolean))];
     return {...design,pages:(design.pages??[]).map(entry=>({...entry})),nextPage:design.nextPage??1,menuAlign:design.menuAlign??'start',menuStyle:design.menuStyle??'tabs',logo:design.logo?{...design.logo}:null,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
       sections:[...design.sections.filter(name=>names.includes(name)),...names.filter(name=>!design.sections.includes(name))]};
@@ -202,8 +202,22 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     const logo=input.logo?{src:input.logo.src,alt:'Shop logo'}:null;
     if((cover&&!validSamplePostPicture(cover))||(logo&&!validSamplePostPicture(logo))||
       !Object.hasOwn(marketMenuAlign,input.menuAlign??'start')||!Object.hasOwn(marketMenuStyle,input.menuStyle??'tabs'))return false;
-    shops.set(seller,{name,about,pages,nextPage:input.nextPage,layout:input.layout,accent:input.accent,background:input.background,cover,logo,menuAlign:input.menuAlign??'start',menuStyle:input.menuStyle??'tabs',
-      featured:input.featured||'',sections:[...input.sections]});
+    const design={name,about,pages,nextPage:input.nextPage,layout:input.layout,accent:input.accent,background:input.background,cover,logo,
+      menuAlign:input.menuAlign??'start',menuStyle:input.menuStyle??'tabs',featured:input.featured||'',sections:[...input.sections]};
+    const before=shops.get(seller);
+    if(!before||JSON.stringify(before.design)!==JSON.stringify(design))shops.set(seller,{design,revision:(before?.revision??0)+1});
+    return true;
+  }
+  function shopPublication(view,result,seller){
+    if(view!==seller||!marketSeller(view)||!eligible(view,result))return null;
+    const draft=shops.get(seller),published=publishedShops.get(seller);
+    return {draft:draft?.revision??0,published:published?.revision??0,pages:draft?.design.pages.length??0,
+      ready:Boolean(draft&&draft.revision!==published?.revision)};
+  }
+  function publishShop(view,result,seller,expectedRevision){
+    const status=shopPublication(view,result,seller);
+    if(!status?.ready||status.draft!==expectedRevision)return false;
+    publishedShops.set(seller,shops.get(seller));
     return true;
   }
   function toggle(view,result,id){
@@ -291,7 +305,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(!request)return false;
     reportIds.set(id,request);return true;
   }
-  return {eligible,list,shop,saveShop,shopItems,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
+  return {eligible,list,shop,saveShop,shopPublication,publishShop,shopItems,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
     setFilter:(view,filter)=>filters.set(view,filter),
     readSellerFilter:view=>sellerFilters.get(view)??'all',
     setSellerFilter:(view,value)=>{if(marketSeller(view)&&sellerStatuses.has(value))sellerFilters.set(view,value);}};
@@ -454,7 +468,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const menuStyle=pick('Menu style','menu-style',marketMenuStyle,draft.menuStyle,menuPanel);
     const menuOrder=make('ol');menuOrder.className='market-studio-menu-order';menuPanel.append(menuOrder);
     const remove=Object.assign(make('button','Remove storefront cover'),{type:'button'});
-    const submit=Object.assign(make('button','Save storefront'),{type:'submit'});
+    const submit=Object.assign(make('button','Save draft'),{type:'submit'});
     const here=()=>target.contains(form)&&currentView()===view;
     const status=make('p');status.setAttribute('role','status');
     const order=make('ol');const sections=[...draft.sections];
@@ -567,7 +581,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(!here()||!editingPage||editingPage==='new')return;
       const at=pages.findIndex(entry=>entry.id===editingPage);if(at<0)return;
       pages.splice(at,1);closePage(pages[Math.min(at,pages.length-1)]?.id??null);
-      status.textContent='Page removed from this draft. Save storefront to keep the change.';
+      status.textContent='Page removed from this draft. Save draft to keep the change.';
     };
     applyPage.onclick=()=>{
       if(!here()||!editingPage)return;
@@ -581,7 +595,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const id=i<0?(nextPage===1?'custom':'custom-'+nextPage):editingPage;
       const entry={id,label,title:heading,body,type:pageType.value,gallery:gallery.checked,listings:listingsToggle.checked,inMenu:i>=0?pages[i].inMenu!==false:true};
       if(i<0){if(pages.length>=marketPageLimit)return;pages.push(entry);nextPage++;}else pages[i]=entry;
-      closePage(id);status.textContent='Page updated in your draft. Save storefront to keep it.';
+      closePage(id);status.textContent='Page updated in your draft. Save draft to keep it.';
     };
     const values=()=>({name:title.value,about:about.value,layout:layout.value,accent:accent.value,background:background.value,
       cover:coverImage,logo:logoImage,menuAlign:menuAlign.value,menuStyle:menuStyle.value,featured:featured.value,sections:[...sections],pages,nextPage});
@@ -1028,7 +1042,37 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     if(design&&view===route.shop&&!shopDraft){
       const edit=button('Customize my storefront');edit.dataset.marketCustomize='';
       edit.onclick=()=>openForm(edit,{kind:'shop-design',shop:view,saved:false},'Customize my storefront');
-      page.append(edit);
+      const controls=make('div');controls.className='market-preview-tabs';
+      const publish=button('Publish storefront');
+      const publicationStatus=make('p');publicationStatus.setAttribute('role','status');
+      function refreshPublication(){
+        const publication=state.shopPublication(view,result,route.shop);
+        publish.disabled=!publication?.ready;
+        publicationStatus.textContent=publication?.ready?'Saved draft · Not published':publication?.published?
+          'Published to eligible sample visitors in this tab.':'No saved design yet. Save a draft before publishing.';
+      }
+      publish.onclick=()=>{
+        if(!target.contains(page)||currentView()!==view||page.querySelector('dialog[open]'))return;
+        const snapshot=state.shopPublication(view,result,route.shop);if(!snapshot?.ready)return;
+        const d=make('dialog');d.className='market-preview-dialog';d.setAttribute('aria-label','Confirm storefront publication');
+        const card=make('section');card.className='card';
+        const cancel=button('Keep as draft'),confirm=button('Publish this draft');
+        const buttons=make('div');buttons.className='market-preview-tabs';buttons.append(cancel,confirm);
+        card.append(heading('Publish this storefront design?'),
+          make('p','Publish the saved design for '+design.name+' ('+snapshot.pages+' '+(snapshot.pages===1?'page':'pages')+') to eligible sample visitors in this tab. Listing approvals are unchanged. Nothing goes live outside this preview.'),buttons);
+        d.append(card);page.append(d);
+        cancel.onclick=()=>d.close();
+        confirm.onclick=()=>{
+          if(!d.open||!target.contains(page)||currentView()!==view)return;
+          if(state.publishShop(view,result,route.shop,snapshot.draft)){refreshPublication();d.close();}
+          else{refreshPublication();publicationStatus.textContent='The saved draft changed. Open Publish storefront again to review it.';d.close();}
+        };
+        d.addEventListener('close',()=>{
+          d.remove();if(target.contains(page)&&currentView()===view)(publish.disabled?edit:publish).focus();
+        },{once:true});
+        d.showModal();cancel.focus();
+      };
+      controls.append(edit,publish);page.append(controls,publicationStatus);refreshPublication();
     }
     if(design){
       const shopMenu=make('nav');shopMenu.className='market-preview-tabs market-store-menu';shopMenu.setAttribute('aria-label','Shop pages');
