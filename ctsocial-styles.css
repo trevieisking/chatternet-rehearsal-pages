@@ -621,3 +621,12 @@
 #community .market-store-menu>span,#community .market-store-menu[data-menu-style=tabs] .market-page-directory a{padding:.1rem .65rem;border:1px solid #dacdea;border-radius:.7rem}
 #community .market-store-menu[data-menu-style=tabs] .market-page-directory a[aria-current=page]{background:#482778;color:#fff}
 #community .market-store-menu[data-menu-style=links]>span{border:0;padding:.1rem;text-decoration:underline}
+
+/* Independent widths for the interactive fictional shop preview. */
+#community .market-device-preview{width:min(96vw,82rem);max-inline-size:96vw}
+#community .market-preview-toolbar{justify-content:space-between;margin-block:.25rem}
+#community .market-preview-toolbar [aria-pressed=true]{outline:2px solid #60339b;outline-offset:1px}
+#community .market-preview-scroller{overflow:auto;max-block-size:55vh;border:1px solid #ded3ed;border-radius:.65rem;background:#f5f1fa;padding:.4rem}
+#community .market-preview-device{width:1200px;max-width:none;margin-inline:auto;box-sizing:border-box}
+#community .market-preview-device[data-preview-device=phone]{width:390px}
+#community .market-preview-device[data-preview-device=tablet]{width:768px}
