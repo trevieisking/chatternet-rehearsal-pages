@@ -118,6 +118,7 @@ function marketShopInk(colour){
 function marketShopTitle(seller){return seller==='owner'?'Sample owner’s shop':'Sample member’s shop';}
 function marketSeller(view){return ['owner','member'].includes(view)?view:null;}
 const maxListingPhotos=5;
+const marketLandingURL='https://chatternet.co.uk/';
 const marketUSBPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEVUlEQVR42u3dTWgcZRzA4Xcnm6gkwaZYBMUctLS1igar4CcRxKuU6kHRiwXrqRpFRESQQgUJYin10ArFi8XgR5GKuZbYRvyqWJsEkghNRLSRNFmzFU222fUglNhDMNmZzO7O85xKtslm381v/+9Mt5Pc3OxCANITWQIQIYgQECGIEBAhiBAQIYgQWFv5uL5Q+7pmq0nWFAul9CPUHll26ee/mhrz8oO4alxdipECId2DskiBkG6HkQIh3Q4jBUK6HUYKhHQ7jBQI6XYYKRDS7dDb1iBlUSwpA6suyCSEmp+EQJoR2otC0jtSkxBsR0GEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIQYSACEGEgAhBhIAIofHkLcEa2LZ7oL6+4VMHuj1rayY3N7uwzM2uwJ21/KSYkGKhJEL5SbFGI3RMqMAMPZbaJEIQoTHoEYkQSFGdnZh5/2itvyTvO96wPyvO0FSjQU7M1H6B0MjbUQUiQgVCtichiBAQIYgQiF0j/Femvo8/XcVnPf7Ydk8/JiEgQhAhiBAQIYgQECGIEBAhZJCL/yZooPe+7pcHL/vzlhvannvkxnxT7mK5sufI6NTs/JdvPzA0OZcLudYrmw5+PvHF0HlLJ0IS9PqTm3sODk0V5h/q2vDC9pteeW+kdLG8a//pEMKm69v2PXurCEVIsta3t7Q0RyGEgTPTM8X/XOBn/NcLi4uVmv3O77h/R+M9Hd+fPCrCGNTXW7HfOXb2cE/XyZGZ/m+mvhsvLL3prk0db33yk9cpk5Bkffb1uYEz0w/eds1Lj248/uP0of6J5nz07vO3t+SjWzrbvx0r2I6KkNiUKyGKcuVypSnKLZYrIYSOtubODVedPjt37KtzJ4bOf/jqnYf6Jy4dE268rvVwT5d1yxr/RJGgkZ+Ld2/pCCHcc/P64cliCKESwps7t17bcUUI4erW5t9m5pf+/T/+LP0y/bd1MwmJTe9H4689sfnphztDCHs/GA0hFC6U9vaN9e7cOl8qL5Yre46MhhD+3Y5WKiGE8EbfmHUTIbGZ/P2vZ/b/cNkHB4dnBodnln7k3hdPWCsR1jeXt8AxISBCsB2l4dXCm0tMQkCEIEJAhCBCQIQgQkCEIEKgei5vASYhiBAQIYgQECGIsHY9taPbU4UIdQiZ347qkIaUm5tdWObm9nXN1miltu0eaLwHdeqAV8CqFAulRpiEYDtKRoeGMShCECEZHh3GYNKcmElWXZ+kkV+MljkxI0Ipyk+EkO0IHRNCykQIIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIihExHuMyFMYD/afmOTEKwHQUR2pFCWntRkxDqZDtqGEJCY3AFk1CHkESBK9uO6hCS6CVK6OuCAhOJUIcQeyPRGtwHKDDmCHUIMXaRr/L+/AJDqHIs5eO6bzWivXQitEGFKnnbGogQRAiIEEQIiBBECIgQsucf2JZXMHCQ8MQAAAAASUVORK5CYII=',alt:'Illustration of the USB cable'};
 const marketHDMIPhoto={src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAACbCAIAAABXpzFbAAAEPklEQVR42u3dT4iUZRzA8XfemUUilsxgszCHgg4KEuQh2QyDLoEQsQ3VYcOjlXvY64LgJRDEgwcXiuwgGRTI4sVLkdkfFl0Ww7aiUGk3hSAWlBXZnNnZ6TAxBC1j7sw7zzvv+/mcZv8wf96ZL7/nfVkfC0s3qxEQTuwQgAhBhIAIQYSACEGEgAhBhEBvlbp1R4MbBxxN8ub2rVr4CLVHnrU+/53UWJIfdKvG9aUYKxDCnpTFCoSwHcYKhLAdxgqEsB3GCoSwHcYKhLAdxgqEsB36szUILO5KysC6CzIJIfWTEAgZobUoJL0iNQnBchRECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIEEQIiBBECIgQRAiIELKn5BD0wL7hY/31hE9Oj3vXeqawdLPa5sd24M5bflJMyO1bNRHKT4opjdA5oQJz9FrSSYQgQmPQK8q37FwdPTX1tbeTfpSFCzOpyu+Lo99n9bPiCk0nsnxhxgDEclR+0JFYgWASyg+TUIFgEsoPk1CBYBLKD5NQgWASyg+TEBAhiBAQIYgQECGIEBBhX3v/83fW/PLDr8YmJisTxysHP3jjhb3bm988cX7swHt7W7/89qGXT5wfW/N+yBg7cAdQr9UPHzgdRdGGBwbGj7xyd7k2c+7KSrX+2NaH47iwutooFKKhLQ+tVOuOlQhJ1t3l2meT346Ovzhz7koURfO//vnkts3Xfvpj69ND168uPl7elKpn++zukey9BZe+m7IczbvrVxeHtmxs3v7x4sKOXeUoinY8V567uODgmISp9unpM+l8Yo9E5dbt4kBxYrLy7y//+/vFYlxfWW3enptZeOm1Z858dGHbzie+nLrs0ylCunbu17Tm9ZWntm++cW2xefvO0l+NRmPTo4NRFC3fqTqAOWE5GtKDgxtef3f32U9mW9/54cJ8Zf/wz7O/OzgmIQn6Z5naiIql+Oyp2V8u3Wj96PL0b5X9zx9862NHKT9SugP3Pf89YXrPCefLWf2szMXfZO9F9ezqaJsduPt1Er5ZeTWdTyzD2+DjnBBECCTAhRlSd/pkEgIiBBECIgQRAiIEEQIiBBEGMTqyZ3Rkj7cHEYZP0TuECI1EcE5oJCJCIxFEaCQiQiMRRGgkIkIjEURoJJI5Kd3ycB3uuUtiz2Ryw7WT0+Nq6UQGtzxM80i06yH5Wo4aGl6RCAERGh1eSz/LzoWZdNo3fEx+RG0vzIhQivITIeQ7QueEEJgIQYQgQkCEIEJAhCBCQIQgQkCEIEJAhCBCQIQgQkCEIEJAhJDrCNtsjAH8T+07MgnBchREaEUKodaiJiH0yXLUMISExuB9TEIdQhIF3t9yVIeQRC9xQvcLCkwkQh1C1xuJe/AYoMAuR6hD6GIXpQ4fz39gCB2OpVK3HluNaC9MhBao0CF/tgYiBBECIgQRAiIEEQIihPz5G/MSWAlUhK5wAAAAAElFTkSuQmCC',alt:'Illustration of the HDMI cable'};
 const sampleListingArt={
@@ -548,7 +549,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       alt:'Chatternet by Chatterfriends',width:640,height:165
     });
     const home=Object.assign(make('a'),{
-      className:'market-platform-footer-link',href:'https://chatternet.co.uk/',
+      className:'market-platform-footer-link',href:marketLandingURL,
       target:'_blank',rel:'noopener noreferrer'
     });
     home.setAttribute('aria-label','Open Chatternet’s landing page (opens in a new tab)');
@@ -777,12 +778,14 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         const focus=renderSampleMarket(preview,state,result,current,{view,currentView,go:()=>{},shopDraft:design});
         if(origin!==hash)(focus??preview.querySelector('h2'))?.focus();
       }
-      // All preview links stay inside the overlay, including modifier clicks.
+      // Shop links stay in the overlay. Only the fixed platform badge opens
+      // the public Chatternet address in a separate tab.
+      const isPlatformHome=a=>a?.classList.contains('market-platform-footer-link')&&a.href===marketLandingURL;
       preview.addEventListener('click',e=>{
-        const a=e.target.closest('a');if(!a)return;
+        const a=e.target.closest('a');if(!a||isPlatformHome(a))return;
         e.preventDefault();show(a.dataset.previewRoute);
       });
-      preview.addEventListener('auxclick',e=>{if(e.target.closest('a'))e.preventDefault();});
+      preview.addEventListener('auxclick',e=>{const a=e.target.closest('a');if(a&&!isPlatformHome(a))e.preventDefault();});
       draftDialog.addEventListener('close',()=>{
         draftDialog.remove();if(here())previewShop.focus();
       },{once:true});
