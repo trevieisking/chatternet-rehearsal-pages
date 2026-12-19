@@ -58,7 +58,7 @@ export function renderSampleApprovalQueue(target,queue,view,currentView){
         }
         if(row.details.sellerTerms){
           const terms=row.details.sellerTerms;
-          article.append(make('p',terms.kind==='auction-preview'?'Auction terms preview. No payment reference.':'Stripe reference for review only: '+terms.reference),make('p','Seller agreement: '+(terms.agreement||'link submitted')),make('p','Refund policy: '+(terms.refund||'link submitted')));
+          article.append(make('p',terms.kind==='auction-preview'?'Auction terms preview. No payment reference.':terms.kind==='provider-preview'?'Seller payment preference: '+(terms.provider??'Not connected')+'. No checkout enabled.':'Payment reference for review only: '+terms.reference),make('p','Seller agreement: '+(terms.agreement||'link submitted')),make('p','Refund policy: '+(terms.refund||'link submitted')));
           if(terms.agreementURL)article.append(make('p','Agreement reference: '+terms.agreementURL));
           if(terms.refundURL)article.append(make('p','Refund reference: '+terms.refundURL));
           article.append(make('p','Sample approval does not verify a payment endpoint or enable buying.'));
