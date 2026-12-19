@@ -697,3 +697,11 @@
  #community .market-menu-frame:not(.market-menu-mini) :is([data-menu-placement=left],[data-menu-placement=right]) .market-store-menu-row>a{min-inline-size:0;white-space:normal;overflow-wrap:anywhere}
 }
 #community .market-storefront .market-store-menu-row>[aria-current=page]{font-weight:750;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.28em}
+
+/* Shop-only frame controls. The platform header, footer and favicon are unchanged. */
+#community .market-storefront>.market-store-hero[data-shop-header-align=center]{text-align:center}
+#community .market-storefront>.market-store-hero[data-shop-header-align=end]{text-align:end}
+#community .market-storefront>.market-store-hero[data-shop-header-align=center]>.market-shop-brand{justify-content:center}
+#community .market-storefront>.market-store-hero[data-shop-header-align=end]>.market-shop-brand{justify-content:flex-end}
+#community .market-storefront>.market-store-footer{color:var(--store-ink,#222033);border-top:1px solid var(--store-accent,#60339b);padding:.65rem;margin-top:.75rem;overflow-wrap:anywhere}
+#community .market-storefront>.market-store-footer>p{white-space:pre-line;margin:0}
