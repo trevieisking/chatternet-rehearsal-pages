@@ -116,6 +116,10 @@ const exampleListings=[
   {id:'controller',name:'Spare games controller',category:'Electronics',amount:'15',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
   {id:'sketchbook',name:'Blank sketchbook',category:'Hobbies',amount:'5',price:'£5',description:'A sketchbook with plain paper and a purple cover. Fictional listing.'}
 ];
+const marketPageTypes={standard:'Custom text',gallery:'Gallery',listings:'Shop listings',home:'Home',landing:'Landing'};
+const marketPageKey=/^custom(?:-[1-9][0-9]{0,8})?$/;
+const marketPageLimit=100;
+
 export function sampleMarketRoute(hash){
   if(hash==='#listing-new')return {kind:'edit',id:null,saved:false};
   if(hash.startsWith('#listing-edit=')){
@@ -127,7 +131,7 @@ export function sampleMarketRoute(hash){
   if(mine)return {kind:'list',mine:true,saved:false,savedId:mine[1]};
   const shopDesign=/^#market-shop-design=(owner|member)$/.exec(hash);
   if(shopDesign)return {kind:'shop-design',shop:shopDesign[1],saved:false};
-  const shop=/^#market-shop=(owner|member)(?:&page=(custom|custom-2))?$/.exec(hash);
+  const shop=/^#market-shop=(owner|member)(?:&page=(custom(?:-[1-9][0-9]{0,8})?))?$/.exec(hash);
   if(shop)return {kind:'list',shop:shop[1],shopPage:shop[2]??null,saved:false};
   if(hash==='#market'||hash==='#market-saved')return {kind:'list',saved:hash.endsWith('-saved')};
   if(!hash.startsWith('#listing='))return null;
@@ -169,21 +173,23 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(view!==seller&&(!mayShowSeller(view,seller)||!items.length))return null;
     const design=shops.get(seller)??{name:marketShopTitle(seller),about:'',layout:'gallery',accent:'purple',background:'white',cover:null,featured:'',sections:[]};
     const names=[...new Set(items.map(row=>row.shopSection).filter(Boolean))];
-    return {...design,custom:design.custom?{...design.custom}:null,customSecond:design.customSecond?{...design.customSecond}:null,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
+    return {...design,pages:(design.pages??[]).map(entry=>({...entry})),nextPage:design.nextPage??1,cover:design.cover?{...design.cover}:null,featured:items.some(row=>row.id===design.featured)?design.featured:'',
       sections:[...design.sections.filter(name=>names.includes(name)),...names.filter(name=>!design.sections.includes(name))]};
   }
   function saveShop(view,result,seller,input){
     if(view!==seller||!marketSeller(view)||!eligible(view,result)||!input)return false;
     const name=typeof input.name==='string'?input.name.trim():'';
     const about=typeof input.about==='string'?input.about.trim():'';
-    const customTitle=typeof input.customTitle==='string'?input.customTitle.trim():'';
-    const customBody=typeof input.customBody==='string'?input.customBody.trim():'';
-    if(customTitle.length>55||customBody.length>700||Boolean(customTitle)!==Boolean(customBody))return false;
-    const custom=customTitle?{title:customTitle,body:customBody}:null;
-    const secondTitle=typeof input.secondTitle==='string'?input.secondTitle.trim():'';
-    const secondBody=typeof input.secondBody==='string'?input.secondBody.trim():'';
-    if(secondTitle.length>55||secondBody.length>700||Boolean(secondTitle)!==Boolean(secondBody))return false;
-    const customSecond=secondTitle?{title:secondTitle,body:secondBody}:null;
+    if(!Array.isArray(input.pages)||input.pages.length>marketPageLimit||!Number.isSafeInteger(input.nextPage)||input.nextPage<1||input.nextPage>999999999)return false;
+    const pages=[],keys=new Set(),labels=new Set();
+    for(const entry of input.pages){
+      if(!entry||typeof entry.id!=='string'||!marketPageKey.test(entry.id)||keys.has(entry.id)||
+        !Object.hasOwn(marketPageTypes,entry.type)||typeof entry.gallery!=='boolean'||typeof entry.listings!=='boolean')return false;
+      const label=typeof entry.label==='string'?entry.label.trim():'',title=typeof entry.title==='string'?entry.title.trim():'',body=typeof entry.body==='string'?entry.body.trim():'';
+      if(!label||label.length>40||!title||title.length>55||body.length>700||label.toLowerCase()==='shop listings'||labels.has(label.toLowerCase()))return false;
+      keys.add(entry.id);labels.add(label.toLowerCase());
+      pages.push({id:entry.id,label,title,body,type:entry.type,gallery:entry.gallery,listings:entry.listings});
+    }
     if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||
       !Object.hasOwn(marketShopAccents,input.accent)||!Object.hasOwn(marketShopBackgrounds,input.background)||
       !Array.isArray(input.sections)||new Set(input.sections).size!==input.sections.length)return false;
@@ -191,7 +197,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(input.sections.some(section=>!names.has(section))||input.featured&&!items.some(row=>row.id===input.featured))return false;
     const cover=input.cover?{src:input.cover.src,alt:'Storefront cover'}:null;
     if(cover&&!validSamplePostPicture(cover))return false;
-    shops.set(seller,{name,about,custom,customSecond,layout:input.layout,accent:input.accent,background:input.background,cover,
+    shops.set(seller,{name,about,pages,nextPage:input.nextPage,layout:input.layout,accent:input.accent,background:input.background,cover,
       featured:input.featured||'',sections:[...input.sections]});
     return true;
   }
@@ -343,7 +349,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
           target.querySelector('[data-market-customize]')?.focus();
         }else go(hash);
       }});
-    modal.showModal();inner.querySelector('form input')?.focus();
+    modal.showModal();inner.querySelector('form input:not([type=checkbox]):not([type=file]):not(fieldset[hidden] *)')?.focus();
   }
   const status=make('p');status.setAttribute('role','status');
   function saveButton(row,onChange){
@@ -381,14 +387,37 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const form=make('form');form.className='profile-builder-field';
     const field=(name,key,control)=>{control.id='store-design-'+key;
       form.append(Object.assign(make('label',name),{htmlFor:control.id}),control);return control;};
+    const pages=[...draft.pages];let nextPage=draft.nextPage,editingPage=null;
+    const pageBar=make('div');pageBar.className='market-preview-tabs';
+    const addPage=button('+','Add page to shop');addPage.title='Add page to shop';addPage.className='market-preview-add';
+    addPage.setAttribute('aria-expanded','false');addPage.setAttribute('aria-controls','shop-page-detail');
+    const pageManager=make('details'),pageSummary=make('summary'),pageRows=make('ul');
+    pageManager.className='market-page-directory';pageManager.append(pageSummary,pageRows);pageBar.append(make('h3','Shop pages'),addPage);
+    const pageDetail=make('fieldset');pageDetail.id='shop-page-detail';pageDetail.className='profile-builder-field';pageDetail.hidden=true;
+    const pageLegend=make('legend');pageDetail.append(pageLegend);
+    function pageField(name,key,control){
+      control.id='shop-page-'+key;
+      pageDetail.append(Object.assign(make('label',name),{htmlFor:control.id}),control);
+      return control;
+    }
+    const pageLabel=pageField('Page name in menu','label',Object.assign(make('input'),{maxLength:40}));
+    const pageTitle=pageField('Page title','title',Object.assign(make('input'),{maxLength:55}));
+    const pageType=pageField('Page type','type',make('select'));
+    for(const [value,label] of Object.entries(marketPageTypes))pageType.add(new Option(label,value));
+    const unavailable=new Option('Custom code (not available in preview)','');unavailable.disabled=true;pageType.add(unavailable);
+    const pageBody=pageField('Page text (optional)','body',Object.assign(make('textarea'),{rows:4,maxLength:700}));
+    function tick(name,key){
+      const input=Object.assign(make('input'),{type:'checkbox',id:'shop-page-'+key});
+      const label=make('label');label.htmlFor=input.id;label.append(input,doc.createTextNode(' '+name));pageDetail.append(label);return input;
+    }
+    const gallery=tick('Show listing gallery','gallery'),listingsToggle=tick('Show listing list','listings');
+    const pageNote=make('p');pageNote.setAttribute('role','status');
+    const applyPage=button('Add page'),cancelPage=button('Cancel page edit'),removePage=button('Remove page');
+    const pageActions=make('div');pageActions.className='market-preview-tabs';
+    pageActions.append(applyPage,cancelPage,removePage);pageDetail.append(pageNote,pageActions);
+    form.append(pageBar,pageManager,pageDetail);
     const title=field('Storefront name','name',Object.assign(make('input'),{value:draft.name,maxLength:70,required:true}));
     const about=field('About this shop','about',Object.assign(make('textarea'),{value:draft.about,maxLength:550,rows:4}));
-    form.append(make('h3','Custom shop page'),make('p','Add a title and text for each page you want in your shop menu. Leave both fields blank to leave that page out. Text only.'));
-    const customTitle=field('Shop page title','page-title',Object.assign(make('input'),{value:draft.custom?.title??'',maxLength:55}));
-    const customBody=field('Shop page text','page-text',Object.assign(make('textarea'),{value:draft.custom?.body??'',maxLength:700,rows:4}));
-    form.append(make('h3','Second shop page (optional)'));
-    const secondTitle=field('Second shop page title','page-two-title',Object.assign(make('input'),{value:draft.customSecond?.title??'',maxLength:55}));
-    const secondBody=field('Second shop page text','page-two-text',Object.assign(make('textarea'),{value:draft.customSecond?.body??'',maxLength:700,rows:4}));
     const pick=(title,key,values,value)=>{
       const control=make('select');for(const [code,name] of Object.entries(values))control.add(new Option(name,code));
       control.value=value;return field(title,key,control);
@@ -411,8 +440,59 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const back=button('Back to storefront');
     back.onclick=()=>{if(!here())return;if(dismissForm)dismissForm();else go('#market-shop='+view);};
     actions.append(submit,back);form.append(visual,status,actions);
+    function refreshPages(focusId=null){
+      pageSummary.textContent=pages.length+' '+(pages.length===1?'shop page':'shop pages');
+      pageRows.replaceChildren();
+      let focus;
+      for(const entry of pages){
+        const row=make('li'),edit=button('Edit '+entry.label);
+        edit.onclick=()=>openPage(entry);edit.disabled=editingPage!==null;row.append(edit);pageRows.append(row);
+        if(entry.id===focusId)focus=edit;
+      }
+      addPage.disabled=editingPage!==null||pages.length>=marketPageLimit;
+      if(focusId){pageManager.open=true;(focus??pageSummary).focus();}
+    }
+    function openPage(entry){
+      if(!here()||editingPage!==null||(!entry&&pages.length>=marketPageLimit))return;
+      editingPage=entry?.id??'new';
+      pageLegend.textContent=entry?'Edit shop page':'Add page to shop';
+      pageLabel.value=entry?.label??'';pageTitle.value=entry?.title??'';pageBody.value=entry?.body??'';
+      pageType.value=entry?.type??'standard';gallery.checked=entry?.gallery??false;listingsToggle.checked=entry?.listings??false;
+      pageNote.textContent='';applyPage.textContent=entry?'Apply page changes':'Add page';applyPage.ariaLabel=applyPage.textContent;removePage.hidden=!entry;
+      pageDetail.hidden=false;addPage.setAttribute('aria-expanded','true');submit.disabled=true;
+      refreshPages();pageLabel.focus();
+    }
+    function closePage(focusId=null){
+      editingPage=null;pageDetail.hidden=true;addPage.setAttribute('aria-expanded','false');submit.disabled=reading;
+      refreshPages(focusId);if(!focusId)(addPage.disabled?pageSummary:addPage).focus();
+    }
+    addPage.onclick=()=>openPage(null);
+    pageType.onchange=()=>{
+      gallery.checked=pageType.value==='gallery';listingsToggle.checked=pageType.value==='listings';
+    };
+    cancelPage.onclick=()=>{if(here()&&editingPage)closePage(editingPage==='new'?null:editingPage);};
+    removePage.onclick=()=>{
+      if(!here()||!editingPage||editingPage==='new')return;
+      const at=pages.findIndex(entry=>entry.id===editingPage);if(at<0)return;
+      pages.splice(at,1);closePage(pages[Math.min(at,pages.length-1)]?.id??null);
+      status.textContent='Page removed from this draft. Save storefront to keep the change.';
+    };
+    applyPage.onclick=()=>{
+      if(!here()||!editingPage)return;
+      const label=pageLabel.value.trim(),heading=pageTitle.value.trim(),body=pageBody.value.trim();
+      if(!label||!heading){pageNote.textContent='Enter a page name and title.';(label?pageTitle:pageLabel).focus();return;}
+      if(label.toLowerCase()==='shop listings'||pages.some(entry=>entry.id!==editingPage&&entry.label.toLowerCase()===label.toLowerCase())){
+        pageNote.textContent='Choose a different page name. That one is already in the menu.';pageLabel.focus();return;
+      }
+      if(!Object.hasOwn(marketPageTypes,pageType.value))return;
+      const i=pages.findIndex(entry=>entry.id===editingPage);
+      const id=i<0?(nextPage===1?'custom':'custom-'+nextPage):editingPage;
+      const entry={id,label,title:heading,body,type:pageType.value,gallery:gallery.checked,listings:listingsToggle.checked};
+      if(i<0){if(pages.length>=marketPageLimit)return;pages.push(entry);nextPage++;}else pages[i]=entry;
+      closePage(id);status.textContent='Page updated in your draft. Save storefront to keep it.';
+    };
     const values=()=>({name:title.value,about:about.value,layout:layout.value,accent:accent.value,background:background.value,
-      cover:coverImage,featured:featured.value,sections:[...sections],customTitle:customTitle.value,customBody:customBody.value,secondTitle:secondTitle.value,secondBody:secondBody.value});
+      cover:coverImage,featured:featured.value,sections:[...sections],pages,nextPage});
     function draw(){
       const design=values();visual.replaceChildren();appearance(visual,design);
       storeHero(visual,{...design,name:design.name.trim()||'Your storefront'});
@@ -447,17 +527,16 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         const probe=make('img');probe.src=image.src;await probe.decode();if(!here())return;
         coverImage={...image,alt:'Storefront cover'};draw();status.textContent='Cover ready. Nothing was uploaded.';
       }catch{if(here())status.textContent='That cover image could not be opened.';}
-      finally{if(here()){reading=submit.disabled=false;cover.value='';}}
+      finally{if(here()){reading=false;submit.disabled=editingPage!==null;cover.value='';}}
     };
     form.onsubmit=event=>{
       event.preventDefault();if(!here()||reading)return;
-      if(Boolean(customTitle.value.trim())!==Boolean(customBody.value.trim())){status.textContent='Add both the shop page title and text, or leave both blank.'; return;}
-      if(Boolean(secondTitle.value.trim())!==Boolean(secondBody.value.trim())){status.textContent='Add both the second page title and text, or leave both blank.'; return;}
+      if(editingPage!==null){applyPage.click();return;}
       if(state.saveShop(view,result,route.shop,values()))go('#market-shop='+view);
       else status.textContent='Check your shop name and make sure the featured item is still approved.';
     };
     if(dismissForm)actions.append(cancelForm('#market-shop='+view));
-    page.append(form);target.replaceChildren(page);drawOrder();draw();return;
+    page.append(form);target.replaceChildren(page);refreshPages();drawOrder();draw();return;
   }
   if(route.kind==='edit'){
     const initial=route.id?state.list(view,result).find(row=>row.id===route.id&&row.own&&!['Archived','Hidden by admin'].includes(row.review)&&!row.sold):null;
@@ -850,25 +929,46 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       edit.onclick=()=>openForm(edit,{kind:'shop-design',shop:view,saved:false},'Customize my storefront');
       page.append(edit);
     }
-    if(design&&(design.custom||design.customSecond||route.shopPage)){
+    if(design&&(design.pages.length||route.shopPage)){
       const shopMenu=make('nav');shopMenu.className='market-preview-tabs';shopMenu.setAttribute('aria-label','Shop pages');
       const shopHash='#market-shop='+route.shop;
       const shopHome=link('Shop listings',shopHash);if(!route.shopPage)shopHome.setAttribute('aria-current','page');shopMenu.append(shopHome);
-      const pages=[['custom',design.custom],['custom-2',design.customSecond]];
-      for(const [key,entry] of pages){
-        if(!entry)continue;
-        const custom=link(entry.title,shopHash+'&page='+key);
-        if(route.shopPage===key)custom.setAttribute('aria-current','page');
-        shopMenu.append(custom);
+      const pages=design.pages,links=make('details');
+      const summary=make('summary');const current=pages.find(entry=>entry.id===route.shopPage);
+      summary.textContent=current?'Shop pages: '+current.label:'Shop pages ('+pages.length+')';
+      links.className='market-page-directory';links.open=pages.length<=5;links.append(summary);
+      const pageLinks=make('div');pageLinks.className='market-preview-tabs';
+      for(const entry of pages){
+        const custom=link(entry.label,shopHash+'&page='+entry.id);
+        if(route.shopPage===entry.id)custom.setAttribute('aria-current','page');
+        pageLinks.append(custom);
       }
+      links.append(pageLinks);shopMenu.append(links);
       page.append(shopMenu);
       if(route.shopPage){
         const article=make('article');article.className='card';
-        const entry=pages.find(([key])=>key===route.shopPage)?.[1];
+        const entry=pages.find(entry=>entry.id===route.shopPage);
         const h=make('h3',entry?.title??'Shop page unavailable');h.tabIndex=-1;h.dataset.marketReturn='';
         article.append(h);
-        if(entry)for(const paragraph of entry.body.split(/\r?\n+/).filter(Boolean))article.append(make('p',paragraph));
-        else article.append(make('p','Go back to Shop listings to keep browsing.'));
+        if(entry){
+          if(entry.type==='home'||entry.type==='landing'){
+            const intro=make('header');intro.className='market-store-hero';h.before(intro);intro.append(h);
+            if(entry.type==='landing'&&design.cover)intro.prepend(imageFor(design.cover));
+          }
+          for(const paragraph of entry.body.split(/\r?\n+/).filter(Boolean))article.append(make('p',paragraph));
+          const eligibleItems=state.shopItems(view,result,route.shop);
+          for(const [enabled,withImages,label] of [[entry.gallery,true,'Listing gallery'],[entry.listings,false,'Listing list']]){
+            if(!enabled)continue;
+            const section=make('section');section.setAttribute('aria-label',label);section.append(make('h4',label));
+            const items=make(withImages?'div':'ul');if(withImages)items.className='market-store-list';
+            for(const row of eligibleItems){
+              const item=make(withImages?'article':'li');
+              if(withImages){item.className='card';if(row.images?.[0])item.append(imageFor(row.images[0],true));}
+              item.append(link(row.name,'#listing='+row.id));items.append(item);
+            }
+            section.append(eligibleItems.length?items:make('p','No approved listings to show yet.'));article.append(section);
+          }
+        }else article.append(make('p','Go back to Shop listings to keep browsing.'));
         page.append(article,make('p','Fictional shop preview. Changes stay in this tab.'));
         target.replaceChildren(page);return h;
       }
