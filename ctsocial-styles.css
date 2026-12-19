@@ -592,3 +592,13 @@
 .sample-photo-browse>p{margin:0}
 .sample-photo-browse>nav{display:flex;align-items:center;flex-wrap:wrap;gap:.1rem .75rem}
 .sample-photo-browse>nav a{display:inline-flex;align-items:center;min-height:44px;margin:0}
+
+/* Fictional Market navigation and forms */
+#community .market-preview-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-block:.65rem .85rem}
+#community .market-preview-tabs>a{margin:0;padding:.05rem .65rem;border:1px solid #dacdea;border-radius:.7rem;text-decoration:none;background:#fff;color:#482778}
+#community .market-preview-tabs>a[aria-current=page]{background:#482778;color:#fff}
+#community .market-preview-tabs>.market-preview-add{min-width:44px;min-height:44px;font-size:1.35rem;padding:.1rem .65rem}
+#community .market-preview-dialog{width:min(42rem,calc(100% - 1.25rem));max-width:100%;max-height:calc(100dvh - 1.25rem);padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid #dacdea;border-radius:1rem;background:#fff;color:#241337}
+#community .market-preview-dialog::backdrop{background:#1c1229a8}
+#community .market-preview-dialog section.card{margin:0;overflow-wrap:anywhere}
+#community .market-preview-dialog :is(input,select,textarea){max-width:100%;min-width:0}
