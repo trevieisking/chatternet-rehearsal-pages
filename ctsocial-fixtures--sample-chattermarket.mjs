@@ -399,7 +399,11 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const status=make('p');status.setAttribute('role','status');
     const order=make('ol');const sections=[...draft.sections];
     form.append(remove,make('h3','Shop section order'),order,make('h3','Storefront preview'));
-    const visual=make('div');visual.className='card';form.append(visual,status,submit,link('Back to storefront','#market-shop='+view));
+    const visual=make('div');visual.className='card';
+    const actions=make('div');actions.className='market-preview-tabs';
+    const back=button('Back to storefront');
+    back.onclick=()=>{if(!here())return;if(dismissForm)dismissForm();else go('#market-shop='+view);};
+    actions.append(submit,back);form.append(visual,status,actions);
     const values=()=>({name:title.value,about:about.value,layout:layout.value,accent:accent.value,background:background.value,
       cover:coverImage,featured:featured.value,sections:[...sections],customTitle:customTitle.value,customBody:customBody.value});
     function draw(){
@@ -444,7 +448,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(state.saveShop(view,result,route.shop,values()))go('#market-shop='+view);
       else status.textContent='Check your shop name and make sure the featured item is still approved.';
     };
-    if(dismissForm)form.append(cancelForm('#market-shop='+view));
+    if(dismissForm)actions.append(cancelForm('#market-shop='+view));
     page.append(form);target.replaceChildren(page);drawOrder();draw();return;
   }
   if(route.kind==='edit'){
