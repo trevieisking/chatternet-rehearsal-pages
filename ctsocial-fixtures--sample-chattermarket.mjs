@@ -1,4 +1,3 @@
-import {sampleSellerCheckout} from './ctsocial-fixtures--sample-seller-checkout.mjs';
 import {readBlogImage} from './ctsocial-fixtures--sample-blogs.mjs';
 import {validSamplePostPicture} from './ctsocial-fixtures--sample-post-picture.mjs';
 // Fictional listings only. No seller contact, checkout, payment or uploads.
@@ -131,7 +130,7 @@ const exampleListings=[
   {id:'controller',name:'Spare games controller',category:'Electronics',amount:'15',price:'£15',description:'A wired controller for a sample games setup. Nothing is offered for sale here.'},
   {id:'sketchbook',name:'Blank sketchbook',category:'Hobbies',amount:'5',price:'£5',description:'A sketchbook with plain paper and a purple cover. Fictional listing.'}
 ];
-const marketPageTypes={standard:'Custom text',gallery:'Gallery',listings:'Shop listings',home:'Home',landing:'Landing'};
+const marketPageTypes={standard:'Custom text',gallery:'Gallery',listings:'Shop listings',home:'Home',landing:'Landing',contact:'Contact',dispute:'Order help / dispute',itemActions:'Buy Now / Auction links'};
 const marketPageKey=/^custom(?:-[1-9][0-9]{0,8})?$/;
 const marketPageLimit=100;
 const marketMenuAlign={start:'Left',center:'Centre',end:'Right'};
@@ -148,6 +147,7 @@ const sampleSellerFields=[
   ['terms','Seller agreement and terms',2000,'textarea','Sample seller terms for this fictional preview only.'],
   ['returns','Returns, cancellation and refunds policy',2000,'textarea','Sample return and refund policy. No real purchases.']
 ];
+const samplePaymentChoices={none:'Not connected',stripe:'Stripe (sample only)',paypal:'PayPal (sample only)'};
 const sampleSettingsEmail=/^[a-z0-9][a-z0-9._+-]{0,70}@[a-z0-9](?:[a-z0-9-]{0,50}[a-z0-9])?\.example$/i;
 
 export function sampleMarketRoute(hash){
@@ -188,10 +188,17 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
       if(!value||value.length>limit||type==='email'&&!sampleSettingsEmail.test(value))return false;
       record[key]=value;
     }
+    const provider=input.provider??'none';if(!Object.hasOwn(samplePaymentChoices,provider))return false;
+    record.provider=provider;
     const old=sellerSettings.get(view);
     if(old&&JSON.stringify(old)===JSON.stringify(record))return true;
     sellerSettings.set(view,record);
     return true;
+  }
+  function shopSupport(view,result,seller){
+    if(!shop(view,result,seller))return null;
+    const record=sellerSettings.get(seller);
+    return record?{name:record.business,email:record.supportEmail}:null;
   }
   function buyerSupport(view,result,itemId){
     if(!eligible(view,result))return null;
@@ -300,11 +307,13 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(options?.length&&sale.saleFormat==='auction')return null;
     const shopSection=typeof input.shopSection==='string'?input.shopSection.trim().replace(/\s+/g,' '):'';
     if(!options||shopSection.length>45||sale.packedWeight&&options.some(option=>option.netWeight>sale.packedWeight))return null;
-    const terms=sampleSellerCheckout(input.checkout?{...input.checkout,existingTarget:sale.saleFormat==='fixed'&&own.get(id)?.checkout?.kind!=='auction-preview'?own.get(id)?.checkout:null}:null);
-    if(!terms.ok||terms.checkout&&(terms.checkout.kind==='auction-preview')!==(sale.saleFormat==='auction'))return null;
+    // Listing terms are a snapshot of Seller Settings, never seller-supplied payment markup.
+    const settings=sellerSettings.get(view);
+    const checkout={kind:sale.saleFormat==='auction'?'auction-preview':'provider-preview',
+      provider:settings.provider==='none'?null:samplePaymentChoices[settings.provider],agreement:settings.terms,refund:settings.returns};
     const key=id??('local-'+(++nextListing));
     if(id){queue?.cancel(view,'market',id);cancelReports(id);}
-    own.set(key,{id:key,own:true,review:'Draft',name,description,category:input.category,amount,currency,price:marketFormatPrice(amount,currency),...sale,images,options,shopSection,shop:marketSeller(view),checkout:terms.checkout});
+    own.set(key,{id:key,own:true,review:'Draft',name,description,category:input.category,amount,currency,price:marketFormatPrice(amount,currency),...sale,images,options,shopSection,shop:marketSeller(view),checkout});
     return key;
   }
   function remove(view,result,id){
@@ -358,7 +367,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     if(!request)return false;
     reportIds.set(id,request);return true;
   }
-  return {eligible,list,shop,saveShop,shopPublication,publishShop,shopItems,sellerReady,readSellerSettings,saveSellerSettings,buyerSupport,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
+  return {eligible,list,shop,saveShop,shopPublication,publishShop,shopItems,sellerReady,readSellerSettings,saveSellerSettings,buyerSupport,shopSupport,toggle,store,remove,submit,lifecycle,report,canReport:view=>!!queue&&['owner','member'].includes(view),reportStatus:(view,id)=>queue?.list(view,'market-report').find(r=>r.id===sentReports.get(view)?.get(id))?.status,canSubmit:view=>!!queue&&['owner','member'].includes(view),readFilter:view=>filters.get(view)??{query:'',category:''},
     setFilter:(view,filter)=>filters.set(view,filter),
     readSellerFilter:view=>sellerFilters.get(view)??'all',
     setSellerFilter:(view,value)=>{if(marketSeller(view)&&sellerStatuses.has(value))sellerFilters.set(view,value);}};
@@ -480,6 +489,12 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       if(type==='textarea')field.rows=3;else field.type=type;
       groups[key==='terms'||key==='returns'?'policies':'business'].append(Object.assign(make('label',label),{htmlFor:field.id}),field);fields[key]=field;
     }
+    const payment=make('fieldset');payment.className='profile-builder-field';
+    const provider=Object.assign(make('select'),{id:'market-seller-payment-provider'});
+    for(const [key,caption] of Object.entries(samplePaymentChoices))provider.add(new Option(caption,key));
+    provider.value=existing?.provider??'none';
+    payment.append(make('legend','Payments'),Object.assign(make('label','Payment provider (preview only)'),{htmlFor:provider.id}),provider,
+      make('p','This is a preference, not a connection. No payment codes, account details or credentials go here or in shop pages.'));
     const use=button('Use fictional sample details');
     use.onclick=()=>{if(currentView()!==view||!target.contains(form))return;for(const [key,,,,value] of sampleSellerFields)fields[key].value=value;};
     const attestation=Object.assign(make('input'),{type:'checkbox',id:'market-seller-fictional',checked:Boolean(existing)});
@@ -488,14 +503,14 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const actions=make('div');actions.className='market-preview-tabs';
     const save=Object.assign(make('button','Save sample Seller Settings'),{type:'submit'});
     actions.append(save,cancelForm('#market'));
-    form.append(use,groups.business,groups.policies,checkbox,message,actions);
+    form.append(use,groups.business,groups.policies,payment,checkbox,message,actions);
     form.onsubmit=e=>{
       e.preventDefault();if(currentView()!==view||!target.contains(form))return;
       const invalid=sampleSellerFields.find(([key,,limit,type])=>!fields[key].value.trim()||fields[key].value.trim().length>limit||type==='email'&&!sampleSettingsEmail.test(fields[key].value.trim()));
       if(invalid){message.textContent=invalid[3]==='email'?'Use a fictional email ending in .example.':'Complete '+invalid[1].toLowerCase()+'.';fields[invalid[0]].focus();return;}
       if(!attestation.checked){message.textContent='Confirm these are fictional details.';attestation.focus();return;}
       const record=Object.fromEntries(Object.entries(fields).map(([key,field])=>[key,field.value]));
-      if(!state.saveSellerSettings(view,result,view,{...record,fictional:true})){message.textContent='Seller Settings could not be saved.';return;}
+      if(!state.saveSellerSettings(view,result,view,{...record,provider:provider.value,fictional:true})){message.textContent='Seller Settings could not be saved.';return;}
       go('#market-shop='+view);
     };
     page.append(form,make('p','Document verification, connected payments and real disputes are unavailable in this preview.'));
@@ -824,16 +839,8 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     const desc=Object.assign(make('textarea'),{id:'market-listing-description',required:true,rows:5,maxLength:600,value:initial?.description??''});
     const file=Object.assign(make('input'),{id:'market-listing-photos',type:'file',multiple:true,accept:'image/png,image/jpeg,image/webp'});
     const checkout=make('fieldset');checkout.className='sample-market-required';
-    checkout.append(make('legend','Checkout and seller policies'),make('p','Required before admin review. Listings stay private until approved. Use sample details here.'));
-    const chosenInput=Object.assign(make('textarea'),{id:'market-checkout-target',maxLength:3500,rows:3,placeholder:'Paste a Stripe Payment Link or generated Buy Button code'});
-    if(initial?.checkout?.kind==='link')chosenInput.value=initial.checkout.reference;
-    const agreement=Object.assign(make('textarea'),{id:'market-seller-agreement',rows:3,maxLength:2000,value:initial?.checkout?.agreement||initial?.checkout?.agreementURL||'',placeholder:'Paste the agreement text or its HTTPS URL'});
-    const refund=Object.assign(make('textarea'),{id:'market-refund-policy',rows:3,maxLength:2000,value:initial?.checkout?.refund||initial?.checkout?.refundURL||'',placeholder:'Paste your refund policy or its HTTPS URL'});
-    const targetLine=fieldLine('Payment URL or Buy Button code',chosenInput);
-    checkout.append(targetLine);
-    const keepTarget=initial?.checkout?.kind==='button-reference'?make('p','Your saved button reference is kept if this box is left blank.'):null;
-    if(keepTarget)checkout.append(keepTarget);
-    checkout.append(label('Seller agreement text or URL',agreement.id),agreement,label('Refund policy text or URL',refund.id),refund);
+    checkout.append(make('legend','Checkout and seller policies'),make('p','This listing uses the policies and sample payment preference in Seller Settings. Nothing is connected or payable in the preview.'));
+    if(!dismissForm)checkout.append(link('Open Seller Settings','#market-seller-settings'));
     const photos=make('div');
     const submit=Object.assign(make('button','Save private listing'),{type:'submit',className:'primary'});
     let imageDraft=initial?.images??[],reading=false,optionReading=0;
@@ -938,8 +945,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
     };
     function updateSaleForm(){
       const auction=saleFormat.value==='auction';
-      buyNowLine.hidden=!auction;stockLine.hidden=auction;netLine.hidden=basis.value!=='weight';optionSet.hidden=auction;targetLine.hidden=auction;
-      if(keepTarget)keepTarget.hidden=auction;
+      buyNowLine.hidden=!auction;stockLine.hidden=auction;netLine.hidden=basis.value!=='weight';optionSet.hidden=auction;
       priceLabel.textContent=(auction?'Starting bid (':'Example price (')+marketCurrencyLabels[currency.value]+')';
       setupNote.textContent=auction?'One lot per auction. A blank start means it starts after sample approval. There is no bidding or payment in this preview.':
         'A blank start means it starts after sample approval. Net pack weight describes what the buyer gets; packed weight is for postage only.';
@@ -967,10 +973,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       let nextDraft=0;
       if(!marketPriceValid(amount.value.trim(),currency.value)){status.textContent=currency.value==='JPY'?'Enter a whole positive yen amount.':'Enter a positive listing price with up to two decimal places.';return;}
       if(!marketOptionRows(options,initial?.options??[],()=> 'draft-option-'+(++nextDraft),currency.value,basis.value)){status.textContent='Give each option a unique name, a valid price or blank, and its net weight if selling packs.';return;}
-      const checkoutInput={mode:auction?'auction-preview':'auto',value:auction?'':chosenInput.value,agreement:agreement.value,refund:refund.value};
-      const validation=sampleSellerCheckout({...checkoutInput,existingTarget:!auction&&initial?.checkout?.kind!=='auction-preview'?initial?.checkout:null});
-      if(!validation.ok){status.textContent=validation.reason;return;}
-      const savedId=state.store(view,result,{...saleInput,name:name.value,description:desc.value,amount:amount.value,currency:currency.value,category:category.value,images:imageDraft,options,shopSection:shopSection.value,checkout:checkoutInput},route.id);
+      const savedId=state.store(view,result,{...saleInput,name:name.value,description:desc.value,amount:amount.value,currency:currency.value,category:category.value,images:imageDraft,options,shopSection:shopSection.value},route.id);
       if(!savedId){status.textContent='Check the name, price and description, or refresh if this preview is full.';return;}
       go('#market-mine&saved='+savedId);
     };
@@ -997,7 +1000,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
         button.textContent=saved?'Remove from saved':'Save listing';
         button.setAttribute('aria-label',(saved?'Remove from saved: ':'Save listing: ')+item.name);
       }));
-      page.append(listingHead,tab,make('p',item.description),make('p','Listing currency: '+item.currency+' · '+marketCurrencies[item.currency]),make('p','Sample listing. Seller contact and checkout are not available.'));
+      page.append(listingHead,tab,make('p',item.description),make('p','Listing currency: '+item.currency+' · '+marketCurrencies[item.currency]),make('p','Sample listing. No checkout or real buyer messages are available.'));
       if(item.saleFormat){
         const trade=make('section');trade.className='card';
         trade.append(make('h3',item.saleFormat==='auction'?'Auction':'Buy It Now'));
@@ -1212,18 +1215,15 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       const shopMenu=make('nav');shopMenu.className='market-preview-tabs market-store-menu';shopMenu.setAttribute('aria-label','Shop pages');
       shopMenu.dataset.menuAlign=design.menuAlign;shopMenu.dataset.menuStyle=design.menuStyle;
       const shopHash='#market-shop='+route.shop;
-      const shopHome=link('Shop listings',shopHash);if(!route.shopPage&&!route.previewId)shopHome.setAttribute('aria-current','page');shopMenu.append(shopHome);
-      const pages=design.pages,visiblePages=pages.filter(entry=>entry.inMenu!==false),links=make('details');
-      const summary=make('summary');const current=pages.find(entry=>entry.id===route.shopPage);
-      summary.textContent=current&&current.inMenu!==false?'Shop pages: '+current.label:'Shop pages ('+visiblePages.length+')';
-      links.className='market-page-directory';links.open=visiblePages.length<=5;links.append(summary);
-      const pageLinks=make('div');pageLinks.className='market-preview-tabs';
+      const shopHome=link('Shop listings',shopHash);if(!route.shopPage&&!route.previewId)shopHome.setAttribute('aria-current','page');
+      const pages=design.pages,visiblePages=pages.filter(entry=>entry.inMenu!==false);
+      const pageLinks=make('div');pageLinks.className='market-store-menu-row';shopMenu.tabIndex=0;pageLinks.append(shopHome);
       for(const entry of visiblePages){
         const custom=link(entry.label,shopHash+'&page='+entry.id);
         if(route.shopPage===entry.id)custom.setAttribute('aria-current','page');
         pageLinks.append(custom);
       }
-      links.append(pageLinks);if(visiblePages.length)shopMenu.append(links);
+      shopMenu.append(pageLinks);
       page.append(shopMenu);
       if(shopDraft&&route.previewId){
         const row=state.shopItems(view,result,route.shop).find(item=>item.id===route.previewId);
@@ -1249,6 +1249,44 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
           }
           for(const paragraph of entry.body.split(/\r?\n+/).filter(Boolean))article.append(make('p',paragraph));
           const eligibleItems=state.shopItems(view,result,route.shop);
+          if(entry.type==='contact'||entry.type==='dispute'){
+            const sellerSupport=state.shopSupport(view,result,route.shop);
+            const help=make('section');help.setAttribute('aria-label','Sample seller contact form');
+            help.append(make('h4',entry.type==='dispute'?'Order help or dispute':'Contact the seller'));
+            if(sellerSupport){
+              help.append(make('p','Sample support address: '+sellerSupport.email));
+              const form=make('form');form.className='profile-builder-field';
+              const subject=Object.assign(make('input'),{id:'sample-contact-subject',required:true,maxLength:100});
+              const message=Object.assign(make('textarea'),{id:'sample-contact-message',required:true,rows:4,maxLength:1000});
+              const info=make('p');info.setAttribute('role','status');
+              const resultCard=make('div');
+              const prepare=Object.assign(make('button','Preview message draft'),{type:'submit'});
+              form.append(Object.assign(make('label','Subject'),{htmlFor:subject.id}),subject,
+                Object.assign(make('label','Message (fictional details only)'),{htmlFor:message.id}),message,prepare,info,resultCard);
+              form.onsubmit=e=>{
+                e.preventDefault();resultCard.replaceChildren();
+                if(currentView()!==view||!target.contains(form))return;
+                const to=state.shopSupport(view,result,route.shop);
+                if(!to){info.textContent='Seller support isn’t available.';return;}
+                if(!subject.value.trim()||!message.value.trim()){info.textContent='Add a subject and message first.';return;}
+                resultCard.append(make('p','To: '+to.email),make('p','Subject: '+subject.value.trim()),make('p',message.value.trim()));
+                info.textContent='Draft preview only. No message was sent and no dispute was opened.';
+              };
+              help.append(form);
+            }else help.append(make('p','Seller support isn’t available in this view.'));
+            article.append(help);
+          }
+          if(entry.type==='itemActions'){
+            const actions=make('section');actions.setAttribute('aria-label','Sample item buttons');
+            actions.append(make('h4','Shop item buttons'));
+            for(const row of eligibleItems){
+              const item=make('p');item.append(link((row.saleFormat==='auction'?'View auction: ':'View Buy Now listing: ')+row.name,'#listing='+row.id));
+              actions.append(item);
+            }
+            if(!eligibleItems.length)actions.append(make('p','No approved listings to show yet.'));
+            actions.append(make('p','These open listing details only. No bids or payments are accepted here.'));
+            article.append(actions);
+          }
           for(const [enabled,withImages,label] of [[entry.gallery,true,'Listing gallery'],[entry.listings,false,'Listing list']]){
             if(!enabled)continue;
             const section=make('section');section.setAttribute('aria-label',label);section.append(make('h4',label));
