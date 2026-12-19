@@ -98,8 +98,23 @@ function marketOptionRows(rows,previous,nextKey,currency,basis='each'){
   return result;
 }
 const marketShopLayouts={gallery:'Gallery',list:'Simple list',feature:'Featured first'};
-const marketShopAccents={purple:'Purple',blue:'Blue',green:'Green',rose:'Rose',teal:'Teal'};
-const marketShopBackgrounds={white:'White',lavender:'Lavender',cream:'Cream',mist:'Soft blue',mint:'Soft mint'};
+const marketShopAccents={purple:'#60339b',blue:'#174d8d',green:'#196140',rose:'#8c2d57',teal:'#0a6262'};
+const marketShopBackgrounds={white:'#ffffff',lavender:'#f3eafb',cream:'#fff4de',mist:'#eaf4ff',mint:'#e9f7f0'};
+function marketShopColour(value,legacy){
+  if(typeof value!=='string')return null;
+  if(/^#[0-9a-f]{6}$/i.test(value))return value.toLowerCase();
+  return Object.hasOwn(legacy,value)?legacy[value]:null;
+}
+function marketShopLuminance(hex){
+  return [1,3,5].map(at=>parseInt(hex.slice(at,at+2),16)/255)
+    .map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+    .reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+}
+const marketShopContrast=(a,b)=>(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+function marketShopInk(colour){
+  const l=marketShopLuminance(colour);
+  return marketShopContrast(l,0)>=marketShopContrast(l,1)?'#000000':'#ffffff';
+}
 function marketShopTitle(seller){return seller==='owner'?'Sample owner’s shop':'Sample member’s shop';}
 function marketSeller(view){return ['owner','member'].includes(view)?view:null;}
 const maxListingPhotos=5;
@@ -193,8 +208,8 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
       keys.add(entry.id);labels.add(label.toLowerCase());
       pages.push({id:entry.id,label,title,body,type:entry.type,gallery:entry.gallery,listings:entry.listings,inMenu:entry.inMenu!==false});
     }
-    if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||
-      !Object.hasOwn(marketShopAccents,input.accent)||!Object.hasOwn(marketShopBackgrounds,input.background)||
+    const accent=marketShopColour(input.accent,marketShopAccents),background=marketShopColour(input.background,marketShopBackgrounds);
+    if(!name||name.length>70||about.length>550||!Object.hasOwn(marketShopLayouts,input.layout)||!accent||!background||
       !Array.isArray(input.sections)||new Set(input.sections).size!==input.sections.length)return false;
     const items=shopItems(view,result,seller),names=new Set(items.map(row=>row.shopSection).filter(Boolean));
     if(input.sections.some(section=>!names.has(section))||input.featured&&!items.some(row=>row.id===input.featured))return false;
@@ -202,7 +217,7 @@ export function makeSampleMarket(queue=null,mayShowSeller=()=>true,clock=()=>Dat
     const logo=input.logo?{src:input.logo.src,alt:'Shop logo'}:null;
     if((cover&&!validSamplePostPicture(cover))||(logo&&!validSamplePostPicture(logo))||
       !Object.hasOwn(marketMenuAlign,input.menuAlign??'start')||!Object.hasOwn(marketMenuStyle,input.menuStyle??'tabs'))return false;
-    const design={name,about,pages,nextPage:input.nextPage,layout:input.layout,accent:input.accent,background:input.background,cover,logo,
+    const design={name,about,pages,nextPage:input.nextPage,layout:input.layout,accent,background,cover,logo,
       menuAlign:input.menuAlign??'start',menuStyle:input.menuStyle??'tabs',featured:input.featured||'',sections:[...input.sections]};
     const before=shops.get(seller);
     if(!before||JSON.stringify(before.design)!==JSON.stringify(design))shops.set(seller,{design,revision:(before?.revision??0)+1});
@@ -393,7 +408,12 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
   }
   function appearance(node,design){
     node.classList.add('market-storefront');node.dataset.storeLayout=design.layout;
-    node.dataset.storeAccent=design.accent;node.dataset.storeBackground=design.background;
+    const accent=marketShopColour(design.accent,marketShopAccents)??marketShopAccents.purple;
+    const background=marketShopColour(design.background,marketShopBackgrounds)??marketShopBackgrounds.white;
+    const ink=marketShopInk(background);
+    const headingColour=marketShopContrast(marketShopLuminance(accent),marketShopLuminance(background))>=4.5?accent:ink;
+    for(const [name,value] of Object.entries({'--store-accent':accent,'--store-bg':background,'--store-ink':ink,
+      '--store-accent-ink':marketShopInk(accent),'--store-title':headingColour}))node.style.setProperty(name,value);
   }
   function storeHero(node,design){
     const header=make('header');header.className='market-store-hero';
@@ -454,8 +474,16 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       control.value=value;return field(title,key,control,container);
     };
     const layout=pick('Storefront layout','layout',marketShopLayouts,draft.layout);
-    const accent=pick('Storefront accent','accent',marketShopAccents,draft.accent);
-    const background=pick('Storefront background','background',marketShopBackgrounds,draft.background);
+    const colours=make('fieldset');colours.className='market-colour-controls';
+    colours.append(make('legend','Storefront colours'),make('p','Choose any colours. Text adjusts to stay readable.'));
+    branding.append(colours);
+    const accent=field('Accent colour','accent',Object.assign(make('input'),{
+      type:'color',value:marketShopColour(draft.accent,marketShopAccents)??marketShopAccents.purple}),colours);
+    const background=field('Background colour','background',Object.assign(make('input'),{
+      type:'color',value:marketShopColour(draft.background,marketShopBackgrounds)??marketShopBackgrounds.white}),colours);
+    const resetColours=button('Reset shop colours');colours.append(resetColours);
+    resetColours.onclick=()=>{if(here()){accent.value=marketShopAccents.purple;background.value=marketShopBackgrounds.white;draw();}};
+
     const listings=state.shopItems(view,result,view);
     const featured=pick('Featured listing','featured',{'':'No featured listing',...Object.fromEntries(listings.map(row=>[row.id,row.name]))},draft.featured);
     const cover=field('Storefront cover image (optional)','cover',Object.assign(make('input'),{type:'file',accept:'image/png,image/jpeg,image/webp'}));
@@ -625,7 +653,7 @@ export function renderSampleMarket(target,state,result,route,{view,currentView,g
       }
       if(!sections.length)order.append(make('li','Add shop sections to approved listings first.'));
     }
-    for(const input of [title,about])input.oninput=draw;
+    for(const input of [title,about,accent,background])input.oninput=draw;
     for(const input of [layout,accent,background,featured,menuAlign,menuStyle])input.onchange=draw;
     remove.onclick=()=>{if(here()&&!reading){coverImage=null;draw();cover.focus();}};
     removeLogo.onclick=()=>{if(here()&&!reading){logoImage=null;draw();logo.focus();}};
