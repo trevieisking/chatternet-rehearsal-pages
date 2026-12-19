@@ -1,5 +1,9 @@
 // Fictional adult profiles. An opt-in rehearsal is not access to a live feature.
 const datingAreas=['Harbour','Hilltown'];
+const datingReportReasons=[
+  ['','Choose a reason'],['money','Asked me for money, a gift or a paid subscription'],
+  ['spam','Spam or scam'],['harassment','Harassment'],['other','Other concern']
+];
 const datingQuestions=[['weekend','Ideal weekend',['Outdoors','At home','In town']],['plan','A first date',['Coffee','A walk','A show']]];
 const datingHobbyGroups={
   'Outdoors':['Walking','Hiking','Camping','Cycling','Gardening','Birdwatching','Fishing','Kayaking','Sailing','Paddleboarding','Nature photography','Wildlife watching'],
@@ -47,13 +51,13 @@ export function makeSampleDating(queue=null){
   const eligible=(view,result)=>['owner','member'].includes(view)&&result?.state==='ready';
   function enable(view,result){
     if(!eligible(view,result))return false;
-    if(!views.has(view))views.set(view,{enabled:true,choices:new Map(),blocked:new Set(),starters:new Map(),profile:emptyDatingProfile()});
+    if(!views.has(view))views.set(view,{enabled:true,choices:new Map(),blocked:new Set(),starters:new Map(),pastMatches:new Map(),profile:emptyDatingProfile()});
     else {views.get(view).enabled=true;views.get(view).paused=false;}
     return true;
   }
   function leave(view){
     const entry=views.get(view);if(!entry)return false;
-    entry.enabled=false;entry.paused=false;entry.lastPass=null;entry.choices.clear();entry.starters.clear();entry.profile=emptyDatingProfile();entry.published=null;
+    entry.enabled=false;entry.paused=false;entry.lastPass=null;entry.choices.clear();entry.starters.clear();entry.pastMatches.clear();entry.profile=emptyDatingProfile();entry.published=null;
     // Leaving ends the pairing for both people. Keep their separate safety blocks.
     for(const [other,state] of views)if(other!==view){
       state.choices.delete('sample-dating-'+view);
@@ -150,7 +154,17 @@ export function makeSampleDating(queue=null){
     }
     if(action==='unmatch'&&previous==='match'){
       entry.lastPass=null;entry.choices.set(id,'pass');
-      if(person.actor)views.get(person.actor)?.choices.set('sample-dating-'+view,'pass');
+      const keepSafetyReference=(state,id,name)=>{
+        state.pastMatches.delete(id);state.pastMatches.set(id,{id,name});
+        // Keep only a small private list of prior matches, never their profiles or chats.
+        if(state.pastMatches.size>12)state.pastMatches.delete(state.pastMatches.keys().next().value);
+      };
+      keepSafetyReference(entry,id,person.name);
+      const other=person.actor?views.get(person.actor):null;
+      if(other){
+        other.choices.set('sample-dating-'+view,'pass');
+        keepSafetyReference(other,'sample-dating-'+view,sampleName(view));
+      }
       clearPairStarters();
       return 'unmatch';
     }
@@ -162,7 +176,8 @@ export function makeSampleDating(queue=null){
     if(other&&state==='match')other.choices.set('sample-dating-'+view,'match');
     entry.lastPass=state==='pass'?id:null;entry.choices.set(id,state);return state;
   }
-  return {eligible,enable,leave,active,rows,choose,pendingPass:(view,result)=>pendingPass(view,result)?.id??null,undoPass,starterState,saveStarter,profile,save,pause,hobbyGroups,suggest,submitProfile,canPublish:!!queue,submissions:(view,kind)=>queue?.list(view,kind)??[],published:view=>!!views.get(view)?.published,paused:(view,result)=>eligible(view,result)&&views.get(view)?.paused===true};
+  const pastMatches=(view,result)=>active(view,result)?[...views.get(view).pastMatches.values()].reverse().map(row=>({...row})):[];
+  return {eligible,enable,leave,active,rows,choose,pastMatches,pendingPass:(view,result)=>pendingPass(view,result)?.id??null,undoPass,starterState,saveStarter,profile,save,pause,hobbyGroups,suggest,submitProfile,canPublish:!!queue,submissions:(view,kind)=>queue?.list(view,kind)??[],published:view=>!!views.get(view)?.published,paused:(view,result)=>eligible(view,result)&&views.get(view)?.paused===true};
 }
 export function renderSampleDating(target,state,result,route,{view,currentView}){
   const d=target.ownerDocument;
@@ -174,6 +189,38 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
   const status=make('p');status.setAttribute('role','status');
   const content=make('div');
   page.append(heading,make('p','Private rehearsal with fictional adult profiles. Dating is not open. No real contact, signup or payment.'),status,content);
+  function reportControls(holder,person,allowed,isPast=false){
+    const report=button(isPast?'Report past match':'Report sample profile');
+    report.setAttribute('aria-label',(isPast?'Report past match: ':'Report sample profile: ')+person.name);
+    report.setAttribute('aria-haspopup','dialog');
+    const rehearsal=make('dialog'),reportTitle=make('h4','Practice report: '+person.name);
+    const key=(isPast?'past-':'')+person.id;
+    reportTitle.id='dating-report-title-'+key;
+    rehearsal.setAttribute('aria-labelledby',reportTitle.id);
+    const info=make('p','No payment or credits needed. Nothing is sent or saved in this fictional preview.');
+    info.id='dating-report-info-'+key;rehearsal.setAttribute('aria-describedby',info.id);
+    const form=make('form'),reason=make('select'),reasonLabel=make('label','Reason for practice report');
+    reason.id='dating-report-reason-'+key;reasonLabel.htmlFor=reason.id;reason.required=true;
+    for(const [value,label] of datingReportReasons){
+      const option=make('option',label);option.value=value;reason.append(option);
+    }
+    const cancel=button('Cancel'),finish=make('button','Finish practice report');finish.type='submit';
+    const reportHere=()=>currentView()===view&&target.contains(page)&&content.contains(holder)&&allowed();
+    report.onclick=()=>{if(reportHere()&&!rehearsal.open){reason.value='';rehearsal.showModal();reason.focus();}};
+    cancel.onclick=()=>rehearsal.close();
+    rehearsal.onclose=()=>{reason.value='';if(reportHere())report.focus();};
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(!rehearsal.open||!reportHere()||!datingReportReasons.some(([id])=>id&&id===reason.value))return;
+      const wasMoney=reason.value==='money';
+      rehearsal.close();
+      status.textContent=wasMoney?'Money request practice report finished. Nothing was sent or saved.':
+        'Practice report finished. Nothing was sent or saved, and this profile was not blocked.';
+    };
+    form.append(reasonLabel,reason,finish,cancel);
+    rehearsal.append(reportTitle,info,make('p',isPast?'Reporting does not reopen the conversation.':'Reporting does not block this profile.'),form);
+    return {report,rehearsal};
+  }
   function draw(restoredId=null){
     content.replaceChildren();
     if(!state.eligible(view,result)){
@@ -416,32 +463,24 @@ export function renderSampleDating(target,state,result,route,{view,currentView})
         dialog.append(title,details,keep,confirm);
         card.append(dialog);
       }
-      const report=button('Report sample profile');
-      report.setAttribute('aria-label','Report sample profile: '+person.name);
-      report.setAttribute('aria-haspopup','dialog');
-      const rehearsal=make('dialog'),reportTitle=make('h4','Practice report: '+person.name);
-      reportTitle.id='dating-report-title-'+person.id;
-      rehearsal.setAttribute('aria-labelledby',reportTitle.id);
-      const form=make('form'),reason=make('select'),reasonLabel=make('label','Reason for practice report');
-      reason.id='dating-report-reason-'+person.id;reasonLabel.htmlFor=reason.id;reason.required=true;
-      for(const [key,label] of [['','Choose a reason'],['spam','Spam or scam'],['harassment','Harassment'],['other','Other concern']]){
-        const option=make('option',label);option.value=key;reason.append(option);
-      }
-      const cancel=button('Cancel'),finish=make('button','Finish practice report');finish.type='submit';
-      const reportHere=()=>currentView()===view&&target.contains(page)&&content.contains(card)&&state.rows(view,result,route.matches).some(row=>row.id===person.id);
-      report.onclick=()=>{if(reportHere()&&!rehearsal.open){reason.value='';rehearsal.showModal();reason.focus();}};
-      cancel.onclick=()=>rehearsal.close();
-      rehearsal.onclose=()=>{reason.value='';if(reportHere())report.focus();};
-      form.onsubmit=e=>{
-        e.preventDefault();if(!rehearsal.open||!reportHere()||!['spam','harassment','other'].includes(reason.value))return;
-        rehearsal.close();
-        status.textContent='Practice report finished. Nothing was sent or saved, and this profile was not blocked.';
-      };
-      form.append(reasonLabel,reason,finish,cancel);
-      rehearsal.append(reportTitle,make('p','Nothing is sent or saved in this preview. Reporting does not block this profile.'),form);
+      const {report,rehearsal}=reportControls(card,person,()=>state.rows(view,result,route.matches).some(row=>row.id===person.id));
       safety.append(report);card.append(safety,rehearsal);
       content.append(card);
       if(restoredId===person.id)cardHeading.focus();
+    }
+    if(route.matches){
+      const past=state.pastMatches(view,result);
+      if(past.length){
+        const section=make('details');
+        section.append(make('summary','Report a past match'),make('p','You can make a practice report without reopening a match or conversation.'));
+        const list=make('ul');
+        for(const person of past){
+          const row=make('li');
+          const {report,rehearsal}=reportControls(row,person,()=>state.pastMatches(view,result).some(entry=>entry.id===person.id),true);
+          row.append(make('span',person.name+' '),report,rehearsal);list.append(row);
+        }
+        section.append(list);content.append(section);
+      }
     }
   }
   target.replaceChildren(page);draw();

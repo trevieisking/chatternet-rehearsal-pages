@@ -8,7 +8,7 @@ import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirec
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-settings-return-20261216';
 import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs?v=feed-share-overlay-20261216';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs?v=market-store-tools-20261219';
-import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs?v=dating-card-layout-20261216';
+import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs?v=dating-money-report-20261219';
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-footer-home-20261219';
 import {sampleHyperlocalRoute,canOpenSampleHyperlocal,sampleHyperlocalRows,renderSampleHyperlocal} from './ctsocial-fixtures--sample-hyperlocal.mjs?v=hyperlocal-v1-20261216';
 import {sampleWelcomeIntent,renderSampleWelcome} from './ctsocial-fixtures--sample-welcome.mjs?v=feed-friends-20261215';
