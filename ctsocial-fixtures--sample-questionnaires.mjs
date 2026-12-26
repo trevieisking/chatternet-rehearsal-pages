@@ -44,7 +44,8 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   });
   const enabled=(view,scope,kind)=>['poll','quiz'].includes(kind)&&canUse(view,scope,kind);
   const visible=(view,scope,kind,row)=>row?.scope===scope&&row?.kind===kind&&enabled(view,scope,kind)&&
-    (!row.private||row.author===view)&&canSeeAuthor(view,row.author);
+    (!row.private||row.author===view)&&canSeeAuthor(view,row.author)&&
+    (!row.archived||(row.author===view&&canCreate(view,scope,kind)));
   function create(view,scope,kind,input){
     if(!enabled(view,scope,kind)||!canCreate(view,scope,kind)||!input||!Array.isArray(input.questions)||
       input.questions.length<1||input.questions.length>(kind==='poll'?1:8)||
@@ -66,7 +67,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
     q.key.length===answers[i].length&&q.key.every((index,j)=>index===answers[i][j]));
   function submit(view,scope,kind,id,values){
     const row=items.get(id);
-    if(!visible(view,scope,kind,row)||row.closed||(kind==='quiz'&&row.responses.has(view)))return false;
+    if(!visible(view,scope,kind,row)||row.closed||row.archived||(kind==='quiz'&&row.responses.has(view)))return false;
     const answers=checkedAnswers(row,values);if(!answers)return false;
     if(kind==='quiz')row.responses.set(view,{verdict:quizVerdict(row,answers)});
     else row.responses.set(view,{answers});
@@ -74,7 +75,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   }
   function checkPractice(view,scope,id,values){
     const row=items.get(id);
-    if(!visible(view,scope,'quiz',row)||!row.responses.get(view)?.verdict)return null;
+    if(!visible(view,scope,'quiz',row)||row.archived||!row.responses.get(view)?.verdict)return null;
     const answers=checkedAnswers(row,values);
     return answers?quizVerdict(row,answers):null;
   }
@@ -87,22 +88,30 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
     if(!visible(view,scope,'poll',row)||row.author!==view||!row.afterClose||row.closed||!canCreate(view,scope,'poll'))return false;
     row.closed=true;return true;
   }
+  function changeQuiz(view,scope,id,action){
+    const row=items.get(id);
+    if(scope==='site'||!visible(view,scope,'quiz',row)||row.author!==view||row.demo||!canCreate(view,scope,'quiz'))return false;
+    if(action==='archive'&&!row.archived){row.archived=true;return true;}
+    if(action==='restore'&&row.archived){row.archived=false;return true;}
+    if(action==='delete'&&row.archived)return items.delete(id);
+    return false;
+  }
   function list(view,scope,kind){
     return [...items.values()].reverse().filter(row=>visible(view,scope,kind,row)).map(row=>{
       const reply=row.responses.get(view);
       const liveResponses=[...row.responses].filter(([actor])=>enabled(actor,scope,kind)&&(!row.private||actor===row.author)&&canSeeAuthor(actor,row.author));
       const poll=row.questions[0],isPoll=kind==='poll',showPollResults=isPoll&&(!row.afterClose||row.closed);
-      return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,closed:row.closed===true,afterClose:row.afterClose===true,
+      return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,archived:row.archived===true,closed:row.closed===true,afterClose:row.afterClose===true,
         questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options],...(kind==='quiz'&&q.format==='multiple'?{requiredSelections:q.key.length}:{})})),
-        explanations:reply?.verdict?row.questions.map(q=>q.explanation??''):null,
-        result:reply?.verdict?[...reply.verdict]:null,
+        explanations:!row.archived&&reply?.verdict?row.questions.map(q=>q.explanation??''):null,
+        result:!row.archived&&reply?.verdict?[...reply.verdict]:null,
         response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
         participants:showPollResults?liveResponses.length:null,
         counts:showPollResults&&poll.format!=='typed'?poll.options.map((_,i)=>liveResponses.filter(([,r])=>r.answers[0].includes(i)).length):null,
         textReplies:showPollResults&&poll.format==='typed'&&row.author===view?liveResponses.map(([,r])=>r.answers[0]):null};
     });
   }
-  return {create,submit,checkPractice,withdraw,closePoll,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
+  return {create,submit,checkPractice,withdraw,closePoll,changeQuiz,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
 }
 
 export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView,groupName=null}){
@@ -257,6 +266,32 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       const card=make('article');card.className='card';card.append(make('h3',row.title));
       if(row.private)card.append(make('p','Only me'));
       if(row.demo)card.append(make('p','Practice quiz · Three question formats'));
+      if(kind==='quiz'&&scope!=='site'&&row.own&&!row.demo&&state.canCreate(view,scope,kind)){
+        const actions=make('div');actions.className='quiz-result-actions';
+        const add=(label,action,question)=>{
+          const control=button(label);
+          control.onclick=()=>{
+            if(!here()||!control.isConnected)return;
+            const dialog=make('dialog');dialog.className='feed-post-overlay';dialog.setAttribute('aria-label',label);
+            const confirm=button('Confirm '+label.toLowerCase()),cancel=button('Cancel');
+            cancel.onclick=()=>dialog.close();
+            confirm.onclick=()=>{
+              if(!here()||!dialog.open||!state.changeQuiz(view,scope,row.id,action))return;
+              dialog.close();draw();say(action==='archive'?'Quiz archived.':action==='restore'?'Quiz restored.':'Quiz deleted.');
+            };
+            dialog.onclose=()=>{dialog.remove();if(here()&&control.isConnected)control.focus({preventScroll:true});};
+            dialog.append(make('h3',label),make('p',question),confirm,cancel);card.append(dialog);dialog.showModal();cancel.focus();
+          };
+          actions.append(control);
+        };
+        if(row.archived){
+          add('Restore quiz','restore','Return this quiz to active group members? Previous results will remain.');
+          add('Delete quiz','delete','Permanently remove this sample quiz and its responses? This cannot be undone.');
+        }else add('Archive quiz','archive','Hide this quiz from group members? You can restore it later without losing their results.');
+        card.append(actions);
+      }
+      if(row.archived){card.append(make('p','Archived · Hidden from group members'));listing.append(card);continue;}
+
       if(row.result){
         const score=Object.assign(make('h4','Your score: '+row.result.filter(Boolean).length+' of '+row.result.length),{tabIndex:-1});
         score.dataset.sampleQuizScore=row.id;
