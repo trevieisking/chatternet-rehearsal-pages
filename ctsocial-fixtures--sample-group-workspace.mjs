@@ -215,7 +215,7 @@ export function makeSampleGroupWorkspace(groups,canReadAuthor=()=>true,controls=
   }
   function share(view,id,postId){
     const post=readPosts(view,id,false).find(row=>row.id===postId);
-    return post?.author===view?'#group-section='+id+'&feed&'+postId:null;
+    return post&&accessible(view,id)?'#group-section='+id+'&feed&'+postId:null;
   }
   function extendFeed(view,result){
     if(result?.state!=='ready')return result;
@@ -912,7 +912,7 @@ export function renderSampleGroupWorkspace(target,state,groups,view,route,curren
       }
       const href=state.share(view,id,item.id);
       if(href){
-        const share=make('dialog');share.className='feed-post-overlay sample-post-share';
+        const share=make('dialog');share.className='feed-post-overlay questionnaire-overlay sample-post-share';
         share.setAttribute('aria-label','Share group post');
         share.append(make('h3','Share group post'),make('p',base.name+' members only. This link doesn’t change access or post to the public Feed.'));
         const shareInput=field(share,'Members-only link','share-'+item.id);
