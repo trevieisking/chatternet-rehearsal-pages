@@ -134,7 +134,11 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
   if(kind==='quiz')panel.append(make('p','Try the sample quiz or make your own. Each sample viewer gets one attempt per quiz. Reloading clears this preview’s attempts and custom quizzes.'));
   function say(text){notice.textContent=text;notice.focus({preventScroll:true});}
   if(state.canCreate(view,scope,kind)){
-    const create=make('details');create.append(make('summary','Create a '+kindName));
+    const create=make('dialog');create.className='feed-post-overlay questionnaire-overlay';create.setAttribute('aria-label','Create a '+kindName);
+    const createButton=button('Create a '+kindName);createButton.setAttribute('aria-haspopup','dialog');
+    createButton.onclick=()=>{if(here()&&!create.open){create.showModal();create.querySelector('input,select,textarea')?.focus({preventScroll:true});}};
+    create.append(make('h2','Create a '+kindName));
+    const draftNotice=make('p');draftNotice.setAttribute('role','status');draftNotice.tabIndex=-1;const draftSay=message=>{draftNotice.textContent=message;draftNotice.focus({preventScroll:true});};
     const form=make('form');form.className='profile-builder-field';
     const title=kind==='quiz'?labelField(form,'Quiz title',input('text',110)):null;
     let audience=null;
@@ -210,7 +214,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       more.onclick=()=>{if(here()&&drafts.length<8){addQuestion().focus();showRemove();}};form.append(more);
       const preview=button('Preview as learner'),dialog=make('dialog');
       const previewName='Draft learner preview';
-      dialog.setAttribute('aria-label',previewName);
+      dialog.setAttribute('aria-label',previewName);dialog.className='feed-post-overlay questionnaire-overlay';
       preview.setAttribute('aria-haspopup','dialog');
       const endPreview=button('Close learner preview');
       endPreview.onclick=()=>dialog.close();
@@ -221,7 +225,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           prompt:row.prompt.value,format:row.format.value,options:split(row.options.value)
         },'poll'));
         if(learnerQuestions.some(question=>!question)){
-          say('Add question text and two to six different options for each choice question before previewing.');return;
+          draftSay('Add question text and two to six different options for each choice question before previewing.');return;
         }
         const previewHeading=make('h3',previewName);
         const draftTitle=questionnaireText(title.value,110);
@@ -243,7 +247,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       form.append(preview);create.append(dialog);
 
     }
-    form.append(button('Save '+kindName,'submit'));
+    const footer=make('div');footer.className='questionnaire-overlay-actions';const cancel=button('Cancel');cancel.onclick=()=>create.close();footer.append(cancel,button('Save '+kindName,'submit'));form.append(draftNotice,footer);
     form.onsubmit=e=>{
       e.preventDefault();if(!here())return;
       const id=state.create(view,scope,kind,{title:title?.value,audience:audience?.value,pollResults:pollResults?.value,
@@ -252,11 +256,12 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           return {prompt:prompt.value,format:format.value,options:values,explanation:explanation?.value,
             key:format.value==='typed'?split(typed?.value??''):quizKeyAfterOptionEdit(values,correct,format.value)};
         })});
-      if(!id){say('Check every question. Choice questions need two to six different options. For quizzes, select the correct choices or enter accepted written answers.');return;}
+      if(!id){draftSay('Check every question. Choice questions need two to six different options. For quizzes, select the correct choices or enter accepted written answers.');return;}
       while(drafts.length>1){drafts.pop();fields.lastElementChild.remove();}
-      form.reset();drafts[0].correct.clear();drafts[0].format.onchange();showRemove();create.open=false;draw();say(kind==='quiz'?'Sample quiz saved.':'Sample poll saved.');
+      form.reset();drafts[0].correct.clear();drafts[0].format.onchange();showRemove();create.close();draw();say(kind==='quiz'?'Sample quiz saved.':'Sample poll saved.');
     };
-    create.append(form);panel.append(create);
+    create.onclose=()=>{while(drafts.length>1){drafts.pop();fields.lastElementChild.remove();}form.reset();drafts[0].correct.clear();drafts[0].format.onchange();showRemove();draftNotice.textContent='';if(here()&&createButton.isConnected)createButton.focus({preventScroll:true});};
+    create.append(form);panel.append(createButton,create);
   }
   function draw(){
     listing.replaceChildren();
@@ -272,7 +277,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           const control=button(label);
           control.onclick=()=>{
             if(!here()||!control.isConnected)return;
-            const dialog=make('dialog');dialog.className='feed-post-overlay';dialog.setAttribute('aria-label',label);
+            const dialog=make('dialog');dialog.className='feed-post-overlay questionnaire-overlay';dialog.setAttribute('aria-label',label);
             const confirm=button('Confirm '+label.toLowerCase()),cancel=button('Cancel');
             cancel.onclick=()=>dialog.close();
             confirm.onclick=()=>{
@@ -328,7 +333,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
         const retry=button('Practise again'),practice=make('dialog');
         retry.setAttribute('aria-haspopup','dialog');
         practice.setAttribute('aria-label','Quiz practice');
-        practice.className='feed-post-overlay';
+        practice.className='feed-post-overlay questionnaire-overlay';
         practice.onclose=()=>{practice.replaceChildren();if(here()&&retry.isConnected)retry.focus({preventScroll:true});};
         retry.onclick=()=>{
           if(!here()||!retry.isConnected||practice.open)return;
@@ -378,7 +383,9 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
         };
         resultActions.append(retry);card.append(practice);
       }else if(!row.closed){
-        const form=make('form');
+        const dialog=make('dialog'),dialogTitle=kind==='poll'?'Respond to poll':'Answer quiz';dialog.className='feed-post-overlay questionnaire-overlay';dialog.setAttribute('aria-label',dialogTitle);
+        const start=button(kind==='poll'?(row.response!==null?'Edit response':'Respond to poll'):'Answer quiz');start.setAttribute('aria-haspopup','dialog');
+        const form=make('form'),responseNotice=make('p');responseNotice.setAttribute('role','status');responseNotice.tabIndex=-1;
         const firstInputs=[],selectionNotes=new Map();
         const read=row.questions.map((question,i)=>{
           const box=make('fieldset');box.className='questionnaire-item';
@@ -424,7 +431,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           };
           form.addEventListener('input',update);form.append(progress);update();
         }
-        form.append(button(kind==='poll'?'Save response':'Submit quiz','submit'));
+        const footer=make('div');footer.className='questionnaire-overlay-actions';const cancel=button('Cancel');cancel.onclick=()=>dialog.close();footer.append(cancel,button(kind==='poll'?'Save response':'Submit quiz','submit'));form.append(responseNotice,footer);
         form.onsubmit=e=>{
           e.preventDefault();if(!here())return;
           const answers=values();
@@ -432,26 +439,26 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             const missing=answers.findIndex((value,i)=>!answered(value,i));
             if(missing!==-1){
               const needed=row.questions[missing].requiredSelections;
-              notice.textContent=needed?'Select '+needed+' answers for question '+(missing+1)+' before submitting.':'Answer question '+(missing+1)+' before submitting.';
+              responseNotice.textContent=needed?'Select '+needed+' answers for question '+(missing+1)+' before submitting.':'Answer question '+(missing+1)+' before submitting.';
               firstInputs[missing]?.focus();return;
             }
           }
           if(kind==='poll'&&row.questions[0].format==='multiple'&&!answers[0].length){
-            notice.textContent='Choose at least one option before saving your response.';
+            responseNotice.textContent='Choose at least one option before saving your response.';
             firstInputs[0]?.focus();return;
           }
           if(state.submit(view,scope,kind,row.id,answers)){
-            draw();
+            dialog.close();draw();
             if(kind==='quiz'){
               notice.textContent='Quiz marked.';
               listing.querySelector('[data-sample-quiz-score="'+row.id+'"]')?.focus();
             }else say('Response saved.');
-          }else say('Answer each question before submitting.');
+          }else{responseNotice.textContent='Answer each question before submitting.';responseNotice.focus({preventScroll:true});}
         };
         if(row.response!==null){
-          const clear=button('Withdraw response');clear.onclick=()=>{if(here()&&state.withdraw(view,scope,row.id)){draw();say('Response withdrawn.');}};form.append(clear);
+          const clear=button('Withdraw response');clear.onclick=()=>{if(here()&&state.withdraw(view,scope,row.id)){dialog.close();draw();say('Response withdrawn.');}};footer.append(clear);
         }
-        card.append(form);
+        start.onclick=()=>{if(here()&&!dialog.open){dialog.showModal();firstInputs[0]?.focus({preventScroll:true});}};dialog.onclose=()=>{if(here()&&start.isConnected){draw();[...listing.querySelectorAll('article')].find(el=>el.firstElementChild?.textContent===row.title)?.querySelector('button[aria-haspopup=dialog]')?.focus({preventScroll:true});}};dialog.append(make('h2',row.title),form);card.append(start,dialog);
       }
       if(kind==='poll'){
         if(row.afterClose){
@@ -464,11 +471,14 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             const actions=make('div'),close=button('Close voting');
             close.onclick=()=>{
               if(!here()||!actions.isConnected)return;
+              const dialog=make('dialog');dialog.className='feed-post-overlay questionnaire-overlay';dialog.setAttribute('aria-label','Close voting');
               const confirm=button('Confirm close voting'),keep=button('Keep voting open');
-              confirm.onclick=()=>{if(here()&&confirm.isConnected&&state.closePoll(view,scope,row.id)){draw();say('Voting closed.');}};
-              keep.onclick=()=>{if(!here()||!keep.isConnected)return;actions.replaceChildren(close);close.focus();};
-              actions.replaceChildren(make('p','Close voting and reveal the results? New votes and withdrawals will stop.'),confirm,keep);
-              keep.focus();
+              confirm.onclick=()=>{if(here()&&dialog.open&&state.closePoll(view,scope,row.id)){dialog.close();draw();say('Voting closed.');}};
+              keep.onclick=()=>dialog.close();
+              dialog.onclose=()=>{dialog.remove();if(here()&&close.isConnected)close.focus({preventScroll:true});};
+              const footer=make('div');footer.className='questionnaire-overlay-actions';footer.append(keep,confirm);
+              dialog.append(make('h2','Close voting'),make('p','Close voting and reveal the results? New votes and withdrawals will stop.'),footer);
+              actions.append(dialog);dialog.showModal();keep.focus();
             };
             actions.append(close);card.append(actions);
           }
