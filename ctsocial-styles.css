@@ -713,3 +713,13 @@
 #community .market-storefront>.market-store-footer>.market-platform-footer-link{display:block;flex:none;inline-size:min(7rem,100%);margin-inline-start:auto;border-radius:.3rem}
 #community .market-platform-footer-link>.market-platform-footer-logo{display:block;inline-size:100%;block-size:auto}
 #community .market-platform-footer-link:is(:hover,:focus-visible){outline:2px solid var(--store-ink,#222033);outline-offset:3px}
+
+/* Full-page input overlays: permanent answers, results and records stay on the page. */
+.community-preview-doc dialog.feed-post-overlay.questionnaire-overlay{position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:clamp(1rem,4vw,2.5rem);border:0;border-radius:0;box-shadow:none;background:var(--surface,#fff);overflow:auto;overscroll-behavior:contain}
+.community-preview-doc dialog.feed-post-overlay.questionnaire-overlay::backdrop{background:var(--surface,#fff)}
+.community-preview-doc .questionnaire-overlay>h2,.community-preview-doc .questionnaire-overlay>h3,.community-preview-doc .questionnaire-overlay>form,.community-preview-doc .questionnaire-overlay>p,.community-preview-doc .questionnaire-overlay>fieldset{max-width:52rem;margin-inline:auto}
+.community-preview-doc .questionnaire-overlay>form{min-height:calc(100dvh - 10rem);display:flex;flex-direction:column;gap:.7rem}
+.community-preview-doc .questionnaire-overlay input:not([type=radio]):not([type=checkbox]),.community-preview-doc .questionnaire-overlay select,.community-preview-doc .questionnaire-overlay textarea{box-sizing:border-box;max-width:100%;min-width:0}
+.community-preview-doc .questionnaire-overlay fieldset{min-width:0;overflow-wrap:anywhere}
+.community-preview-doc .questionnaire-overlay-actions{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:auto;padding-top:1rem;border-top:1px solid var(--line)}
+.community-preview-doc .questionnaire-overlay-actions>button{flex:1;min-width:min(10rem,100%);min-height:44px}
