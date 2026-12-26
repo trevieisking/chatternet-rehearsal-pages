@@ -1242,8 +1242,9 @@ function refresh({moveFocus=false,fromHash=null}={}){
         if(href)return sampleScopedPostShare(doc,href,()=>active()&&groupWorkspace.share(key,post.groupId,post.id)===href);
         return sampleRestrictedPostShare(doc,'group',post.id,()=>active()&&mayShareGroupPost(post));
       }
-      if(!previewPostIsPublic(post))return sampleRestrictedPostShare(doc,'restricted',post.id,active);
-      return samplePublicationShare(doc,'post',post.id,()=>active()&&previewPostIsPublic(post)&&(!post.own||sampleSettings.maySharePublication(key)));
+      if(!post.own)return null;
+      if(!previewPostIsPublic(post))return sampleRestrictedPostShare(doc,'restricted',post.id,()=>active()&&post.own);
+      return samplePublicationShare(doc,'post',post.id,()=>active()&&post.own&&previewPostIsPublic(post)&&sampleSettings.maySharePublication(key));
     },
     postReport:(doc,post,from)=>{
       reportLinkResult??=reportableSnapshot(key);
