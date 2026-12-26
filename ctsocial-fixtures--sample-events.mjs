@@ -147,8 +147,8 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
   const entryHref=id=>groupScope?eventsHome+'&'+id:'#event='+id;
   const addFeedBack=()=>{if(!groupScope)screen.append(link('Back to Feed','#feed'));};
   function editor(item=null){
-    const details=make('details');details.className='event-host-editor';
-    details.append(make('summary',item?'Edit event':'Create an event'));
+    const host=make('div'),details=make('dialog'),label=item?'Edit event':'Create an event';details.className='feed-post-overlay questionnaire-overlay';details.setAttribute('aria-label',label);
+    const launch=Object.assign(make('button',label),{type:'button'});launch.setAttribute('aria-haspopup','dialog');details.append(make('h2',label));
     if(groupScope){
       const scopeNote=make('p','');
       scopeNote.append(make('strong',groupName??'This group'),doc.createTextNode(' · Active group members only'));
@@ -176,22 +176,27 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
       locationField.value=item.location;description.value=item.description;capacity.value=item.capacity??'';
       form.append(make('p','Existing RSVPs stay if you edit. Previously downloaded calendar files won’t update automatically.'));
     }else form.append(make('p',groupScope?'All times are UTC. This event stays visible only to active members of this group.':'All times are UTC. Use a place name rather than anyone’s private address in a community event.'));
-    form.append(Object.assign(make('button',item?'Save event changes':'Save event'),{type:'submit',className:'primary'}),feedback);
+    const footer=make('div');footer.className='questionnaire-overlay-actions';
+    const cancel=Object.assign(make('button','Cancel'),{type:'button'});cancel.onclick=()=>details.close();
+    footer.append(cancel,Object.assign(make('button',item?'Save event changes':'Save event'),{type:'submit',className:'primary'}));form.append(feedback,footer);
+    const reset=()=>{form.reset();feedback.textContent='';if(item){title.value=item.title;start.value=item.start.slice(0,16);end.value=item.end?.slice(0,16)??'';locationField.value=item.location;description.value=item.description;capacity.value=item.capacity??'';}};
+    launch.onclick=()=>{if(target.contains(host)&&!details.open){reset();details.showModal();title.focus({preventScroll:true});}};
+    details.onclose=()=>{reset();if(launch.isConnected)launch.focus({preventScroll:true});};
     form.onsubmit=e=>{
-      e.preventDefault();if(!target.contains(form))return;
+      e.preventDefault();if(!target.contains(form)||!details.open)return;
       const live=current();if(live.view!==view)return;
       const values={title:title.value,start:start.value,end:end.value,location:locationField.value,description:description.value,capacity:capacity.value,audience:audience.value};
       if(item){
         if(!state.update(view,live.result,item.id,values)){feedback.textContent='Check the date, times and capacity. Capacity cannot be below existing RSVPs.';return;}
-        renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName});
+        details.close();renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName,eventFilters,calendarEnabled,hyperlocalBack});
         const saved=target.querySelector('[data-event-update-note]');if(saved)saved.textContent='Event changes saved.';
       }else{
         const id=state.create(view,live.result,values);
         if(!id){feedback.textContent='Check the title, dates and capacity. The end must be after the start.';return;}
-        onSelect(id);doc.location.hash=entryHref(id);
+        details.close();onSelect(id);doc.location.hash=entryHref(id);
       }
     };
-    details.append(form);return details;
+    details.append(form);host.append(launch,details);return host;
   }
   if(route.kind==='event'){
     const item=state.event(result,route.id,view);
@@ -218,16 +223,19 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
           const controls=make('div'),cancel=Object.assign(make('button','Cancel event'),{type:'button'});
           cancel.onclick=()=>{
             if(!target.contains(controls))return;
+            const dialog=make('dialog');dialog.className='feed-post-overlay questionnaire-overlay';dialog.setAttribute('aria-label','Cancel event');
+            const footer=make('div');footer.className='questionnaire-overlay-actions';
             const confirm=Object.assign(make('button','Confirm event cancellation'),{type:'button'}),keep=Object.assign(make('button','Keep event'),{type:'button'});
-            keep.onclick=()=>{controls.replaceChildren(cancel);cancel.focus();};
+            keep.onclick=()=>dialog.close();
+            dialog.onclose=()=>{dialog.remove();if(cancel.isConnected)cancel.focus({preventScroll:true});};
             confirm.onclick=()=>{
               const live=current();
-              if(target.contains(controls)&&live.view===view&&state.cancel(view,live.result,item.id)){
-                renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName});
+              if(dialog.open&&target.contains(controls)&&live.view===view&&state.cancel(view,live.result,item.id)){
+                dialog.close();renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName,eventFilters,calendarEnabled,hyperlocalBack});
                 target.querySelector('h2')?.focus();
               }
             };
-            controls.replaceChildren(make('p','Cancel this event? It stays listed as cancelled, but nobody can RSVP or download a new calendar copy.'),confirm,keep);keep.focus();
+            footer.append(keep,confirm);dialog.append(make('h2','Cancel event'),make('p','Cancel this event? It stays listed as cancelled, but nobody can RSVP or download a new calendar copy.'),footer);controls.append(dialog);dialog.showModal();keep.focus();
           };
           controls.append(cancel);screen.append(controls);
         }
@@ -266,7 +274,7 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
           if(!target.contains(screen))return;
           const live=current();if(live.view!==view)return;
           if(state.toggle(view,live.result,item.id)!==null){
-            if(item.hosted){renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName});target.querySelector('button[aria-pressed]')?.focus();}
+            if(item.hosted){renderSampleEvents(target,state,live.result,route,{view,clock,onSelect,restoreId,current,groupScope,groupName,eventFilters,calendarEnabled,hyperlocalBack});target.querySelector('button[aria-pressed]')?.focus();}
             else draw();
           }else status.textContent='No space available for a new RSVP.';
         });
@@ -343,11 +351,21 @@ export function renderSampleEvents(target,state,result,route,{view,clock='24',on
     dates.addEventListener('keydown',event=>{
       if(event.key==='Escape'&&dates.open){event.preventDefault();event.stopPropagation();dates.open=false;datesSummary.focus();}
     });
-    controls.append(label,search,Object.assign(make('label','Events to show'),{htmlFor:scope.id}),scope,dates,clear);
-    const update=()=>{Object.assign(eventFilters,{query:search.value,scope:scope.value,from:from.value,through:through.value});draw();};
-    search.oninput=update;scope.onchange=from.onchange=through.onchange=update;
-    clear.onclick=()=>{search.value=from.value=through.value='';scope.value='all';dates.open=false;update();search.focus();};
-    draw();screen.append(controls,count,list);addFeedBack();target.replaceChildren(screen);return focus;
+    const dialog=make('dialog');dialog.className='feed-post-overlay questionnaire-overlay';dialog.setAttribute('aria-label','Filter events');
+    const filter=Object.assign(make('button','Filter events'),{type:'button'});filter.setAttribute('aria-haspopup','dialog');
+    const filterForm=make('form');filterForm.className='profile-builder-field';
+    const filterFeedback=make('p');filterFeedback.setAttribute('role','status');
+    const footer=make('div');footer.className='questionnaire-overlay-actions';
+    const cancel=Object.assign(make('button','Cancel'),{type:'button'}),apply=Object.assign(make('button','Apply filters'),{type:'submit'});
+    const reset=()=>{search.value=eventFilters.query;scope.value=eventFilters.scope;from.value=eventFilters.from??'';through.value=eventFilters.through??'';dates.open=Boolean(from.value||through.value);filterFeedback.textContent='';};
+    filter.onclick=()=>{if(!dialog.open&&target.contains(screen)){reset();dialog.showModal();search.focus();}};
+    cancel.onclick=()=>dialog.close();dialog.onclose=()=>{reset();if(filter.isConnected)filter.focus({preventScroll:true});};
+    const update=()=>{Object.assign(eventFilters,{query:search.value,scope:scope.value,from:from.value,through:through.value});draw();filter.textContent=eventFilters.query||eventFilters.scope!=='all'||eventFilters.from||eventFilters.through?'Filter events (active)':'Filter events';};
+    clear.onclick=()=>{search.value=from.value=through.value='';scope.value='all';dates.open=false;update();dialog.close();};
+    filterForm.onsubmit=e=>{e.preventDefault();if(!dialog.open)return;if(from.value&&through.value&&from.value>through.value){filterFeedback.textContent='Choose an end date on or after the start date.';through.focus();return;}update();dialog.close();};
+    controls.append(label,search,Object.assign(make('label','Events to show'),{htmlFor:scope.id}),scope,dates,filterFeedback);
+    footer.append(clear,cancel,apply);filterForm.append(controls,footer);dialog.append(make('h2','Filter events'),filterForm);
+    update();screen.append(filter,dialog,count,list);addFeedBack();target.replaceChildren(screen);return focus;
   }
   const own=rows.filter(row=>row.owned);
   if(own.length){
