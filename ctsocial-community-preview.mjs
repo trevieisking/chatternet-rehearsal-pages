@@ -6,7 +6,7 @@ import {makeSampleQuestionnaires,mountSampleQuestionnaires} from './ctsocial-fix
 import {makeSampleGroupWorkspace,sampleGroupWorkspaceRoute,appendSampleGroupWorkspaceLinks,renderSampleGroupWorkspace,stopSampleGroupMedia} from './ctsocial-fixtures--sample-group-workspace.mjs?v=group-draft-exit-20261216';
 import {makeSampleGroupLifecycle,mountSampleGroupDiscovery,mountSampleGroupDirectoryFilters,renderSampleGroupLifecycle,sampleGroupEditorRoute,renderSampleGroupEditor} from './ctsocial-fixtures--sample-group-lifecycle.mjs?v=group-membership-layout-20261216';
 import {makeSampleProfileBuilder,renderSampleProfileBuilder} from './ctsocial-fixtures--sample-profile-builder.mjs?v=profile-settings-return-20261216';
-import {previewSharedPost,previewPostIsPublic,samplePublicationShare} from './ctsocial-fixtures--sample-publication-share.mjs?v=feed-share-overlay-20261216';
+import {previewSharedPost,previewPostIsPublic,samplePublicationShare,sampleScopedPostShare,sampleRestrictedPostShare} from './ctsocial-fixtures--sample-publication-share.mjs?v=feed-share-overlay-20261216';
 import {makeSampleApprovalQueue,renderSampleApprovalQueue} from './ctsocial-fixtures--sample-approval-queue.mjs?v=market-store-tools-20261219';
 import {makeSampleDating,sampleDatingRoute,renderSampleDating} from './ctsocial-fixtures--sample-dating.mjs?v=dating-safety-notice-20261219';
 import {makeSampleMarket,sampleMarketRoute,renderSampleMarket} from './ctsocial-fixtures--sample-chattermarket.mjs?v=market-footer-home-20261219';
@@ -1024,7 +1024,12 @@ function refresh({moveFocus=false,fromHash=null}={}){
       if(groupLifecycle.has(group.id)&&['owner','active'].includes(groupLifecycle.status(key,group.id)))joinedGroups.add(group.id);
     }
   }
-  if(sharedPost&&result.state==='ready')result={...result,posts:result.posts.filter(p=>p.id===route.id&&previewPostIsPublic(p))};
+  const mayShareGroupPost=post=>!!post?.groupId&&(groupLifecycle.has(post.groupId)?['owner','active'].includes(groupLifecycle.status(key,post.groupId)):sampleMemberships(key).has(post.groupId));
+  if(sharedPost){
+    const current=currentSampleFeed(key);
+    if(current.state==='ready'&&['owner','member'].includes(key))result={...current,posts:current.posts.filter(p=>p.id===route.id&&(sharedPost.scope==='group'?mayShareGroupPost(p):sharedPost.scope==='restricted'?(!p.groupId&&!previewPostIsPublic(p)):previewPostIsPublic(p)))};
+    else result={state:'unavailable'};
+  }
   const boardReturn=hyperlocalOrigin?.view===key&&hyperlocalOrigin.detail===hash&&
     currentHyperlocalRows(key).some(row=>row.href===hash)?hyperlocalOrigin.board:null;
   let eventFocus=null,reportLinkResult=null;
@@ -1230,7 +1235,16 @@ function refresh({moveFocus=false,fromHash=null}={}){
     postBookmark:savedPosts.allowed(key)&&['feed','saved'].includes(route.kind)?post=>sampleBookmark(post,key,route.kind==='saved',bookmarkedIds.has(post.id)):null,
     commentActions:sampleAuthorControls,
     postManage:(post,extras)=>samplePostManage(post,key,extras),mergePersonalPostActions:route.kind==='feed',
-    postShare:(doc,post)=>samplePublicationShare(doc,'post',post.id,()=>picker.value===key&&sampleSettings.maySharePublication(key)&&post.own&&previewPostIsPublic(post)),
+    postShare:(doc,post)=>{
+      const active=()=>picker.value===key&&['owner','member'].includes(key)&&currentSampleFeed(key).posts?.some(row=>row.id===post.id);
+      if(post.groupId){
+        const href=groupWorkspace.share(key,post.groupId,post.id);
+        if(href)return sampleScopedPostShare(doc,href,()=>active()&&groupWorkspace.share(key,post.groupId,post.id)===href);
+        return sampleRestrictedPostShare(doc,'group',post.id,()=>active()&&mayShareGroupPost(post));
+      }
+      if(!previewPostIsPublic(post))return sampleRestrictedPostShare(doc,'restricted',post.id,active);
+      return samplePublicationShare(doc,'post',post.id,()=>active()&&previewPostIsPublic(post)&&(!post.own||sampleSettings.maySharePublication(key)));
+    },
     postReport:(doc,post,from)=>{
       reportLinkResult??=reportableSnapshot(key);
       if(!sampleReports.postFor(key,reportLinkResult,post.id))return null;
