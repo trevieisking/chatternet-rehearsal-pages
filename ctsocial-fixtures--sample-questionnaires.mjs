@@ -81,37 +81,38 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   }
   function withdraw(view,scope,id){
     const row=items.get(id);
-    return visible(view,scope,'poll',row)&&!row.closed&&row.responses.delete(view);
+    return visible(view,scope,'poll',row)&&!row.closed&&!row.archived&&row.responses.delete(view);
   }
   function closePoll(view,scope,id){
     const row=items.get(id);
-    if(!visible(view,scope,'poll',row)||row.author!==view||!row.afterClose||row.closed||!canCreate(view,scope,'poll'))return false;
+    if(!visible(view,scope,'poll',row)||row.author!==view||!row.afterClose||row.closed||row.archived||!canCreate(view,scope,'poll'))return false;
     row.closed=true;return true;
   }
-  function changeQuiz(view,scope,id,action){
+  function changeQuestionnaire(view,scope,kind,id,action){
     const row=items.get(id);
-    if(!visible(view,scope,'quiz',row)||row.author!==view||row.demo||!canCreate(view,scope,'quiz'))return false;
+    if(!['poll','quiz'].includes(kind)||!visible(view,scope,kind,row)||row.author!==view||row.demo||!canCreate(view,scope,kind))return false;
     if(action==='archive'&&!row.archived){row.archived=true;return true;}
     if(action==='restore'&&row.archived){row.archived=false;return true;}
     if(action==='delete'&&row.archived)return items.delete(id);
     return false;
   }
+  const changeQuiz=(view,scope,id,action)=>changeQuestionnaire(view,scope,'quiz',id,action),changePoll=(view,scope,id,action)=>changeQuestionnaire(view,scope,'poll',id,action);
   function list(view,scope,kind){
     return [...items.values()].reverse().filter(row=>visible(view,scope,kind,row)).map(row=>{
       const reply=row.responses.get(view);
       const liveResponses=[...row.responses].filter(([actor])=>enabled(actor,scope,kind)&&(!row.private||actor===row.author)&&canSeeAuthor(actor,row.author));
-      const poll=row.questions[0],isPoll=kind==='poll',showPollResults=isPoll&&(!row.afterClose||row.closed);
+      const poll=row.questions[0],isPoll=kind==='poll',showPollResults=isPoll&&!row.archived&&(!row.afterClose||row.closed);
       return {id:row.id,title:row.title,own:row.author===view,private:row.private,demo:row.demo===true,archived:row.archived===true,closed:row.closed===true,afterClose:row.afterClose===true,
         questions:row.questions.map(q=>({prompt:q.prompt,format:q.format,options:[...q.options],...(kind==='quiz'&&q.format==='multiple'?{requiredSelections:q.key.length}:{})})),
         explanations:!row.archived&&reply?.verdict?row.questions.map(q=>q.explanation??''):null,
         result:!row.archived&&reply?.verdict?[...reply.verdict]:null,
-        response:isPoll&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
+        response:isPoll&&!row.archived&&reply?(Array.isArray(reply.answers[0])?[...reply.answers[0]]:reply.answers[0]):null,
         participants:showPollResults?liveResponses.length:null,
         counts:showPollResults&&poll.format!=='typed'?poll.options.map((_,i)=>liveResponses.filter(([,r])=>r.answers[0].includes(i)).length):null,
         textReplies:showPollResults&&poll.format==='typed'&&row.author===view?liveResponses.map(([,r])=>r.answers[0]):null};
     });
   }
-  return {create,submit,checkPractice,withdraw,closePoll,changeQuiz,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
+  return {create,submit,checkPractice,withdraw,closePoll,changeQuiz,changePoll,list,canCreate:(view,scope,kind)=>enabled(view,scope,kind)&&canCreate(view,scope,kind)};
 }
 
 export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentView,groupName=null}){
@@ -271,7 +272,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       const card=make('article');card.className='card';card.append(make('h3',row.title));
       if(row.private)card.append(make('p','Only me'));
       if(row.demo)card.append(make('p','Practice quiz · Three question formats'));
-      if(kind==='quiz'&&row.own&&!row.demo&&state.canCreate(view,scope,kind)){
+      if(row.own&&!row.demo&&state.canCreate(view,scope,kind)){
         const actions=make('div');actions.className='quiz-result-actions';
         const add=(label,action,question)=>{
           const control=button(label);
@@ -281,8 +282,8 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
             const confirm=button('Confirm '+label.toLowerCase()),cancel=button('Cancel');
             cancel.onclick=()=>dialog.close();
             confirm.onclick=()=>{
-              if(!here()||!dialog.open||!state.changeQuiz(view,scope,row.id,action))return;
-              dialog.close();draw();say(action==='archive'?'Quiz archived.':action==='restore'?'Quiz restored.':'Quiz deleted.');
+              if(!here()||!dialog.open||!(kind==='quiz'?state.changeQuiz(view,scope,row.id,action):state.changePoll(view,scope,row.id,action)))return;
+              dialog.close();draw();say((kind==='quiz'?'Quiz':'Poll')+(action==='archive'?' archived.':action==='restore'?' restored.':' deleted.'));
             };
             dialog.onclose=()=>{dialog.remove();if(here()&&control.isConnected)control.focus({preventScroll:true});};
             dialog.append(make('h3',label),make('p',question),confirm,cancel);card.append(dialog);dialog.showModal();cancel.focus();
@@ -290,9 +291,9 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           actions.append(control);
         };
         if(row.archived){
-          add('Restore quiz','restore',scope==='site'?'Restore this quiz to its previous audience? Previous results will remain.':'Return this quiz to active group members? Previous results will remain.');
-          add('Delete quiz','delete','Permanently remove this sample quiz and its responses? This cannot be undone.');
-        }else add('Archive quiz','archive',scope==='site'?'Hide this quiz from its audience? You can restore it later without losing results.':'Hide this quiz from group members? You can restore it later without losing their results.');
+          add('Restore '+kind,'restore',scope==='site'?'Restore this '+kind+' to its previous audience? Previous results will remain.':'Return this '+kind+' to active group members? Previous results will remain.');
+          add('Delete '+kind,'delete','Permanently remove this sample '+kind+' and its responses? This cannot be undone.');
+        }else add('Archive '+kind,'archive',scope==='site'?'Hide this '+kind+' from its audience? You can restore it later without losing results.':'Hide this '+kind+' from group members? You can restore it later without losing their results.');
         card.append(actions);
       }
       if(row.archived){card.append(make('p',scope==='site'?'Archived · Hidden from its audience':'Archived · Hidden from group members'));listing.append(card);continue;}
