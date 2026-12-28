@@ -90,7 +90,7 @@ export function makeSampleQuestionnaires({canUse,canCreate,canSeeAuthor=()=>true
   }
   function changeQuiz(view,scope,id,action){
     const row=items.get(id);
-    if(scope==='site'||!visible(view,scope,'quiz',row)||row.author!==view||row.demo||!canCreate(view,scope,'quiz'))return false;
+    if(!visible(view,scope,'quiz',row)||row.author!==view||row.demo||!canCreate(view,scope,'quiz'))return false;
     if(action==='archive'&&!row.archived){row.archived=true;return true;}
     if(action==='restore'&&row.archived){row.archived=false;return true;}
     if(action==='delete'&&row.archived)return items.delete(id);
@@ -271,7 +271,7 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
       const card=make('article');card.className='card';card.append(make('h3',row.title));
       if(row.private)card.append(make('p','Only me'));
       if(row.demo)card.append(make('p','Practice quiz · Three question formats'));
-      if(kind==='quiz'&&scope!=='site'&&row.own&&!row.demo&&state.canCreate(view,scope,kind)){
+      if(kind==='quiz'&&row.own&&!row.demo&&state.canCreate(view,scope,kind)){
         const actions=make('div');actions.className='quiz-result-actions';
         const add=(label,action,question)=>{
           const control=button(label);
@@ -290,12 +290,12 @@ export function mountSampleQuestionnaires(host,state,{view,scope,kind,currentVie
           actions.append(control);
         };
         if(row.archived){
-          add('Restore quiz','restore','Return this quiz to active group members? Previous results will remain.');
+          add('Restore quiz','restore',scope==='site'?'Restore this quiz to its previous audience? Previous results will remain.':'Return this quiz to active group members? Previous results will remain.');
           add('Delete quiz','delete','Permanently remove this sample quiz and its responses? This cannot be undone.');
-        }else add('Archive quiz','archive','Hide this quiz from group members? You can restore it later without losing their results.');
+        }else add('Archive quiz','archive',scope==='site'?'Hide this quiz from its audience? You can restore it later without losing results.':'Hide this quiz from group members? You can restore it later without losing their results.');
         card.append(actions);
       }
-      if(row.archived){card.append(make('p','Archived · Hidden from group members'));listing.append(card);continue;}
+      if(row.archived){card.append(make('p',scope==='site'?'Archived · Hidden from its audience':'Archived · Hidden from group members'));listing.append(card);continue;}
 
       if(row.result){
         const score=Object.assign(make('h4','Your score: '+row.result.filter(Boolean).length+' of '+row.result.length),{tabIndex:-1});
